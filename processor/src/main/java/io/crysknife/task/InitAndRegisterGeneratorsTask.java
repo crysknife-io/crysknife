@@ -16,12 +16,15 @@ package io.crysknife.task;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.lang.model.element.TypeElement;
 
 import io.crysknife.exception.GenerationException;
 import io.crysknife.exception.UnableToCompleteException;
 import io.crysknife.generator.api.Generator;
+import io.crysknife.generator.api.GeneratorOrder;
 import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
@@ -54,17 +57,26 @@ public class InitAndRegisterGeneratorsTask implements Task {
         ScanResult scanResult = context.getGenerationContext().getScanResult();
         ClassInfoList routeClassInfoList =
                 scanResult.getClassesWithAnnotation(Generator.class.getCanonicalName());
+        List<Class<?>> generatorTypes = new ArrayList<>();
         for (ClassInfo routeClassInfo : routeClassInfoList) {
             try {
-                String generator = routeClassInfo.getName();
+                generatorTypes.add(Class.forName(routeClassInfo.getName()));
+            } catch (ClassNotFoundException e) {
+                throw new GenerationException(e);
+            }
+        }
+        generatorTypes.sort(GeneratorOrder.TYPE_COMPARATOR);
+        for (Class<?> generatorType : generatorTypes) {
+            try {
+                String generator = generatorType.getName();
                 TypeElement typeElement =
                         context.getGenerationContext().getElements().getTypeElement(generator);
                 generatorValidator.validate(typeElement);
-                Constructor c = Class.forName(generator).getConstructor(TreeLogger.class, IOCContext.class);
+                Constructor<?> c = generatorType.getConstructor(TreeLogger.class, IOCContext.class);
                 ((IOCGenerator<?>) c.newInstance(
-                        logger.branch(TreeLogger.INFO, "register generator: " + routeClassInfo.getName()),
+                        logger.branch(TreeLogger.INFO, "register generator: " + generator),
                         this.context)).register();
-            } catch (ClassNotFoundException | InstantiationException | IllegalAccessException
+            } catch (InstantiationException | IllegalAccessException
                      | NoSuchMethodException | InvocationTargetException e) {
                 throw new GenerationException(e);
             }

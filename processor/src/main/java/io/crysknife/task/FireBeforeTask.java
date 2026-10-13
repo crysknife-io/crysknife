@@ -15,6 +15,7 @@
 package io.crysknife.task;
 
 import io.crysknife.exception.UnableToCompleteException;
+import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
 
@@ -33,6 +34,6 @@ public class FireBeforeTask implements Task {
 
   @Override
   public void execute() throws UnableToCompleteException {
-    context.getGenerators().forEach((meta, generator) -> generator.before());
+    context.getOrderedGenerators().forEach(IOCGenerator::before);
   }
 }

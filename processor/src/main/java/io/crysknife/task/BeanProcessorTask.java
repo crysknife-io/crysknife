@@ -16,9 +16,10 @@ package io.crysknife.task;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -52,7 +53,7 @@ import io.crysknife.definition.ProducesBeanDefinition;
 import io.crysknife.definition.VariableDefinition;
 import io.crysknife.exception.GenerationException;
 import io.crysknife.exception.UnableToCompleteException;
-import io.crysknife.generator.api.Generator;
+import io.crysknife.generator.api.GeneratorOrder;
 import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.api.WiringElementType;
 import io.crysknife.generator.context.IOCContext;
@@ -91,9 +92,9 @@ public class BeanProcessorTask implements Task {
 
     this.scoped = iocContext.getGenerators().entries().stream()
         .filter(gen -> gen.getKey().wiringElementType.equals(WiringElementType.BEAN))
-        .sorted(Comparator
-            .comparingInt(o -> o.getValue().getClass().getAnnotation(Generator.class).priority()))
-        .map(v -> v.getKey().annotation).collect(Collectors.toSet());
+        .sorted(Map.Entry.<IOCContext.IOCGeneratorMeta, IOCGenerator<?>>
+            comparingByValue(GeneratorOrder.COMPARATOR).thenComparing(e -> e.getKey().annotation))
+        .map(v -> v.getKey().annotation).collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
   public void execute() {
@@ -336,7 +337,7 @@ public class BeanProcessorTask implements Task {
     intersection.retainAll(scoped);
 
     if (!intersection.isEmpty()) {
-      String annotation = intersection.iterator().next();
+      String annotation = scoped.stream().filter(intersection::contains).findFirst().get();
       Optional<IOCGenerator> generator = iocContext.getGenerator(annotation,
           MoreTypes.asTypeElement(objectTypeMirror), WiringElementType.BEAN);
       generator.ifPresent(bean::setIocGenerator);

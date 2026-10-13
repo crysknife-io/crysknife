@@ -16,7 +16,9 @@ package io.crysknife;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -36,6 +38,7 @@ import io.crysknife.generator.ObservesGenerator;
 import io.crysknife.generator.ProducesGenerator;
 import io.crysknife.generator.ProxyGenerator;
 import io.crysknife.generator.api.Generator;
+import io.crysknife.generator.api.GeneratorOrder;
 import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.context.GenerationContext;
 import io.crysknife.generator.context.IOCContext;
@@ -170,6 +173,8 @@ public class ApplicationProcessor extends AbstractProcessor {
         buildIn.add(new ProxyGenerator(logger, iocContext));
         buildIn.add(new ManagedBeanGenerator(logger, iocContext));
 
+        List<Class<?>> generatorTypes = new ArrayList<>();
+
         ScanResult scanResult = iocContext.getGenerationContext().getScanResult();
 
         ClassInfoList routeClassInfoList =
@@ -177,24 +182,26 @@ public class ApplicationProcessor extends AbstractProcessor {
 
         for (ClassInfo routeClassInfo : routeClassInfoList) {
             try {
-                Constructor c = Class.forName(routeClassInfo.getName()).getConstructor(TreeLogger.class,
-                        IOCContext.class);
-                IOCGenerator<?> generator = ((IOCGenerator<?>) c.newInstance(
-                        logger.branch(TreeLogger.INFO, "register generator: " + routeClassInfo.getName()),
-                        iocContext));
-                buildIn.add(generator);
-            } catch (ClassNotFoundException | InstantiationException | IllegalAccessException
-                     | NoSuchMethodException | InvocationTargetException e) {
+                generatorTypes.add(Class.forName(routeClassInfo.getName()));
+            } catch (ClassNotFoundException e) {
                 throw new GenerationException(e);
             }
         }
-        for (IOCGenerator<?> generator : buildIn) {
-            registerGenerator(generator, logger);
-        }
+        generatorTypes.stream().distinct().sorted(GeneratorOrder.TYPE_COMPARATOR)
+                .filter(type -> buildIn.stream().noneMatch(generator -> generator.getClass() == type))
+                .map(type -> createGenerator(type, iocContext, logger)).forEach(buildIn::add);
+        buildIn.stream().sorted(GeneratorOrder.COMPARATOR).forEach(IOCGenerator::register);
     }
 
-    private void registerGenerator(IOCGenerator<?> generator, TreeLogger logger) {
-        generator.register();
+    private IOCGenerator<?> createGenerator(Class<?> type, IOCContext iocContext, TreeLogger logger) {
+        try {
+            Constructor<?> constructor = type.getConstructor(TreeLogger.class, IOCContext.class);
+            return (IOCGenerator<?>) constructor.newInstance(
+                    logger.branch(TreeLogger.INFO, "register generator: " + type.getName()), iocContext);
+        } catch (InstantiationException | IllegalAccessException | NoSuchMethodException
+                 | InvocationTargetException e) {
+            throw new GenerationException(e);
+        }
     }
 
 }
