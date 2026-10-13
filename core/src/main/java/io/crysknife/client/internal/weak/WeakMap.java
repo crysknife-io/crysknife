@@ -14,8 +14,6 @@
 
 package io.crysknife.client.internal.weak;
 
-import java.util.Map;
-
 import elemental2.core.JsWeakMap;
 import io.crysknife.client.internal.GwtIncompatible;
 
@@ -46,7 +44,7 @@ public class WeakMap<K, V> {
   private class WeakMapJRE<K, V> extends WeakMapJ2CL<K, V> {
 
     @GwtIncompatible
-    private final Map<K, V> holder = new java.util.WeakHashMap<>();
+    private final WeakIdentityMap<K, V> holder = new WeakIdentityMap<>();
 
     @GwtIncompatible
     public void clear() {
@@ -55,7 +53,7 @@ public class WeakMap<K, V> {
 
     @GwtIncompatible
     public boolean delete(K key) {
-      return holder.remove(key) != null;
+      return holder.delete(key);
     }
 
     @GwtIncompatible
@@ -65,12 +63,12 @@ public class WeakMap<K, V> {
 
     @GwtIncompatible
     public boolean has(K key) {
-      return holder.containsKey(key);
+      return holder.has(key);
     }
 
     @GwtIncompatible
     public void set(K key, V value) {
-      holder.put(key, value);
+      holder.set(key, value);
     }
   }
 

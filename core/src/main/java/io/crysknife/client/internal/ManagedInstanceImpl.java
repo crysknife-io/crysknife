@@ -17,7 +17,8 @@ package io.crysknife.client.internal;
 import java.lang.annotation.Annotation;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -40,7 +41,7 @@ public class ManagedInstanceImpl<T> implements ManagedInstance<T> {
 
   private final Annotation[] qualifiers;
 
-  private final Set<T> dependentInstances = new HashSet<>();
+  private final Set<T> dependentInstances = Collections.newSetFromMap(new IdentityHashMap<>());
 
   public ManagedInstanceImpl(BeanManager beanManager, Class<T> type) {
     this(beanManager, type, new Annotation[] {});

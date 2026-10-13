@@ -186,6 +186,77 @@ public class ObserverRegistryTest {
     assertEquals("first", log.get(0));
   }
 
+  @Test
+  public void testEqualOwnersHaveSeparateSubscriptions() {
+    List<String> log = new ArrayList<>();
+    EqualOwner first = new EqualOwner();
+    EqualOwner second = new EqualOwner();
+
+    registry.subscribe(SimpleEvent.class, first, e -> log.add("first"));
+    registry.subscribe(SimpleEvent.class, second, e -> log.add("second"));
+    registry.unsubscribe(SimpleEvent.class, first);
+    registry.fire(SimpleEvent.class, new SimpleEvent());
+
+    assertEquals(List.of("second"), log);
+  }
+
+  @Test
+  public void testUnsubscribeAllKeepsEqualOwnerAcrossEventTypes() {
+    List<String> log = new ArrayList<>();
+    EqualOwner first = new EqualOwner();
+    EqualOwner second = new EqualOwner();
+
+    registry.subscribe(SimpleEvent.class, first, e -> log.add("first"));
+    registry.subscribe(SimpleEvent.class, second, e -> log.add("second"));
+    registry.subscribe(ChildEvent.class, second, e -> log.add("child"));
+    registry.unsubscribeAll(first);
+    registry.fire(ChildEvent.class, new ChildEvent());
+
+    assertEquals(List.of("child", "second"), log);
+  }
+
+  @Test
+  public void testUnsubscribeAfterOwnerHashCodeChanges() {
+    List<String> log = new ArrayList<>();
+    EqualOwner owner = new EqualOwner();
+    registry.subscribe(SimpleEvent.class, owner, e -> log.add("event"));
+
+    owner.key++;
+    registry.unsubscribe(SimpleEvent.class, owner);
+    registry.fire(SimpleEvent.class, new SimpleEvent());
+
+    assertTrue(log.isEmpty());
+  }
+
+  @Test
+  public void testEqualOwnersPreserveOwnerAndCallbackOrder() {
+    List<String> log = new ArrayList<>();
+    EqualOwner first = new EqualOwner();
+    EqualOwner second = new EqualOwner();
+
+    registry.subscribe(SimpleEvent.class, first, e -> log.add("first-1"));
+    registry.subscribe(SimpleEvent.class, second, e -> log.add("second"));
+    registry.subscribe(SimpleEvent.class, first, e -> log.add("first-2"));
+    registry.fire(SimpleEvent.class, new SimpleEvent());
+
+    assertEquals(List.of("first-1", "first-2", "second"), log);
+  }
+
+  private static class EqualOwner {
+
+    private int key = 1;
+
+    @Override
+    public boolean equals(Object other) {
+      return other instanceof EqualOwner && key == ((EqualOwner) other).key;
+    }
+
+    @Override
+    public int hashCode() {
+      return key;
+    }
+  }
+
   static class ChildEvent extends SimpleEvent {
   }
 }

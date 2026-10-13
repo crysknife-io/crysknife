@@ -14,9 +14,6 @@
 
 package io.crysknife.client.internal.weak;
 
-import java.util.Collections;
-import java.util.Set;
-
 import elemental2.core.JsWeakSet;
 import io.crysknife.client.internal.GwtIncompatible;
 
@@ -43,12 +40,12 @@ public class WeakSet<T> {
   private class WeakSetJRE<T> extends WeakSetJ2CL<T> {
 
     @GwtIncompatible
-    private final Set<T> holder = Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    private final WeakIdentityMap<T, Boolean> holder = new WeakIdentityMap<>();
 
     @Override
     @GwtIncompatible
     public void add(T value) {
-      holder.add(value);
+      holder.set(value, Boolean.TRUE);
     }
 
     @Override
@@ -60,13 +57,13 @@ public class WeakSet<T> {
     @Override
     @GwtIncompatible
     public boolean delete(T value) {
-      return holder.remove(value);
+      return holder.delete(value);
     }
 
     @Override
     @GwtIncompatible
     public boolean has(T value) {
-      return holder.contains(value);
+      return holder.has(value);
     }
 
   }

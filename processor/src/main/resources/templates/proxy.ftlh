@@ -31,7 +31,7 @@ final class Proxy${bean} extends ${bean} implements io.crysknife.client.internal
 }
 
     private void initDelegate() {
-        Set deps = new HashSet();
+        Set<Object> deps = Collections.newSetFromMap(new IdentityHashMap<>());
         <#if jre>
         ${bean} delegate = new ${bean}(<#if constructorParams??>${constructorParams}</#if>);
         <#else>

@@ -358,6 +358,7 @@ public class GenerationUtils {
     ObjectCreationExpr onFieldAccessedCreationExpr = new ObjectCreationExpr();
     onFieldAccessedCreationExpr.setType(OnFieldAccessed.class.getSimpleName());
     onFieldAccessedCreationExpr.addArgument(new NameExpr("this"));
+    onFieldAccessedCreationExpr.addArgument(new NameExpr("instance"));
     onFieldAccessedCreationExpr.addArgument(lambda);
 
     return new MethodCallExpr(new NameExpr("interceptor"), "addGetPropertyInterceptor")
