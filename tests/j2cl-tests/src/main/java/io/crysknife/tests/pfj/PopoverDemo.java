@@ -23,8 +23,9 @@ import io.crysknife.ui.navigation.client.annotation.Page;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.client.annotation.Templated;
 import org.patternfly.component.button.Button;
-import org.patternfly.popper.Placement;
+import org.patternfly.style.Placement;
 
+import static elemental2.dom.DomGlobal.document;
 import static org.patternfly.component.button.Button.button;
 import static org.patternfly.component.popover.Popover.popover;
 
@@ -38,11 +39,11 @@ public class PopoverDemo implements IsElement<HTMLDivElement> {
 
   @PostConstruct
   void init() {
-    popover(popoverTrigger.element())
+    document.body.appendChild(popover(popoverTrigger.element())
         .addHeader("Popover header")
         .addBody("This is the popover body content. Popovers provide more information on specific product areas.")
         .addFooter("Popover footer")
         .placement(Placement.bottom)
-        .appendToBody();
+        .element());
   }
 }

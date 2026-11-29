@@ -6,7 +6,7 @@
 
     <groupId>io.crysknife.tests</groupId>
     <artifactId>j2cl-tests-rest-parent</artifactId>
-    <version>0.12-SNAPSHOT</version>
+    <version>0.12</version>
     <packaging>pom</packaging>
     <name>Crysknife :: Tests :: J2CL :: REST</name>
 
@@ -25,11 +25,11 @@
         <maven.compiler.plugin.version>3.15.0</maven.compiler.plugin.version>
         <maven.deploy.plugin.version>3.0.0-M2</maven.deploy.plugin.version>
 
-        <crysknife.version>0.12-SNAPSHOT</crysknife.version>
-        <j2cl.platform.version>20260527-1</j2cl.platform.version>
-        <org.treblereel.j2cl.processors.version>0.11</org.treblereel.j2cl.processors.version>
+        <crysknife.version>0.12</crysknife.version>
+        <j2cl.platform.version>20261107-1</j2cl.platform.version>
+        <org.treblereel.j2cl.processors.version>0.12</org.treblereel.j2cl.processors.version>
         <jakarta4g.rest.version>0.2</jakarta4g.rest.version>
-        <mapper.json.version>0.11</mapper.json.version>
+        <mapper.json.version>0.12</mapper.json.version>
         <gwt.jakarta.version>0.8</gwt.jakarta.version>
         <quarkus.version>3.37.0</quarkus.version>
         <maven.deploy.skip>true</maven.deploy.skip>

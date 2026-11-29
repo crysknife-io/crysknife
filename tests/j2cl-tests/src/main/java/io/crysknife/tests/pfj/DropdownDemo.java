@@ -45,7 +45,7 @@ public class DropdownDemo implements IsElement<HTMLDivElement> {
                   .add(menuItem("action-2", "Another action")))));
 
   @DataField
-  Dropdown iconDropdown = dropdown(org.patternfly.icon.IconSets.fas.cog(), "Settings")
+  Dropdown iconDropdown = dropdown(org.patternfly.icon.IconSets.fas.gear(), "Settings")
       .addMenu(dropdownMenu()
           .addContent(menuContent()
               .addList(menuList()

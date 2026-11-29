@@ -21,9 +21,9 @@ import io.crysknife.client.IsElement;
 import io.crysknife.ui.navigation.client.annotation.Page;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.client.annotation.Templated;
-import org.patternfly.component.notification.badge.NotificationBadge;
+import org.patternfly.component.notification.NotificationBadge;
 
-import static org.patternfly.component.notification.badge.NotificationBadge.notificationBadge;
+import static org.patternfly.component.notification.NotificationBadge.notificationBadge;
 
 @Page(path = "NotificationBadgeDemo")
 @Singleton

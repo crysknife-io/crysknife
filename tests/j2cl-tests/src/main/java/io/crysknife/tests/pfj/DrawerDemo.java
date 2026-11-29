@@ -28,11 +28,10 @@ import org.patternfly.component.drawer.Drawer;
 import static org.jboss.elemento.EventType.click;
 import static org.patternfly.component.button.Button.button;
 import static org.patternfly.component.drawer.Drawer.drawer;
+import static org.patternfly.component.drawer.DrawerBody.drawerBody;
 import static org.patternfly.component.drawer.DrawerCloseButton.drawerCloseButton;
 import static org.patternfly.component.drawer.DrawerContent.drawerContent;
-import static org.patternfly.component.drawer.DrawerContentBody.drawerContentBody;
 import static org.patternfly.component.drawer.DrawerPanel.drawerPanel;
-import static org.patternfly.component.drawer.DrawerPanelBody.drawerPanelBody;
 import static org.patternfly.component.drawer.DrawerPanelHead.drawerPanelHead;
 
 @Page(path = "DrawerDemo")
@@ -46,11 +45,11 @@ public class DrawerDemo implements IsElement<HTMLDivElement> {
   @DataField
   Drawer basicDrawer = drawer()
       .addContent(drawerContent()
-          .addBody(drawerContentBody()
+          .addBody(drawerBody()
               .text("Main content area. Click the button above to toggle the drawer panel.")))
       .addPanel(drawerPanel()
           .addHead(drawerPanelHead()
-              .add(drawerPanelBody().text("Drawer panel content"))
+              .add(drawerBody().text("Drawer panel content"))
               .addCloseButton(drawerCloseButton())));
 
   @PostConstruct

@@ -16,9 +16,9 @@
     <name>Crysknife Sample :: Multi-Module :: Client</name>
 
     <properties>
-        <crysknife.version>0.12-SNAPSHOT</crysknife.version>
-        <j2cl.platform.version>20260906-1</j2cl.platform.version>
-        <j2cl.processors.version>0.11</j2cl.processors.version>
+        <crysknife.version>0.12</crysknife.version>
+        <j2cl.platform.version>20261107-1</j2cl.platform.version>
+        <j2cl.processors.version>0.12</j2cl.processors.version>
     </properties>
 
     <dependencyManagement>
@@ -143,7 +143,7 @@
             <plugin>
                 <groupId>org.treblereel.j2cl.plugin</groupId>
                 <artifactId>j2cl-maven-plugin</artifactId>
-                <version>0.24.2</version>
+                <version>0.24.3</version>
                 <executions>
                     <execution>
                         <id>build-js</id>

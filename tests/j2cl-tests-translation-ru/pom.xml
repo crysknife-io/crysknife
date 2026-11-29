@@ -6,7 +6,7 @@
 
     <groupId>io.crysknife.tests</groupId>
     <artifactId>j2cl-tests-translation-ru</artifactId>
-    <version>0.12-SNAPSHOT</version>
+    <version>0.12</version>
     <name>Crysknife :: Tests :: J2CL :: Translation RU</name>
     <description>J2CL browser tests for TranslationBundle with Russian locale via XTB</description>
 
@@ -22,8 +22,8 @@
         <maven.surefire.plugin.version>3.1.0</maven.surefire.plugin.version>
 
         <crysknife.version>${project.version}</crysknife.version>
-        <j2cl.platform.version>20260906-1</j2cl.platform.version>
-        <org.treblereel.j2cl.processors.version>0.11</org.treblereel.j2cl.processors.version>
+        <j2cl.platform.version>20261107-1</j2cl.platform.version>
+        <org.treblereel.j2cl.processors.version>0.12</org.treblereel.j2cl.processors.version>
         <maven.deploy.skip>true</maven.deploy.skip>
     </properties>
 
@@ -157,7 +157,7 @@
             <plugin>
                 <groupId>org.treblereel.j2cl.plugin</groupId>
                 <artifactId>j2cl-maven-plugin</artifactId>
-                <version>0.24.2</version>
+                <version>0.24.3</version>
                 <executions>
                     <execution>
                         <id>j2cl-test</id>

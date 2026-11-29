@@ -39,29 +39,37 @@ import io.crysknife.generator.context.GenerationContext;
  * @author Dmitrii Tikhomirov <chani.liet@gmail.com> Created by treblereel on 10/8/18.
  */
 public class ResourceOracleImpl implements ResourceOracle {
-  private final GenerationContext aptContext;
+    private final GenerationContext aptContext;
 
-  private static final char PACKAGE_SEPARATOR = '.';
+    private static final char PACKAGE_SEPARATOR = '.';
 
-  private static final char PATH_SEPARATOR = '/';
+    private static final char PATH_SEPARATOR = '/';
 
-  public ResourceOracleImpl(GenerationContext context) {
-    this.aptContext = context;
-  }
+    private static final List<Location> locations =
+            Arrays.asList(
+                    StandardLocation.SOURCE_PATH,
+                    StandardLocation.SOURCE_OUTPUT,
+                    StandardLocation.CLASS_PATH,
+                    StandardLocation.CLASS_OUTPUT,
+                    StandardLocation.ANNOTATION_PROCESSOR_PATH);
 
-  private URL[] getResourcesByExtensions(ExecutableElement method, String[] extensions)
-      throws UnableToCompleteException {
-    String[] paths = new String[extensions.length];
-    for (int i = 0; i < extensions.length; i++) {
-      StringBuffer sb = new StringBuffer();
-      sb.append(method.getSimpleName().toString()).append(extensions[i]);
-      paths[i] = sb.toString();
+    public ResourceOracleImpl(GenerationContext context) {
+        this.aptContext = context;
     }
-    return findResources(MoreElements.getPackage(method).getQualifiedName().toString(), paths);
-  }
 
-  @Override
-  public URL[] findResources(String packageName, String[] pathName) {
+    private URL[] getResourcesByExtensions(ExecutableElement method, String[] extensions)
+            throws UnableToCompleteException {
+        String[] paths = new String[extensions.length];
+        for (int i = 0; i < extensions.length; i++) {
+            StringBuffer sb = new StringBuffer();
+            sb.append(method.getSimpleName().toString()).append(extensions[i]);
+            paths[i] = sb.toString();
+        }
+        return findResources(MoreElements.getPackage(method).getQualifiedName().toString(), paths);
+    }
+
+    @Override
+    public URL[] findResources(String packageName, String[] pathName) {
     /*    List<URL> result = new ArrayList<>();
     for (int i = 0; i < pathName.length; i++) {
       URL resource = findResource(packageName, pathName[i]);
@@ -77,95 +85,75 @@ public class ResourceOracleImpl implements ResourceOracle {
     if (result.size() > 0) {
       return result.toArray(new URL[result.size()]);
     }*/
-    return null;
-  }
-
-  /**
-   * Locates a resource by searching multiple locations.
-   *
-   * <p>
-   * This method assumes that the path is a full package path such as <code>
-   * org/gwtproject/uibinder/example/view/SimpleFormView.ui.xml</code>
-   *
-   * @return FileObject or null if file is not found.
-   * @see #findResource(CharSequence, CharSequence)
-   */
-  @Override
-  public URL findResource(Element element, String path) {
-    PackageElement packageElement;
-    if (element instanceof PackageElement) {
-      packageElement = (PackageElement) element;
-    } else {
-      packageElement = MoreElements.getPackage(element);
+        return null;
     }
-    String fqdnPkg =
-        packageElement.getQualifiedName().toString().replace(PACKAGE_SEPARATOR, PATH_SEPARATOR);
-    Path lookup = new File(fqdnPkg).toPath().resolve(path).normalize();
-    URL resource = getUrlClassLoader(lookup);
-    if (resource != null)
-      return resource;
 
-    return findResource(lookup);
-  }
-
-  /**
-   * Locates a resource by searching multiple locations.
-   *
-   * <p>
-   * Searches in the order of
-   *
-   * <ul>
-   * <li>{@link StandardLocation#SOURCE_PATH}
-   * <li>{@link StandardLocation#CLASS_PATH}
-   * <li>{@link StandardLocation#CLASS_OUTPUT}
-   * </ul>
-   *
-   * @return FileObject or null if file is not found.
-   */
-  private URL findResource(Path fqdn) {
-    return findResource(Arrays.asList(StandardLocation.SOURCE_PATH, StandardLocation.SOURCE_OUTPUT,
-        StandardLocation.CLASS_PATH, StandardLocation.CLASS_OUTPUT,
-        StandardLocation.ANNOTATION_PROCESSOR_PATH), fqdn);
-  }
-
-  /**
-   * Locates a resource by searching multiple locations.
-   *
-   * @return FileObject or null if file is not found in given locations.
-   */
-  private URL findResource(List<Location> searchLocations, Path relativeName) {
-    for (Location location : searchLocations) {
-      try {
-        FileObject fileObject = aptContext.getProcessingEnvironment().getFiler()
-            .getResource(location, "", relativeName.toString().replace('\\', '/'));
-        if (new File(fileObject.getName()).exists()) {
-          return fileObject.toUri().toURL();
+    /**
+     * Locates a resource by searching multiple locations.
+     *
+     * <p>
+     * This method assumes that the path is a full package path such as <code>
+     * org/gwtproject/uibinder/example/view/SimpleFormView.ui.xml</code>
+     *
+     * @return FileObject or null if file is not found.
+     * @see #findResource(CharSequence, CharSequence)
+     */
+    @Override
+    public URL findResource(Element element, String path) {
+        PackageElement packageElement;
+        if (element instanceof PackageElement) {
+            packageElement = (PackageElement) element;
+        } else {
+            packageElement = MoreElements.getPackage(element);
         }
-      } catch (FilerException ignored) {
-        File openedfile =
-            new File(ignored.getMessage().replace("Attempt to reopen a file for path ", ""));
-        if (openedfile.exists()) {
-          try {
-            return openedfile.toURI().toURL();
-          } catch (MalformedURLException e) {
-            // ignored
-          }
+        String fqdnPkg =
+                packageElement.getQualifiedName().toString().replace(PACKAGE_SEPARATOR, PATH_SEPARATOR);
+        Path lookup = new File(fqdnPkg).toPath().resolve(path).normalize();
+        URL resource = getUrlClassLoader(lookup);
+        if (resource != null)
+            return resource;
+
+        return findResource(lookup);
+    }
+
+    /**
+     * Locates a resource by searching multiple locations.
+     *
+     * @return FileObject or null if file is not found in given locations.
+     */
+    private URL findResource(Path relativeName) {
+        for (Location location : locations) {
+            try {
+                FileObject fileObject = aptContext.getProcessingEnvironment().getFiler()
+                        .getResource(location, "", relativeName.toString().replace('\\', '/'));
+                if (new File(fileObject.getName()).exists()) {
+                    return fileObject.toUri().toURL();
+                }
+            } catch (FilerException ignored) {
+                File openedfile =
+                        new File(ignored.getMessage().replace("Attempt to reopen a file for path ", ""));
+                if (openedfile.exists()) {
+                    try {
+                        return openedfile.toURI().toURL();
+                    } catch (MalformedURLException e) {
+                        // ignored
+                    }
+                }
+                // ignored
+            } catch (IllegalArgumentException | IOException e) {
+                // ignored, turbine throws IllegalArgumentException on SOURCE_PATH
+            }
         }
-        // ignored
-      } catch (IOException ignored) {
-        // ignored
-      }
+
+        return null;
     }
 
-    return null;
-  }
-
-  private URL getUrlClassLoader(Path path) {
-    ClassLoader classLoader = getClass().getClassLoader();
-    URL resource = classLoader.getResource(path.toString().replace('\\', '/'));
-    if (resource != null) {
-      return resource;
+    private URL getUrlClassLoader(Path path) {
+        ClassLoader classLoader = getClass().getClassLoader();
+        URL resource = classLoader.getResource(path.toString().replace('\\', '/'));
+        if (resource != null) {
+            return resource;
+        }
+        return null;
     }
-    return null;
-  }
 }

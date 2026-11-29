@@ -21,10 +21,11 @@ import io.crysknife.client.IsElement;
 import io.crysknife.ui.navigation.client.annotation.Page;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.client.annotation.Templated;
-import org.patternfly.component.textinputgroup.TextInputGroup;
+import org.patternfly.component.textinputgroup.FilterInputGroup;
+import org.patternfly.component.textinputgroup.SearchInputGroup;
 
-import static org.patternfly.component.textinputgroup.TextInputGroup.filterInputGroup;
-import static org.patternfly.component.textinputgroup.TextInputGroup.searchInputGroup;
+import static org.patternfly.component.textinputgroup.FilterInputGroup.filterInputGroup;
+import static org.patternfly.component.textinputgroup.SearchInputGroup.searchInputGroup;
 
 @Page(path = "TextInputGroupDemo")
 @Singleton
@@ -32,8 +33,8 @@ import static org.patternfly.component.textinputgroup.TextInputGroup.searchInput
 public class TextInputGroupDemo implements IsElement<HTMLDivElement> {
 
   @DataField
-  TextInputGroup searchInput = searchInputGroup("Search...");
+  SearchInputGroup searchInput = searchInputGroup("Search...");
 
   @DataField
-  TextInputGroup filterInput = filterInputGroup("Filter...");
+  FilterInputGroup filterInput = filterInputGroup("Filter...");
 }

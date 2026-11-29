@@ -26,13 +26,13 @@ import org.patternfly.component.icon.IconSize;
 import org.patternfly.style.Status;
 
 import static org.patternfly.component.icon.Icon.icon;
-import static org.patternfly.icon.IconSets.fas.home;
+import static org.patternfly.icon.IconSets.fas.house;
 import static org.patternfly.icon.IconSets.fas.user;
 import static org.patternfly.icon.IconSets.fas.check;
-import static org.patternfly.icon.IconSets.fas.exclamationTriangle;
-import static org.patternfly.icon.IconSets.fas.exclamationCircle;
-import static org.patternfly.icon.IconSets.fas.infoCircle;
-import static org.patternfly.icon.IconSets.fas.cog;
+import static org.patternfly.icon.IconSets.fas.triangleExclamation;
+import static org.patternfly.icon.IconSets.fas.circleExclamation;
+import static org.patternfly.icon.IconSets.fas.circleInfo;
+import static org.patternfly.icon.IconSets.fas.gear;
 import static org.patternfly.icon.IconSets.fas.bell;
 
 @Page(path = "IconDemo")
@@ -41,13 +41,13 @@ import static org.patternfly.icon.IconSets.fas.bell;
 public class IconDemo implements IsElement<HTMLDivElement> {
 
   @DataField
-  Icon smIcon = icon(home()).size(IconSize.sm);
+  Icon smIcon = icon(house()).size(IconSize.sm);
 
   @DataField
   Icon mdIcon = icon(user()).size(IconSize.md);
 
   @DataField
-  Icon lgIcon = icon(cog()).size(IconSize.lg);
+  Icon lgIcon = icon(gear()).size(IconSize.lg);
 
   @DataField
   Icon xlIcon = icon(bell()).size(IconSize.xl);
@@ -56,14 +56,14 @@ public class IconDemo implements IsElement<HTMLDivElement> {
   Icon successIcon = icon(check()).status(Status.success);
 
   @DataField
-  Icon warningIcon = icon(exclamationTriangle()).status(Status.warning);
+  Icon warningIcon = icon(triangleExclamation()).status(Status.warning);
 
   @DataField
-  Icon dangerIcon = icon(exclamationCircle()).status(Status.danger);
+  Icon dangerIcon = icon(circleExclamation()).status(Status.danger);
 
   @DataField
-  Icon infoIcon = icon(infoCircle()).status(Status.info);
+  Icon infoIcon = icon(circleInfo()).status(Status.info);
 
   @DataField
-  Icon inlineIcon = icon(home()).inline();
+  Icon inlineIcon = icon(house()).inline();
 }
