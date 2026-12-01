@@ -22,7 +22,7 @@
         <maven.surefire.plugin.version>3.0.0-M5</maven.surefire.plugin.version>
 
         <crysknife.version>0.12</crysknife.version>
-        <patternfly.version>0.16.2-SNAPSHOT</patternfly.version>
+        <patternfly.version>0.17.0</patternfly.version>
         <j2cl.platform.version>20261107-1</j2cl.platform.version>
         <org.treblereel.j2cl.processors.version>0.12</org.treblereel.j2cl.processors.version>
         <maven.deploy.skip>true</maven.deploy.skip>

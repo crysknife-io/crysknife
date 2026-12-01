@@ -25,7 +25,7 @@
         <jakarta4g.rest.version>0.2</jakarta4g.rest.version>
         <mapper.json.version>0.12</mapper.json.version>
         <gwt.jakarta.version>0.8</gwt.jakarta.version>
-        <patternfly.version>0.15.1-SNAPSHOT</patternfly.version>
+        <patternfly.version>0.17.0</patternfly.version>
     </properties>
 
     <dependencyManagement>
