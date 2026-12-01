@@ -5,7 +5,7 @@
   <parent>
     <groupId>io.crysknife.ui</groupId>
     <artifactId>crysknife-ui-databinding-parent</artifactId>
-    <version>0.11</version>
+    <version>0.12</version>
   </parent>
 
   <artifactId>crysknife-ui-databinding-generator</artifactId>
@@ -84,6 +84,22 @@
             </goals>
             <configuration>
               <minimizeJar>true</minimizeJar>
+              <!-- Shared libraries are supplied by the main processor on the processor path. -->
+              <artifactSet>
+                <excludes>
+                  <exclude>io.crysknife:crysknife-processor</exclude>
+                  <exclude>org.freemarker:freemarker</exclude>
+                  <exclude>io.github.classgraph:classgraph</exclude>
+                  <exclude>com.github.javaparser:javaparser-core</exclude>
+                </excludes>
+              </artifactSet>
+              <!-- Preserve processor discovery for J2CL's provided-dependency loader. -->
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
+                  <resource>META-INF/services/javax.annotation.processing.Processor</resource>
+                  <file>${project.basedir}/../../../processor/src/main/resources/META-INF/services/javax.annotation.processing.Processor</file>
+                </transformer>
+              </transformers>
               <filters>
                 <filter>
                   <artifact>*:*:*:*</artifact>

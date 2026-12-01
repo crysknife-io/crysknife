@@ -15,8 +15,8 @@
 package io.crysknife.client.internal;
 
 import java.lang.annotation.Annotation;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -41,7 +41,7 @@ public abstract class BeanFactory<T> implements InstanceFactory<T> {
   private T incompleteInstance;
   private boolean initialized = false;
 
-  private final Map<T, Set<Object>> dependentBeans = new HashMap<>();
+  private final Map<T, Set<Object>> dependentBeans = new IdentityHashMap<>();
 
   protected BeanFactory(BeanManager beanManager) {
     this.beanManager = (AbstractBeanManager) beanManager;
@@ -123,14 +123,16 @@ public abstract class BeanFactory<T> implements InstanceFactory<T> {
 
   public void addDependencyConstructor(T instance, Set<Object> deps) {
     if (!deps.isEmpty()) {
-      dependentBeans.computeIfAbsent(instance, k -> new HashSet<>()).addAll(deps);
+      dependentBeans.computeIfAbsent(instance,
+          k -> Collections.newSetFromMap(new IdentityHashMap<>())).addAll(deps);
     }
   }
 
   public <D> D addDependencyField(T instance, InstanceFactory<D> factory) {
     D depInstance = factory.getInstance();
     if (isDependent.test(factory) || depInstance instanceof ManagedInstance) {
-      dependentBeans.computeIfAbsent(instance, k -> new HashSet<>()).add(depInstance);
+      dependentBeans.computeIfAbsent(instance,
+          k -> Collections.newSetFromMap(new IdentityHashMap<>())).add(depInstance);
     }
     return depInstance;
   }

@@ -89,7 +89,7 @@ public class ${bean}Bootstrap {
 
         private final Supplier<InstanceFactory> supplier;
 
-        public OnFieldAccessed(${bean}Bootstrap appbootstrap, Supplier<InstanceFactory> supplier) {
+        public OnFieldAccessed(${bean}Bootstrap appbootstrap, Object owner, Supplier<InstanceFactory> supplier) {
             this.supplier = supplier;
         }
 

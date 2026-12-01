@@ -27,9 +27,9 @@ import org.patternfly.component.tooltip.Tooltip;
 
 import static org.patternfly.component.button.Button.button;
 import static org.patternfly.component.tooltip.Tooltip.tooltip;
-import static org.patternfly.popper.Placement.bottom;
-import static org.patternfly.popper.Placement.left;
-import static org.patternfly.popper.Placement.right;
+import static org.patternfly.style.Placement.bottom;
+import static org.patternfly.style.Placement.left;
+import static org.patternfly.style.Placement.right;
 
 @Page(path = "TooltipDemo")
 @Singleton

@@ -28,16 +28,24 @@ public final class OnFieldAccessed implements BiFunction<Object, String, Object>
 
   private final Supplier<InstanceFactory> supplier;
   private final BeanFactory beanFactory;
+  // JS Proxy handlers receive the target, but dependencies belong to the returned proxy.
+  private final Object owner;
 
   public OnFieldAccessed(BeanFactory beanFactory, Supplier<InstanceFactory> supplier) {
+    this(beanFactory, null, supplier);
+  }
+
+  public OnFieldAccessed(BeanFactory beanFactory, Object owner, Supplier<InstanceFactory> supplier) {
     this.supplier = supplier;
     this.beanFactory = beanFactory;
+    this.owner = owner;
   }
 
   @Override
   public Object apply(Object o, String propertyKey) {
     if (Reflect.get(o, propertyKey) == null) {
-      Reflect.set(o, propertyKey, beanFactory.addDependencyField(o, supplier.get()));
+      Reflect.set(o, propertyKey,
+          beanFactory.addDependencyField(owner == null ? o : owner, supplier.get()));
     }
     return Reflect.get(o, propertyKey);
   }

@@ -6,7 +6,7 @@
 
     <groupId>io.crysknife.tests</groupId>
     <artifactId>j2cl-tests</artifactId>
-    <version>0.11</version>
+    <version>0.12</version>
     <name>Crysknife :: Tests :: J2CL</name>
     <description>J2CL integration tests</description>
 
@@ -21,10 +21,10 @@
         <maven.deploy.plugin.version>3.0.0-M2</maven.deploy.plugin.version>
         <maven.surefire.plugin.version>3.0.0-M5</maven.surefire.plugin.version>
 
-        <crysknife.version>0.11</crysknife.version>
-        <patternfly.version>0.3.0</patternfly.version>
-        <j2cl.platform.version>20260527-1</j2cl.platform.version>
-        <org.treblereel.j2cl.processors.version>0.11</org.treblereel.j2cl.processors.version>
+        <crysknife.version>0.12</crysknife.version>
+        <patternfly.version>0.17.0</patternfly.version>
+        <j2cl.platform.version>20261107-1</j2cl.platform.version>
+        <org.treblereel.j2cl.processors.version>0.12</org.treblereel.j2cl.processors.version>
         <maven.deploy.skip>true</maven.deploy.skip>
     </properties>
 
@@ -41,6 +41,13 @@
                 <groupId>org.treblereel.j2cl.platform</groupId>
                 <artifactId>bom</artifactId>
                 <version>${j2cl.platform.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.patternfly</groupId>
+                <artifactId>patternfly-java-bom</artifactId>
+                <version>${patternfly.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -61,11 +68,6 @@
         <dependency>
             <groupId>org.patternfly</groupId>
             <artifactId>patternfly-java-components</artifactId>
-            <version>${patternfly.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.patternfly</groupId>
-            <artifactId>patternfly-java-j2cl</artifactId>
             <version>${patternfly.version}</version>
         </dependency>
         <dependency>
@@ -149,9 +151,9 @@
                 </configuration>
             </plugin>
             <plugin>
-                <groupId>org.kie.j2cl.tools</groupId>
+                <groupId>org.treblereel.j2cl.plugin</groupId>
                 <artifactId>j2cl-maven-plugin</artifactId>
-                <version>0.23.8</version>
+                <version>0.24.3</version>
                 <executions>
                     <execution>
                         <id>build-js</id>

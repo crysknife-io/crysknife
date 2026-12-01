@@ -29,5 +29,6 @@ import static java.lang.annotation.RetentionPolicy.RUNTIME;
 @Documented
 public @interface Generator {
 
+  /** Lower values execute first; equal priorities are ordered by fully qualified class name. */
   int priority() default 10000;
 }

@@ -24,11 +24,12 @@
     <parent>
         <groupId>io.crysknife.tests</groupId>
         <artifactId>j2cl-tests-websocket-parent</artifactId>
-        <version>0.11</version>
+        <version>0.12</version>
     </parent>
 
     <artifactId>j2cl-tests-websocket-client</artifactId>
     <name>Crysknife :: Tests :: J2CL :: WebSocket :: Client</name>
+    <version>0.12</version>
 
     <properties>
         <maven.deploy.skip>true</maven.deploy.skip>
@@ -53,7 +54,7 @@
         <dependency>
             <groupId>org.treblereel.j2cl.processors</groupId>
             <artifactId>annotations</artifactId>
-            <version>0.11</version>
+            <version>0.12</version>
         </dependency>
     </dependencies>
 
@@ -90,15 +91,15 @@
                         <path>
                             <groupId>org.treblereel.j2cl.processors</groupId>
                             <artifactId>processors</artifactId>
-                            <version>0.11</version>
+                            <version>0.12</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
             </plugin>
             <plugin>
-                <groupId>org.kie.j2cl.tools</groupId>
+                <groupId>org.treblereel.j2cl.plugin</groupId>
                 <artifactId>j2cl-maven-plugin</artifactId>
-                <version>0.23.8</version>
+                <version>0.24.3</version>
                 <executions>
                     <execution>
                         <id>build-js</id>

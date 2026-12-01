@@ -85,10 +85,12 @@ public abstract class IOCGenerator<T extends Definition> {
     });
   }
 
+  /** Called once per registered generator, in generator order, before bean processing. */
   public void before() {
 
   }
 
+  /** Called once per registered generator, in generator order, after bean generation. */
   public void after() {
 
   }

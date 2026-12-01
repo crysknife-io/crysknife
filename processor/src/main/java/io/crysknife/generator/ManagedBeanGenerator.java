@@ -15,7 +15,6 @@
 package io.crysknife.generator;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +47,7 @@ import io.crysknife.definition.InterceptorInfo;
 import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.api.ClassMetaInfo;
 import io.crysknife.generator.api.Generator;
+import io.crysknife.generator.api.GeneratorOrder;
 import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.api.WiringElementType;
 import io.crysknife.generator.context.ExecutionEnv;
@@ -193,24 +193,24 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
 
     protected void classDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
         beanDefinition.getDecorators().stream()
-                .sorted(
-                        Comparator.comparingInt(o -> o.getClass().getAnnotation(Generator.class).priority()))
+                .sorted(GeneratorOrder.COMPARATOR)
                 .forEach(g -> g.generate(classMetaInfo, beanDefinition));
     }
 
     protected void methodDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
         beanDefinition.getMethods()
                 .forEach(method -> method.getDecorators().stream()
-                        .sorted(Comparator
-                                .comparingInt(o -> o.getClass().getAnnotation(Generator.class).priority()))
+                        .sorted(GeneratorOrder.COMPARATOR)
                         .forEach(decorator -> decorator.generate(classMetaInfo, method)));
     }
 
     protected void fieldDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
         beanDefinition.getFields()
-                .forEach(field -> field.getDecorators().forEach(g -> g.generate(classMetaInfo, field)));
+                .forEach(field -> field.getDecorators().stream().sorted(GeneratorOrder.COMPARATOR)
+                        .forEach(g -> g.generate(classMetaInfo, field)));
         beanDefinition.getDecoratedFields()
-                .forEach(field -> field.getDecorators().forEach(g -> g.generate(classMetaInfo, field)));
+                .forEach(field -> field.getDecorators().stream().sorted(GeneratorOrder.COMPARATOR)
+                        .forEach(g -> g.generate(classMetaInfo, field)));
     }
 
     protected void deps(BeanDefinition beanDefinition, List<Dep> fields) {

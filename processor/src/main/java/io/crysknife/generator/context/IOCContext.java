@@ -39,6 +39,7 @@ import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.BeanDefinitionFactory;
 import io.crysknife.exception.GenerationException;
 import io.crysknife.exception.UnableToCompleteException;
+import io.crysknife.generator.api.GeneratorOrder;
 import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.api.WiringElementType;
 import io.github.classgraph.ClassInfo;
@@ -100,7 +101,7 @@ public class IOCContext {
             } catch (UnableToCompleteException e) {
                 e.printStackTrace();
             }
-            beanDefinition.setIocGenerator(generator);
+            selectGenerator(beanDefinition, generator);
             beans.put(type.asType(), beanDefinition);
         }
     }
@@ -116,13 +117,20 @@ public class IOCContext {
             } catch (UnableToCompleteException e) {
                 e.printStackTrace();
             }
-            beanDefinition.setIocGenerator(generator);
+            selectGenerator(beanDefinition, generator);
             beans.put(type.asType(), beanDefinition);
         }
     }
 
     public GenerationContext getGenerationContext() {
         return generationContext;
+    }
+
+    private void selectGenerator(BeanDefinition beanDefinition, IOCGenerator generator) {
+        Optional<IOCGenerator<BeanDefinition>> current = beanDefinition.getIocGenerator();
+        if (current.isEmpty() || GeneratorOrder.COMPARATOR.compare(generator, current.get()) < 0) {
+            beanDefinition.setIocGenerator(generator);
+        }
     }
 
 
@@ -296,15 +304,17 @@ public class IOCContext {
                                                WiringElementType wiringElementType) {
         IOCContext.IOCGeneratorMeta meta =
                 new IOCContext.IOCGeneratorMeta(annotation, type, wiringElementType);
-        Iterable<IOCGenerator<?>> generators = getGenerators().get(meta);
-        if (generators.iterator().hasNext()) {
-            return Optional.of(generators.iterator().next());
-        }
-        return Optional.empty();
+        return getGenerators().get(meta).stream().min(GeneratorOrder.COMPARATOR)
+                .map(generator -> (IOCGenerator) generator);
     }
 
     public SetMultimap<IOCGeneratorMeta, IOCGenerator<?>> getGenerators() {
         return generators;
+    }
+
+    public List<IOCGenerator<?>> getOrderedGenerators() {
+        return generators.values().stream().distinct().sorted(GeneratorOrder.COMPARATOR)
+                .collect(Collectors.toList());
     }
 
     public static class IOCGeneratorMeta {

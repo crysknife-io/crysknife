@@ -3,7 +3,8 @@ package ${package};
 import java.lang.annotation.Annotation;
 import java.util.function.Supplier;
 import java.util.Set;
-import java.util.HashSet;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Provider;
 
@@ -40,7 +41,7 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
 
     @Override()
     public ${bean} createInstance() {
-        Set<Object> deps = new HashSet<>();
+        Set<Object> deps = Collections.newSetFromMap(new IdentityHashMap<>());
     <#if !jre>
         <#if isDependent>
         final Interceptor interceptor = new Interceptor(new ${bean}(<#if constructorParams??>${constructorParams?no_esc}</#if>));

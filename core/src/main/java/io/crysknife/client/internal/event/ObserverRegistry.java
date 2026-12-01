@@ -26,19 +26,19 @@ public class ObserverRegistry {
   public static final ObserverRegistry INSTANCE = new ObserverRegistry();
 
   // eventType -> (ownerInstance -> callbacks)
-  private final Map<Class<?>, Map<Object, List<Consumer<Object>>>> observers = new HashMap<>();
+  private final Map<Class<?>, Map<OwnerIdentity, List<Consumer<Object>>>> observers = new HashMap<>();
 
   public void subscribe(Class<?> eventType, Object ownerInstance, Consumer<Object> callback) {
     observers
         .computeIfAbsent(eventType, k -> new LinkedHashMap<>())
-        .computeIfAbsent(ownerInstance, k -> new ArrayList<>())
+        .computeIfAbsent(new OwnerIdentity(ownerInstance), k -> new ArrayList<>())
         .add(callback);
   }
 
   public void unsubscribe(Class<?> eventType, Object ownerInstance) {
-    Map<Object, List<Consumer<Object>>> byOwner = observers.get(eventType);
+    Map<OwnerIdentity, List<Consumer<Object>>> byOwner = observers.get(eventType);
     if (byOwner != null) {
-      byOwner.remove(ownerInstance);
+      byOwner.remove(new OwnerIdentity(ownerInstance));
       if (byOwner.isEmpty()) {
         observers.remove(eventType);
       }
@@ -46,8 +46,9 @@ public class ObserverRegistry {
   }
 
   public void unsubscribeAll(Object ownerInstance) {
-    for (Map<Object, List<Consumer<Object>>> byOwner : observers.values()) {
-      byOwner.remove(ownerInstance);
+    OwnerIdentity owner = new OwnerIdentity(ownerInstance);
+    for (Map<OwnerIdentity, List<Consumer<Object>>> byOwner : observers.values()) {
+      byOwner.remove(owner);
     }
     observers.values().removeIf(Map::isEmpty);
   }
@@ -55,7 +56,7 @@ public class ObserverRegistry {
   public void fire(Class<?> eventType, Object event) {
     List<Class<?>> hierarchy = getTypeHierarchy(eventType);
     for (Class<?> type : hierarchy) {
-      Map<Object, List<Consumer<Object>>> byOwner = observers.get(type);
+      Map<OwnerIdentity, List<Consumer<Object>>> byOwner = observers.get(type);
       if (byOwner != null) {
         List<Consumer<Object>> snapshot = new ArrayList<>();
         for (List<Consumer<Object>> callbacks : byOwner.values()) {
@@ -76,5 +77,25 @@ public class ObserverRegistry {
       current = current.getSuperclass();
     }
     return hierarchy;
+  }
+
+  // Keep insertion order without using the owner's equals/hashCode implementations.
+  private static final class OwnerIdentity {
+
+    private final Object owner;
+
+    private OwnerIdentity(Object owner) {
+      this.owner = owner;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+      return other instanceof OwnerIdentity && owner == ((OwnerIdentity) other).owner;
+    }
+
+    @Override
+    public int hashCode() {
+      return System.identityHashCode(owner);
+    }
   }
 }
