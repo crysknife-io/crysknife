@@ -275,7 +275,22 @@ public class BeanProcessorTask implements Task {
             point.setImplementation(bean);
             definition.getDependencies().add(bean);
           } else {
-            errors.add(reportQualifiedConcreteResolutionError(point, candidates));
+            TypeMirror erased = types.erasure(point.getVariableElement().asType());
+            errors.add(reportResolutionError(point, erased, candidates));
+          }
+          continue;
+        }
+
+        // Case 3: parameterized type, beans must be assignable to it (CDI typesafe resolution)
+        Optional<TypeMirror> parameterized = oracle.getParameterizedPointType(type, point);
+        if (parameterized.isPresent()) {
+          Set<BeanDefinition> candidates = oracle.resolveParameterized(parameterized.get());
+          if (candidates.size() == 1) {
+            BeanDefinition bean = candidates.iterator().next();
+            point.setImplementation(bean);
+            definition.getDependencies().add(bean);
+          } else {
+            errors.add(reportResolutionError(point, parameterized.get(), candidates));
           }
           continue;
         }
@@ -294,25 +309,29 @@ public class BeanProcessorTask implements Task {
     }
   }
 
-  private String reportQualifiedConcreteResolutionError(InjectableVariableDefinition point,
+  private String reportResolutionError(InjectableVariableDefinition point, TypeMirror type,
       Set<BeanDefinition> candidates) {
     VariableElement element = point.getVariableElement();
     String qualifiers = element.getAnnotationMirrors().stream()
         .filter(a -> a.getAnnotationType().asElement()
             .getAnnotation(Qualifier.class) != null)
         .map(AnnotationMirror::toString).collect(Collectors.joining(" "));
+    String target = qualifiers.isEmpty() ? type.toString()
+        : String.format("%s with qualifiers %s", type, qualifiers);
     String message;
     if (candidates.isEmpty()) {
-      message = String.format("Unsatisfied dependency for type %s with qualifiers %s",
-          types.erasure(element.asType()), qualifiers);
+      message = String.format("Unsatisfied dependency for type %s", target);
     } else {
-      message = String.format("Ambiguous dependency for type %s with qualifiers %s: %s",
-          types.erasure(element.asType()), qualifiers, candidates.stream()
-              .map(bean -> bean.getType().toString()).sorted()
+      message = String.format("Ambiguous dependency for type %s: %s", target,
+          candidates.stream().map(bean -> bean.getType().toString()).sorted()
               .collect(Collectors.joining(", ")));
     }
-    message = String.format("%s at injection point %s.%s", message,
-        element.getEnclosingElement(), element.getSimpleName());
+    Element enclosing = element.getEnclosingElement();
+    String location = enclosing.getKind() == ElementKind.CONSTRUCTOR
+        ? String.format("parameter %s of constructor %s", element.getSimpleName(),
+            enclosing.getEnclosingElement())
+        : String.format("%s.%s", enclosing, element.getSimpleName());
+    message = String.format("%s at injection point %s", message, location);
     iocContext.getGenerationContext().getProcessingEnvironment().getMessager()
         .printMessage(Diagnostic.Kind.ERROR, message, element);
     return message;

@@ -187,18 +187,21 @@ public class CdiResolutionDeviationTest extends AbstractTest {
   }
 
   /**
-   * CDI: {@code Store<String>} resolves to StringStore for constructor parameters as well.
-   * crysknife resolves generic constructor parameters by erasure only, so creating the bean fails
-   * with an ambiguous resolution between StringStore and IntStore.
+   * Conforms to CDI: {@code Store<String>} resolves to StringStore for constructor parameters as
+   * well.
    */
   @Test
-  public void genericConstructorInjectionIsResolvedByErasure() {
-    try {
-      holder(GenericConstructorHolder.class);
-      fail("expected an ambiguous resolution error");
-    } catch (IOCResolutionException expected) {
-      assertTrue(expected.getMessage().contains("Multiple beans matched"));
-    }
+  public void genericConstructorInjection() {
+    assertEquals(StringStore.class, holder(GenericConstructorHolder.class).store.getClass());
+  }
+
+  /**
+   * Conforms to CDI: every type argument is matched, {@code Pair<Integer, String>} resolves to
+   * IntStringPair, not StringIntPair.
+   */
+  @Test
+  public void severalTypeArgumentsAreMatched() {
+    assertEquals(IntStringPair.class, holder(PairConstructorHolder.class).pair.getClass());
   }
 
   private static Color color(String value) {

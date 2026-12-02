@@ -281,6 +281,30 @@ public class MyBean {
 }
 ```
 
+### 2.4.1 Parameterized types
+
+When the injection point type is a parameterized interface or abstract class, the type arguments take part in resolution, for fields and constructor parameters alike. A bean matches if it is assignable to the parameterized type; a generic bean class (e.g. `AnyStore<T> implements Store<T>`) matches any type argument. Type variables of a generic superclass are resolved from the bean that inherits the injection point.
+
+```java
+public interface Store<T> {}
+
+@Dependent
+public class StringStore implements Store<String> {}
+
+@Dependent
+public class IntStore implements Store<Integer> {}
+
+@ApplicationScoped
+public class MyBean {
+
+    @Inject
+    public MyBean(Store<String> store) { // StringStore is injected
+    }
+}
+```
+
+As for other types, beans with a qualifier are not candidates for an unqualified injection point, `@Typed` restricts the candidates, a `@Specializes` bean replaces the bean it specializes, and a single `@Alternative` wins over other candidates. If no bean matches, or more than one does, the build fails with an "Unsatisfied dependency" or "Ambiguous dependency" error.
+
 ## 2.5 Qualifiers
 
 Qualifiers in CDI are annotations that help to disambiguate beans and injections points, especially when there are multiple implementations or instances of a bean type. They provide a way to differentiate or qualify which bean you want to be injected in a particular use case.

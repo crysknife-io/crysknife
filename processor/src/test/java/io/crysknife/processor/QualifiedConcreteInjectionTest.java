@@ -15,23 +15,9 @@
 package io.crysknife.processor;
 
 import java.io.IOException;
-import java.net.URI;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
-import javax.tools.Diagnostic;
-import javax.tools.DiagnosticCollector;
-import javax.tools.JavaCompiler;
-import javax.tools.JavaFileObject;
-import javax.tools.SimpleJavaFileObject;
-import javax.tools.ToolProvider;
-
-import io.crysknife.ApplicationProcessor;
+import io.crysknife.processor.ProcessorTestCompiler.Result;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -84,7 +70,7 @@ public class QualifiedConcreteInjectionTest {
 
   @Test
   public void unsatisfiedQualifierOnConcreteTypeFailsTheBuild() throws IOException {
-    Result result = compile(Map.of("Red", RED, "Plain", PLAIN, "App", APP, "Holder",
+    Result result = ProcessorTestCompiler.compile(Map.of("Red", RED, "Plain", PLAIN, "App", APP, "Holder",
         holder("@Red")));
 
     assertTrue("build must fail", !result.success);
@@ -95,7 +81,7 @@ public class QualifiedConcreteInjectionTest {
 
   @Test
   public void unsatisfiedNameOnConcreteTypeFailsTheBuild() throws IOException {
-    Result result = compile(Map.of("Red", RED, "Plain", PLAIN, "App", APP, "Holder",
+    Result result = ProcessorTestCompiler.compile(Map.of("Red", RED, "Plain", PLAIN, "App", APP, "Holder",
         holder("@Named(\"other\")")));
 
     assertTrue("build must fail", !result.success);
@@ -111,7 +97,7 @@ public class QualifiedConcreteInjectionTest {
     String second = "package test.q;\n"
         + "import jakarta.enterprise.context.Dependent;\n"
         + "@Red @Dependent public class SecondRed extends Plain {}\n";
-    Result result = compile(Map.of("Red", RED, "Plain", PLAIN, "App", APP, "Holder",
+    Result result = ProcessorTestCompiler.compile(Map.of("Red", RED, "Plain", PLAIN, "App", APP, "Holder",
         holder("@Red"), "FirstRed", first, "SecondRed", second));
 
     assertTrue("build must fail", !result.success);
@@ -122,7 +108,7 @@ public class QualifiedConcreteInjectionTest {
 
   @Test
   public void qualifierMemberMismatchFailsTheBuild() throws IOException {
-    Result result = compile(Map.of("Level", LEVEL, "Plain", PLAIN, "App", APP, "Holder",
+    Result result = ProcessorTestCompiler.compile(Map.of("Level", LEVEL, "Plain", PLAIN, "App", APP, "Holder",
         holder("@Level(3)"), "LevelTwo", levelBean("LevelTwo", "@Level(2)")));
 
     assertTrue("build must fail", !result.success);
@@ -132,7 +118,7 @@ public class QualifiedConcreteInjectionTest {
 
   @Test
   public void qualifierMemberValueSelectsBean() throws IOException {
-    Result result = compile(Map.of("Level", LEVEL, "Plain", PLAIN, "App", APP, "Holder",
+    Result result = ProcessorTestCompiler.compile(Map.of("Level", LEVEL, "Plain", PLAIN, "App", APP, "Holder",
         holder("@Level(3)"), "LevelTwo", levelBean("LevelTwo", "@Level(2)"), "LevelThree",
         levelBean("LevelThree", "@Level(3)")));
 
@@ -142,7 +128,7 @@ public class QualifiedConcreteInjectionTest {
 
   @Test
   public void defaultQualifierMemberValueMatchesExplicitValue() throws IOException {
-    Result result = compile(Map.of("Level", LEVEL, "Plain", PLAIN, "App", APP, "Holder",
+    Result result = ProcessorTestCompiler.compile(Map.of("Level", LEVEL, "Plain", PLAIN, "App", APP, "Holder",
         holder("@Level(1)"), "LevelDefault", levelBean("LevelDefault", "@Level"), "LevelTwo",
         levelBean("LevelTwo", "@Level(2)")));
 
@@ -174,7 +160,7 @@ public class QualifiedConcreteInjectionTest {
         + "import jakarta.inject.Inject;\n"
         + "import io.crysknife.annotation.Application;\n"
         + "@Application public class App { @Inject public Beans.Holder holder; }\n";
-    Result result = compile(Map.of("Beans", beans, "App", app));
+    Result result = ProcessorTestCompiler.compile(Map.of("Beans", beans, "App", app));
 
     assertEquals(result.errors.toString(), 0, result.errors.size());
     assertTrue(result.failure, result.success);
@@ -185,7 +171,7 @@ public class QualifiedConcreteInjectionTest {
     String redPlain = "package test.q;\n"
         + "import jakarta.enterprise.context.Dependent;\n"
         + "@Red @Dependent public class RedPlain extends Plain {}\n";
-    Result result = compile(Map.of("Red", RED, "Plain", PLAIN, "App", APP, "Holder",
+    Result result = ProcessorTestCompiler.compile(Map.of("Red", RED, "Plain", PLAIN, "App", APP, "Holder",
         holder("@Red"), "RedPlain", redPlain));
 
     assertEquals(result.errors.toString(), 0, result.errors.size());
@@ -205,69 +191,9 @@ public class QualifiedConcreteInjectionTest {
         + "import io.crysknife.testfixture.TagElement;\n"
         + "@ApplicationScoped public class Holder { @Inject @Named(\"h5\")"
         + " public TagElement element; }\n";
-    Result result = compile(Map.of("App", APP, "Holder", elementHolder));
+    Result result = ProcessorTestCompiler.compile(Map.of("App", APP, "Holder", elementHolder));
 
     assertEquals(result.errors.toString(), 0, result.errors.size());
     assertTrue(result.failure, result.success);
-  }
-
-  private static Result compile(Map<String, String> sources) throws IOException {
-    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-    DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
-    Path out = Files.createTempDirectory("crysknife-processor-test");
-
-    List<JavaFileObject> units = sources.entrySet().stream()
-        .map(e -> new Source("test/q/" + e.getKey() + ".java", e.getValue()))
-        .collect(Collectors.toList());
-    List<String> options = new ArrayList<>(Arrays.asList("-proc:only", "-s", out.toString(), "-d",
-        out.toString(), "-classpath", System.getProperty("java.class.path")));
-
-    JavaCompiler.CompilationTask task =
-        compiler.getTask(null, null, diagnostics, options, null, units);
-    task.setProcessors(List.of(new ApplicationProcessor()));
-
-    boolean success;
-    String failure = "";
-    try {
-      success = task.call();
-    } catch (RuntimeException e) {
-      // the processor aborts generation by throwing once it has reported its errors
-      success = false;
-      failure = String.valueOf(e.getCause() != null ? e.getCause() : e);
-    }
-    List<String> errors = diagnostics.getDiagnostics().stream()
-        .filter(d -> d.getKind() == Diagnostic.Kind.ERROR).map(d -> d.getMessage(null))
-        .collect(Collectors.toList());
-    return new Result(success, errors, failure);
-  }
-
-  private static final class Result {
-    private final boolean success;
-    private final List<String> errors;
-    private final String failure;
-
-    private Result(boolean success, List<String> errors, String failure) {
-      this.success = success;
-      this.errors = errors;
-      this.failure = failure;
-    }
-
-    private boolean hasError(String fragment) {
-      return errors.stream().anyMatch(e -> e.contains(fragment));
-    }
-  }
-
-  private static final class Source extends SimpleJavaFileObject {
-    private final String code;
-
-    private Source(String path, String code) {
-      super(URI.create("string:///" + path), Kind.SOURCE);
-      this.code = code;
-    }
-
-    @Override
-    public CharSequence getCharContent(boolean ignoreEncodingErrors) {
-      return code;
-    }
   }
 }
