@@ -60,6 +60,19 @@ public class QualifiedConcreteInjectionTest {
       + "import io.crysknife.annotation.Application;\n"
       + "@Application public class App { @Inject public Holder holder; }\n";
 
+  private static final String LEVEL = "package test.q;\n"
+      + "import java.lang.annotation.Retention;\n"
+      + "import java.lang.annotation.RetentionPolicy;\n"
+      + "import jakarta.inject.Qualifier;\n"
+      + "@Qualifier @Retention(RetentionPolicy.RUNTIME)\n"
+      + "public @interface Level { int value() default 1; }\n";
+
+  private static String levelBean(String name, String level) {
+    return "package test.q;\n"
+        + "import jakarta.enterprise.context.Dependent;\n"
+        + level + " @Dependent public class " + name + " extends Plain {}\n";
+  }
+
   private static String holder(String qualifier) {
     return "package test.q;\n"
         + "import jakarta.enterprise.context.ApplicationScoped;\n"
@@ -105,6 +118,66 @@ public class QualifiedConcreteInjectionTest {
     assertTrue(result.errors.toString(), result.hasError("Ambiguous dependency"));
     assertTrue(result.errors.toString(), result.hasError("test.q.FirstRed"));
     assertTrue(result.errors.toString(), result.hasError("test.q.SecondRed"));
+  }
+
+  @Test
+  public void qualifierMemberMismatchFailsTheBuild() throws IOException {
+    Result result = compile(Map.of("Level", LEVEL, "Plain", PLAIN, "App", APP, "Holder",
+        holder("@Level(3)"), "LevelTwo", levelBean("LevelTwo", "@Level(2)")));
+
+    assertTrue("build must fail", !result.success);
+    assertTrue(result.errors.toString(), result.hasError("Unsatisfied dependency"));
+    assertTrue(result.errors.toString(), result.hasError("@test.q.Level(3)"));
+  }
+
+  @Test
+  public void qualifierMemberValueSelectsBean() throws IOException {
+    Result result = compile(Map.of("Level", LEVEL, "Plain", PLAIN, "App", APP, "Holder",
+        holder("@Level(3)"), "LevelTwo", levelBean("LevelTwo", "@Level(2)"), "LevelThree",
+        levelBean("LevelThree", "@Level(3)")));
+
+    assertEquals(result.errors.toString(), 0, result.errors.size());
+    assertTrue(result.failure, result.success);
+  }
+
+  @Test
+  public void defaultQualifierMemberValueMatchesExplicitValue() throws IOException {
+    Result result = compile(Map.of("Level", LEVEL, "Plain", PLAIN, "App", APP, "Holder",
+        holder("@Level(1)"), "LevelDefault", levelBean("LevelDefault", "@Level"), "LevelTwo",
+        levelBean("LevelTwo", "@Level(2)")));
+
+    assertEquals(result.errors.toString(), 0, result.errors.size());
+    assertTrue(result.failure, result.success);
+  }
+
+  @Test
+  public void nestedBeansWithDefaultedMembersResolve() throws IOException {
+    String beans = "package test.q;\n"
+        + "import java.lang.annotation.Retention;\n"
+        + "import java.lang.annotation.RetentionPolicy;\n"
+        + "import jakarta.enterprise.context.ApplicationScoped;\n"
+        + "import jakarta.enterprise.context.Dependent;\n"
+        + "import jakarta.inject.Inject;\n"
+        + "import jakarta.inject.Qualifier;\n"
+        + "public class Beans {\n"
+        + "  public enum Tone { LIGHT, DARK }\n"
+        + "  @Qualifier @Retention(RetentionPolicy.RUNTIME)\n"
+        + "  public @interface Tint { int level() default 1; Tone tone() default Tone.LIGHT;\n"
+        + "    Class<?> kind() default Object.class; String[] tags() default {}; }\n"
+        + "  @Dependent public static class Cloth {}\n"
+        + "  @Tint(level = 3) @Dependent public static class Three extends Cloth {}\n"
+        + "  @Tint(level = 4) @Dependent public static class Four extends Cloth {}\n"
+        + "  @ApplicationScoped public static class Holder {\n"
+        + "    @Inject @Tint(level = 4) public Cloth cloth; }\n"
+        + "}\n";
+    String app = "package test.q;\n"
+        + "import jakarta.inject.Inject;\n"
+        + "import io.crysknife.annotation.Application;\n"
+        + "@Application public class App { @Inject public Beans.Holder holder; }\n";
+    Result result = compile(Map.of("Beans", beans, "App", app));
+
+    assertEquals(result.errors.toString(), 0, result.errors.size());
+    assertTrue(result.failure, result.success);
   }
 
   @Test

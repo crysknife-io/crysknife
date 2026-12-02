@@ -48,21 +48,65 @@ public class CdiResolutionDeviationTest extends AbstractTest {
   }
 
   /**
-   * CDI: qualifier members take part in resolution unless {@code @Nonbinding}, so
-   * {@code @Color("blue") Paint} is unsatisfied when only {@code @Color("red")} exists.
+   * CDI: qualifier members take part in resolution, so {@code @Color("blue") Paint} is an
+   * unsatisfied dependency (deployment error) when only {@code @Color("red")} exists. crysknife no
+   * longer injects RedPaint, but reports the error only when the field is first accessed, because
+   * an unresolved interface injection point falls back to a runtime lookup.
    */
   @Test
-  public void qualifierMembersAreIgnoredAtCompileTime() {
-    assertEquals(RedPaint.class, holder(QualifierMemberHolder.class).paint.getClass());
+  public void qualifierMemberMismatchOnInterfaceFailsAtRuntime() {
+    QualifierMemberHolder holder = holder(QualifierMemberHolder.class);
+    try {
+      holder.paint.getClass();
+      fail("expected an unsatisfied resolution error");
+    } catch (IOCResolutionException expected) {
+      assertTrue(expected.getMessage().contains("No beans matched"));
+    }
   }
 
   /**
-   * CDI: same as above for programmatic lookup.
+   * Conforms to CDI: programmatic lookup compares qualifier members.
    */
   @Test
-  public void qualifierMembersAreIgnoredAtRuntime() {
+  public void qualifierMembersAreComparedAtRuntime() {
+    try {
+      app.beanManager.lookupBean(Paint.class, color("blue"));
+      fail("expected an unsatisfied resolution error");
+    } catch (IOCResolutionException expected) {
+      // @Color("blue") does not match RedPaint's @Color("red")
+    }
     assertEquals(RedPaint.class,
-        app.beanManager.lookupBean(Paint.class, color("blue")).getInstance().getClass());
+        app.beanManager.lookupBean(Paint.class, color("red")).getInstance().getClass());
+  }
+
+  /**
+   * Conforms to CDI: injection points select beans by the member values of the qualifier,
+   * including default values.
+   */
+  @Test
+  public void qualifierMembersSelectBeanAtInjectionPoint() {
+    ShadeHolder holder = holder(ShadeHolder.class);
+    assertEquals(LightFabric.class, holder.light.getClass());
+    assertEquals(DarkFabric.class, holder.dark.getClass());
+  }
+
+  /**
+   * Conforms to CDI: programmatic lookup compares members of every kind (int, enum, Class, array)
+   * and applies default values.
+   */
+  @Test
+  public void qualifierMembersOfAllKindsAreComparedAtRuntime() {
+    assertEquals(LightFabric.class, app.beanManager
+        .lookupBean(Fabric.class, shade(1, Tone.LIGHT, Object.class)).getInstance().getClass());
+    assertEquals(DarkFabric.class,
+        app.beanManager.lookupBean(Fabric.class, shade(2, Tone.DARK, String.class, "a", "b"))
+            .getInstance().getClass());
+    try {
+      app.beanManager.lookupBean(Fabric.class, shade(2, Tone.DARK, String.class, "a"));
+      fail("expected an unsatisfied resolution error");
+    } catch (IOCResolutionException expected) {
+      // tags differ
+    }
   }
 
   /**
@@ -167,6 +211,35 @@ public class CdiResolutionDeviationTest extends AbstractTest {
       @Override
       public Class<? extends Annotation> annotationType() {
         return Color.class;
+      }
+    };
+  }
+
+  private static Shade shade(int level, Tone tone, Class<?> kind, String... tags) {
+    return new Shade() {
+      @Override
+      public int level() {
+        return level;
+      }
+
+      @Override
+      public Tone tone() {
+        return tone;
+      }
+
+      @Override
+      public Class<?> kind() {
+        return kind;
+      }
+
+      @Override
+      public String[] tags() {
+        return tags;
+      }
+
+      @Override
+      public Class<? extends Annotation> annotationType() {
+        return Shade.class;
       }
     };
   }

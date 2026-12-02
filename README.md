@@ -364,6 +364,25 @@ public class CreditCardNotifier extends Notifier {}
 private Notifier notifier; // CreditCardNotifier is injected
 ```
 
+Qualifier members take part in resolution, both at injection points and in programmatic lookups (`BeanManager.lookupBean`, `Instance.select`): two qualifiers match only if all their member values are equal, with default values applied. Members of primitive types, `String`, enums, `Class` and arrays of these are supported; annotation-typed members are not. `@Nonbinding` is not supported, so every member is binding.
+
+```java
+@Qualifier
+@Retention(RUNTIME)
+@Target({TYPE, METHOD, FIELD, PARAMETER})
+public @interface Payment {
+    Kind value() default Kind.CARD;
+}
+
+@Payment(Kind.PAYPAL)
+@ApplicationScoped
+public class PayPalPaymentService implements PaymentService { ... }
+
+@Inject
+@Payment(Kind.PAYPAL)
+private PaymentService paymentService; // PayPalPaymentService is injected
+```
+
 ### 2.5.2 @Named
 
 The @Named annotation in CDI (Context and Dependency Injection) is a special kind of qualifier that allows a bean to be accessed by string name, rather than by type.

@@ -14,7 +14,6 @@
 
 package io.crysknife.generator.context.oracle;
 
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
@@ -140,8 +139,7 @@ public class BeanOracle {
     TypeMirror type =
         context.getGenerationContext().getTypes().erasure(point.getVariableElement().asType());
     Named named = point.getVariableElement().getAnnotation(Named.class);
-    String[] qualifiers = getBindingQualifiers(point).stream()
-        .map(a -> a.getAnnotationType().toString()).toArray(String[]::new);
+    Set<AnnotationMirror> qualifiers = getBindingQualifiers(point);
 
     Set<BeanDefinition> candidates = new LinkedHashSet<>();
     BeanDefinition self = context.getBeans().get(type);
@@ -154,13 +152,11 @@ public class BeanOracle {
 
     return candidates.stream().filter(bean -> !isInterfaceOrAbstractClass(bean.getType()))
         .filter(bean -> {
-          TypeElement element = MoreTypes.asTypeElement(bean.getType());
           if (named != null) {
-            Named beanName = element.getAnnotation(Named.class);
+            Named beanName = MoreTypes.asTypeElement(bean.getType()).getAnnotation(Named.class);
             return beanName != null && beanName.value().equals(named.value());
           }
-          return Arrays.stream(qualifiers)
-              .allMatch(qualifier -> TypeUtils.containsAnnotation(element, qualifier));
+          return hasQualifiers(bean, qualifiers);
         }).collect(Collectors.toCollection(LinkedHashSet::new));
   }
 
@@ -276,16 +272,22 @@ public class BeanOracle {
 
   private Optional<BeanDefinition> processQualifiers(InjectableVariableDefinition point,
       Set<AnnotationMirror> qualifiers) {
+    Set<AnnotationMirror> binding = qualifiers.stream()
+        .filter(a -> !isOfType(a, Default.class) && !isOfType(a, Any.class))
+        .collect(Collectors.toSet());
+    if (binding.isEmpty()) {
+      return Optional.empty();
+    }
     Set<BeanDefinition> subclasses = getSubClasses(point.getVariableElement().asType());
 
-    String[] annotations =
-        qualifiers.stream().map(a -> a.getAnnotationType().toString()).toArray(String[]::new);
-
     return subclasses.stream().filter(bean -> !isInterfaceOrAbstractClass(bean.getType()))
-        .filter(
-            q -> TypeUtils.containsAnnotation(MoreTypes.asTypeElement(q.getType()), annotations))
-        .findFirst();
+        .filter(bean -> hasQualifiers(bean, binding)).findFirst();
+  }
 
+  private boolean hasQualifiers(BeanDefinition bean, Set<AnnotationMirror> qualifiers) {
+    TypeElement element = MoreTypes.asTypeElement(bean.getType());
+    return qualifiers.stream().allMatch(qualifier -> TypeUtils
+        .hasEqualAnnotation(context.getGenerationContext().getElements(), element, qualifier));
   }
 
   private Optional<BeanDefinition> processName(InjectableVariableDefinition point, Named named) {

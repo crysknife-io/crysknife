@@ -26,6 +26,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.Dependent;
@@ -264,6 +265,61 @@ public class TypeUtils {
   /**
    * @url {https://github.com/hibernate/hibernate-metamodelgen/blob/master/src/main/java/org/hibernate/jpamodelgen/util/TypeUtils.java}
    */
+  /**
+   * @return true if {@code element} is annotated with an annotation of the same type as
+   *         {@code annotation} and with equal member values, default values included
+   */
+  public static boolean hasEqualAnnotation(Elements elements, Element element,
+      AnnotationMirror annotation) {
+    for (AnnotationMirror candidate : element.getAnnotationMirrors()) {
+      if (isEqualAnnotation(elements, candidate, annotation)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Compares two annotations by type and member values, default values included.
+   */
+  public static boolean isEqualAnnotation(Elements elements, AnnotationMirror first,
+      AnnotationMirror second) {
+    return first.getAnnotationType().toString().equals(second.getAnnotationType().toString())
+        && getMemberValues(elements, first).equals(getMemberValues(elements, second));
+  }
+
+  private static Map<String, String> getMemberValues(Elements elements,
+      AnnotationMirror annotation) {
+    Map<String, String> values = new TreeMap<>();
+    getMembersWithValues(annotation).forEach(
+        (member, value) -> values.put(member.getSimpleName().toString(), value.toString()));
+    return values;
+  }
+
+  /**
+   * Returns every member of the annotation type, in declaration order, with its explicit value or
+   * else its default value. Unlike {@link Elements#getElementValuesWithDefaults}, the result never
+   * holds a member twice: javac may key an explicit value and a default under different instances
+   * of the same member.
+   */
+  public static Map<ExecutableElement, AnnotationValue> getMembersWithValues(
+      AnnotationMirror annotation) {
+    Map<String, AnnotationValue> explicit = new LinkedHashMap<>();
+    annotation.getElementValues()
+        .forEach((member, value) -> explicit.put(member.getSimpleName().toString(), value));
+
+    Map<ExecutableElement, AnnotationValue> result = new LinkedHashMap<>();
+    for (ExecutableElement member : ElementFilter
+        .methodsIn(annotation.getAnnotationType().asElement().getEnclosedElements())) {
+      AnnotationValue value = explicit.getOrDefault(member.getSimpleName().toString(),
+          member.getDefaultValue());
+      if (value != null) {
+        result.put(member, value);
+      }
+    }
+    return result;
+  }
+
   public static boolean containsAnnotation(Element element, String... annotations) {
     assert element != null;
     assert annotations != null;
