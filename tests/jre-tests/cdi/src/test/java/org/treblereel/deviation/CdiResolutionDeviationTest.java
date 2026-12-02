@@ -38,12 +38,13 @@ public class CdiResolutionDeviationTest extends AbstractTest {
   }
 
   /**
-   * CDI: {@code @Inject @Red PlainConcrete} is an unsatisfied dependency (deployment error),
-   * because PlainConcrete does not have the qualifier {@code @Red}.
+   * Conforms to CDI: {@code @Inject @Red PlainConcrete} resolves to the subclass RedConcrete, the
+   * only bean of that type carrying {@code @Red}. Without a matching bean the build fails, see
+   * {@code QualifiedConcreteInjectionTest} in the processor module.
    */
   @Test
-  public void qualifierOnConcreteTypeIsIgnored() {
-    assertEquals(PlainConcrete.class, holder(ConcreteQualifierHolder.class).bean.getClass());
+  public void qualifierOnConcreteTypeSelectsQualifiedSubclass() {
+    assertEquals(RedConcrete.class, holder(ConcreteQualifierHolder.class).bean.getClass());
   }
 
   /**

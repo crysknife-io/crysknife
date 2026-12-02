@@ -29,7 +29,9 @@ import java.util.stream.Stream;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
+import jakarta.inject.Qualifier;
 import javax.annotation.processing.RoundEnvironment;
+import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
@@ -40,6 +42,7 @@ import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
+import javax.tools.Diagnostic;
 
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
@@ -235,6 +238,7 @@ public class BeanProcessorTask implements Task {
   }
 
   private void processTypes() {
+    List<String> errors = new ArrayList<>();
     iocContext.getBeans().forEach((type, definition) -> {
       Set<InjectableVariableDefinition> dependencies = new HashSet<>();
       dependencies.addAll(definition.getFields());
@@ -249,19 +253,69 @@ public class BeanProcessorTask implements Task {
         Optional<IOCGenerator> candidate = iocContext.getGenerator(Inject.class.getCanonicalName(),
             beanTypeElement, WiringElementType.FIELD_TYPE);
 
-        BeanDefinition implementation = oracle.guess(type, point);
-        // Case 1: buildin type
+        // Case 1: buildin type, annotations such as @Named are generator arguments, not qualifiers
         if (candidate.isPresent()) {
           point.setGenerator(candidate.get());
-          point.setImplementation(implementation);
-        } else if (!(iocContext.getBeans().get(beanTypeMirror) instanceof ProducesBeanDefinition)) {
-          if (implementation != null) {
-            point.setImplementation(implementation);
-            definition.getDependencies().add(implementation);
+          BeanDefinition provided = oracle.guess(type, point);
+          if (provided != null) {
+            point.setImplementation(provided);
           }
+          continue;
+        }
+
+        if (iocContext.getBeans().get(beanTypeMirror) instanceof ProducesBeanDefinition) {
+          continue;
+        }
+
+        // Case 2: qualified concrete type, qualifiers must match (CDI typesafe resolution)
+        if (oracle.isQualifiedConcreteInjectionPoint(point)) {
+          Set<BeanDefinition> candidates = oracle.resolveQualifiedConcrete(point);
+          if (candidates.size() == 1) {
+            BeanDefinition bean = candidates.iterator().next();
+            point.setImplementation(bean);
+            definition.getDependencies().add(bean);
+          } else {
+            errors.add(reportQualifiedConcreteResolutionError(point, candidates));
+          }
+          continue;
+        }
+
+        BeanDefinition implementation = oracle.guess(type, point);
+        if (implementation != null) {
+          point.setImplementation(implementation);
+          definition.getDependencies().add(implementation);
         }
       }
     });
+
+    if (!errors.isEmpty()) {
+      errors.forEach(error -> logger.log(TreeLogger.Type.ERROR, error));
+      throw new GenerationException(String.join("\n", errors));
+    }
+  }
+
+  private String reportQualifiedConcreteResolutionError(InjectableVariableDefinition point,
+      Set<BeanDefinition> candidates) {
+    VariableElement element = point.getVariableElement();
+    String qualifiers = element.getAnnotationMirrors().stream()
+        .filter(a -> a.getAnnotationType().asElement()
+            .getAnnotation(Qualifier.class) != null)
+        .map(AnnotationMirror::toString).collect(Collectors.joining(" "));
+    String message;
+    if (candidates.isEmpty()) {
+      message = String.format("Unsatisfied dependency for type %s with qualifiers %s",
+          types.erasure(element.asType()), qualifiers);
+    } else {
+      message = String.format("Ambiguous dependency for type %s with qualifiers %s: %s",
+          types.erasure(element.asType()), qualifiers, candidates.stream()
+              .map(bean -> bean.getType().toString()).sorted()
+              .collect(Collectors.joining(", ")));
+    }
+    message = String.format("%s at injection point %s.%s", message,
+        element.getEnclosingElement(), element.getSimpleName());
+    iocContext.getGenerationContext().getProcessingEnvironment().getMessager()
+        .printMessage(Diagnostic.Kind.ERROR, message, element);
+    return message;
   }
 
   private void checkIfGeneric(VariableElement variableElement) {}

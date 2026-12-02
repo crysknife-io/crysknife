@@ -14,7 +14,9 @@
 
 package io.crysknife.generator.context.oracle;
 
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +24,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Default;
 import jakarta.enterprise.inject.Specializes;
 import jakarta.enterprise.inject.Typed;
@@ -34,6 +37,7 @@ import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.MirroredTypesException;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Types;
@@ -110,6 +114,65 @@ public class BeanOracle {
     }
 
     return null;
+  }
+
+  /**
+   * @return true if the injection point type is a concrete class and the point declares a
+   *         qualifier other than {@code @Default} or {@code @Any}, including {@code @Named}
+   */
+  public boolean isQualifiedConcreteInjectionPoint(InjectableVariableDefinition point) {
+    TypeMirror type = point.getVariableElement().asType();
+    if (type.getKind() != TypeKind.DECLARED || isInterfaceOrAbstractClass(type)) {
+      return false;
+    }
+    return point.getVariableElement().getAnnotation(Named.class) != null
+        || !getBindingQualifiers(point).isEmpty();
+  }
+
+  /**
+   * Resolves a qualified injection point of a concrete type: the candidates are the type itself
+   * and its bean subclasses, and a candidate must carry every qualifier of the point
+   * ({@code @Named} is compared by value).
+   *
+   * @return the matching beans: none means unsatisfied, more than one means ambiguous
+   */
+  public Set<BeanDefinition> resolveQualifiedConcrete(InjectableVariableDefinition point) {
+    TypeMirror type =
+        context.getGenerationContext().getTypes().erasure(point.getVariableElement().asType());
+    Named named = point.getVariableElement().getAnnotation(Named.class);
+    String[] qualifiers = getBindingQualifiers(point).stream()
+        .map(a -> a.getAnnotationType().toString()).toArray(String[]::new);
+
+    Set<BeanDefinition> candidates = new LinkedHashSet<>();
+    BeanDefinition self = context.getBeans().get(type);
+    if (self != null) {
+      candidates.add(self);
+      candidates.addAll(getSubClasses(self));
+    } else if (isUnscopedBean(type)) {
+      candidates.add(new UnscopedBeanDefinition(type, logger, context));
+    }
+
+    return candidates.stream().filter(bean -> !isInterfaceOrAbstractClass(bean.getType()))
+        .filter(bean -> {
+          TypeElement element = MoreTypes.asTypeElement(bean.getType());
+          if (named != null) {
+            Named beanName = element.getAnnotation(Named.class);
+            return beanName != null && beanName.value().equals(named.value());
+          }
+          return Arrays.stream(qualifiers)
+              .allMatch(qualifier -> TypeUtils.containsAnnotation(element, qualifier));
+        }).collect(Collectors.toCollection(LinkedHashSet::new));
+  }
+
+  private Set<AnnotationMirror> getBindingQualifiers(InjectableVariableDefinition point) {
+    return getAnnotationMirrors(point).stream()
+        .filter(a -> !isOfType(a, Named.class) && !isOfType(a, Default.class)
+            && !isOfType(a, Any.class))
+        .collect(Collectors.toSet());
+  }
+
+  private static boolean isOfType(AnnotationMirror mirror, Class<?> annotation) {
+    return mirror.getAnnotationType().toString().equals(annotation.getCanonicalName());
   }
 
   // TODO add support to constructor injection points

@@ -18,7 +18,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 /**
- * Qualifier on a concrete-type injection point; PlainConcrete has no @Red.
+ * Qualifier on a concrete-type injection point; only the subclass RedConcrete has @Red.
  */
 @ApplicationScoped
 public class ConcreteQualifierHolder {

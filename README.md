@@ -349,6 +349,21 @@ public class PaymentProcessor {
 }
 ```
 
+Qualifiers are also honoured when the injection point type is a concrete class: the container picks, among the class itself and its bean subclasses, the bean that carries the qualifier (or the matching `@Named` value). If no bean matches, or more than one does, the build fails with an "Unsatisfied dependency" or "Ambiguous dependency" error.
+
+```java
+@Dependent
+public class Notifier {}
+
+@CreditCard
+@Dependent
+public class CreditCardNotifier extends Notifier {}
+
+@Inject
+@CreditCard
+private Notifier notifier; // CreditCardNotifier is injected
+```
+
 ### 2.5.2 @Named
 
 The @Named annotation in CDI (Context and Dependency Injection) is a special kind of qualifier that allows a bean to be accessed by string name, rather than by type.
