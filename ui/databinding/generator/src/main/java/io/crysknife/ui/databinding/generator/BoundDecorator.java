@@ -75,8 +75,11 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
         .equals("io.crysknife.ui.databinding.api.ListComponent");
 
     TypeElement modelType = extractModelType(binderField, parentBean);
-    if (modelType != null && !isListComponent) {
+    if (modelType != null) {
       validateProperty(modelType, property, fieldName, parentBean);
+      if (isListComponent) {
+        validateListProperty(modelType, property, fieldName, parentBean);
+      }
     }
 
     TypeElement converter = findConverter(element, parentBean);
@@ -236,6 +239,27 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
                 + modelType.getQualifiedName()
                 + " (in " + parentBean.getQualifiedName() + ")");
       }
+    }
+  }
+
+  /**
+   * A ListComponent re-renders on mutations only if the property is declared as
+   * {@code java.util.List}: only those properties are wrapped in an ObservableList by the proxy.
+   */
+  private void validateListProperty(TypeElement modelType, String property,
+      String boundFieldName, BeanDefinition parentBean) {
+    TypeElement owner = modelType;
+    String leaf = property;
+    int dot;
+    while ((dot = leaf.indexOf('.')) >= 0) {
+      owner = findPropertyType(owner, leaf.substring(0, dot));
+      leaf = leaf.substring(dot + 1);
+    }
+    TypeElement leafType = findPropertyType(owner, leaf);
+    if (leafType == null || !leafType.getQualifiedName().contentEquals("java.util.List")) {
+      throw new GenerationException("@Bound ListComponent field '" + boundFieldName
+          + "' references property '" + property + "' which must be declared as java.util.List"
+          + " in " + owner.getQualifiedName() + " (in " + parentBean.getQualifiedName() + ")");
     }
   }
 

@@ -22,6 +22,7 @@ import io.crysknife.client.BeanManager;
 import io.crysknife.ui.databinding.api.DataBinder;
 import org.treblereel.databinding.BoundConverterBean;
 import org.treblereel.databinding.Company;
+import org.treblereel.databinding.CompanyListBean;
 import org.treblereel.databinding.UserModel;
 import org.treblereel.decorator.Greeter;
 import org.treblereel.decorator.LoggingGreeterDecorator;
@@ -173,6 +174,9 @@ public class App {
 
   @Inject
   public BoundConverterBean boundConverterBean;
+
+  @Inject
+  public CompanyListBean companyListBean;
 
   @Inject
   public AppMessagesBeanHolder appMessagesBeanHolder;

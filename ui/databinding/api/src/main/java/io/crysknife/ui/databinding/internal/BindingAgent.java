@@ -82,11 +82,7 @@ public class BindingAgent {
     Binding binding = new Binding(element, property, accessor, effective);
     bindings.computeIfAbsent(property, k -> new ArrayList<>()).add(binding);
 
-    if (property.indexOf('.') >= 0 && !pathWatchers.containsKey(property)) {
-      pathWatchers.put(property,
-          new PathWatcher(property, (oldValue, newValue) -> onPathChanged(property, oldValue,
-              newValue)));
-    }
+    watchPathIfNested(property);
 
     binding.updateElement(resolvePropertyValue(property));
 
@@ -95,13 +91,15 @@ public class BindingAgent {
     accessor.addChangeListener(element, listener);
   }
 
-  @SuppressWarnings({"unchecked", "rawtypes"})
+  /**
+   * Binds a {@link ListComponent} to a {@code List} property. Dot-notation paths of any depth are
+   * supported; the component is re-rendered when the list is mutated or replaced, or when a bean
+   * on the path is replaced, and is cleared while the path resolves to {@code null}.
+   */
   public void bindList(ListComponent<?> component, String property) {
     listBindings.put(property, component);
-    Object value = proxy.getPropertyValue(property);
-    if (value instanceof List) {
-      ((ListComponent) component).setItems((List) value);
-    }
+    watchPathIfNested(property);
+    updateListComponent(property);
   }
 
   /**
@@ -238,6 +236,13 @@ public class BindingAgent {
     }
   }
 
+  private void watchPathIfNested(String path) {
+    if (path.indexOf('.') >= 0 && !pathWatchers.containsKey(path)) {
+      pathWatchers.put(path,
+          new PathWatcher(path, (oldValue, newValue) -> onPathChanged(path, oldValue, newValue)));
+    }
+  }
+
   private void onElementChanged(Binding binding) {
     if (activeSource != null) {
       return;
@@ -261,6 +266,7 @@ public class BindingAgent {
 
   private void onPathChanged(String path, Object oldValue, Object newValue) {
     updateBindings(path, newValue);
+    updateListComponent(path);
     fireHandlers(path, oldValue, newValue);
   }
 
@@ -281,12 +287,14 @@ public class BindingAgent {
   }
 
   @SuppressWarnings({"unchecked", "rawtypes"})
-  private void updateListComponent(String propertyName) {
-    ListComponent component = listBindings.get(propertyName);
+  private void updateListComponent(String property) {
+    ListComponent component = listBindings.get(property);
     if (component != null) {
-      Object value = proxy.getPropertyValue(propertyName);
+      Object value = resolvePropertyValue(property);
       if (value instanceof List) {
         component.setItems((List) value);
+      } else if (value == null) {
+        component.setItems(null);
       }
     }
   }

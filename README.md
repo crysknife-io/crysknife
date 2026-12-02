@@ -1819,6 +1819,10 @@ binder.getModel().getTags().add("new-tag");
 binder.getModel().getTags().remove(0);
 ```
 
+The bound property must be declared as `java.util.List` (checked at compile time). Lists of nested beans can be bound with dot-notation, e.g. `@Bound(property = "address.tags")`: the component follows mutations of the nested list as well as replacement of the list or of any bean on the path, and is cleared while the path resolves to `null`.
+
+To render into an existing container element (for example one from a template), subclass `ListComponent` and use its protected `ListComponent(HTMLElement container, String itemTag, BiConsumer<M, HTMLElement> renderer)` constructor.
+
 ### 3.6.7. Converters
 
 Numeric and boolean properties (`int`/`Integer`, `long`, `short`, `byte`, `double`, `float`, `boolean` and their wrappers) bound to text-like elements are converted automatically:

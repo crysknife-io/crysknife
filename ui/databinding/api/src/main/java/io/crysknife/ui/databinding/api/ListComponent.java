@@ -51,7 +51,20 @@ public class ListComponent<M> implements IsElement<HTMLElement> {
   private BiConsumer<M, HTMLElement> renderer;
 
   private ListComponent(String containerTag, String itemTag, BiConsumer<M, HTMLElement> renderer) {
-    this.container = (HTMLElement) DomGlobal.document.createElement(containerTag);
+    this((HTMLElement) DomGlobal.document.createElement(containerTag), itemTag, renderer);
+  }
+
+  /**
+   * Creates a ListComponent that renders into an existing container element, e.g. one taken from a
+   * template. Intended for subclasses.
+   *
+   * @param container the element that receives the item elements
+   * @param itemTag the tag for each item element
+   * @param renderer a function that populates each item element from the model value
+   */
+  protected ListComponent(HTMLElement container, String itemTag,
+      BiConsumer<M, HTMLElement> renderer) {
+    this.container = container;
     this.itemTag = itemTag;
     this.renderer = renderer;
   }

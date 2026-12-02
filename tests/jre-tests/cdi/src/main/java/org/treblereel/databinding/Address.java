@@ -13,6 +13,8 @@
  */
 package org.treblereel.databinding;
 
+import java.util.List;
+
 import jakarta.enterprise.context.Dependent;
 
 import io.crysknife.ui.databinding.annotation.Bindable;
@@ -23,6 +25,7 @@ public class Address {
 
   private String city;
   private Street street;
+  private List<String> tags;
 
   public String getCity() {
     return city;
@@ -38,5 +41,13 @@ public class Address {
 
   public void setStreet(Street street) {
     this.street = street;
+  }
+
+  public List<String> getTags() {
+    return tags;
+  }
+
+  public void setTags(List<String> tags) {
+    this.tags = tags;
   }
 }
