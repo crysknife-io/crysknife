@@ -14,7 +14,9 @@
 package io.crysknife.ui.databinding.internal;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -140,8 +142,13 @@ public class BindingAgent {
     propertyHandlers.clear();
   }
 
+  /**
+   * Returns a read-only snapshot of the properties bound to elements or list components.
+   */
   public Set<String> getBoundProperties() {
-    return bindings.keySet();
+    Set<String> bound = new HashSet<>(bindings.keySet());
+    bound.addAll(listBindings.keySet());
+    return Collections.unmodifiableSet(bound);
   }
 
   /**

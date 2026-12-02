@@ -13,6 +13,7 @@
  */
 package io.crysknife.ui.databinding.api;
 
+import java.util.Objects;
 import java.util.Set;
 
 import elemental2.dom.HTMLElement;
@@ -56,11 +57,26 @@ public class DataBinder<T> {
     return new DataBinder<>(proxy);
   }
 
+  /**
+   * Creates a binder for an existing model instance. A proxy obtained from another binder is
+   * unwrapped first. The model's class itself must be {@code @Bindable}: for an instance of a
+   * non-bindable subclass, use {@link #forType(Class)} with the bindable superclass and
+   * {@link #setModel(Object)}.
+   *
+   * @throws NullPointerException if {@code model} is {@code null}
+   * @throws IllegalArgumentException if no proxy is generated for the model's class
+   */
   @SuppressWarnings("unchecked")
   public static <T> DataBinder<T> forModel(T model) {
-    BindableProxy<T> proxy = (BindableProxy<T>) BindableProxyRegistry.create(model.getClass());
-    proxy.setTarget(model);
+    T raw = unwrap(Objects.requireNonNull(model, "model must not be null"));
+    BindableProxy<T> proxy = (BindableProxy<T>) BindableProxyRegistry.create(raw.getClass());
+    proxy.setTarget(raw);
     return new DataBinder<>(proxy);
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T> T unwrap(T model) {
+    return model instanceof BindableProxy ? ((BindableProxy<T>) model).unwrap() : model;
   }
 
   @SuppressWarnings("unchecked")
@@ -72,8 +88,14 @@ public class DataBinder<T> {
     setModel(model, StateSync.FROM_MODEL);
   }
 
+  /**
+   * Replaces the model behind the binder's proxy. A proxy obtained from another binder is
+   * unwrapped first.
+   *
+   * @throws NullPointerException if {@code model} is {@code null}
+   */
   public void setModel(T model, StateSync initialState) {
-    proxy.setTarget(model);
+    proxy.setTarget(unwrap(Objects.requireNonNull(model, "model must not be null")));
     if (initialState == StateSync.FROM_MODEL) {
       agent.updateAllElements();
     } else {

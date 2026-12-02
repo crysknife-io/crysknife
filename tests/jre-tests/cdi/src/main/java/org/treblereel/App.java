@@ -24,6 +24,7 @@ import org.treblereel.databinding.Account;
 import org.treblereel.databinding.BoundConverterBean;
 import org.treblereel.databinding.Company;
 import org.treblereel.databinding.CompanyListBean;
+import org.treblereel.databinding.ModelHolder;
 import org.treblereel.databinding.UserModel;
 import org.treblereel.decorator.Greeter;
 import org.treblereel.decorator.LoggingGreeterDecorator;
@@ -175,6 +176,9 @@ public class App {
 
   @Inject
   public DataBinder<Account> accountBinder;
+
+  @Inject
+  public DataBinder<ModelHolder> holderBinder;
 
   @Inject
   public BoundConverterBean boundConverterBean;

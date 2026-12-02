@@ -79,13 +79,9 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     validate(typeElement);
 
     List<PropertyInfo> properties = extractProperties(typeElement);
-    if (properties.isEmpty()) {
-      return;
-    }
-
     generateProxyClass(typeElement, properties);
 
-    String proxyFqn = qualifiedName + "_BindableProxy";
+    String proxyFqn = proxyName(typeElement);
     classMetaInfo.addImport(BindableProxyRegistry.class);
     classMetaInfo.addImport(proxyFqn);
     classMetaInfo.addToFactoryConstructor(() -> String.format(
@@ -93,10 +89,42 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         qualifiedName, proxyFqn));
   }
 
+  /**
+   * Fully qualified name of the generated proxy. The proxy is a top-level class in the model's
+   * package; for a nested model {@code Outer.Inner} it is {@code Outer_Inner_BindableProxy}.
+   */
+  static String proxyName(TypeElement typeElement) {
+    String packageName = MoreElements.getPackage(typeElement).getQualifiedName().toString();
+    String qualifiedName = typeElement.getQualifiedName().toString();
+    String nested = packageName.isEmpty() ? qualifiedName
+        : qualifiedName.substring(packageName.length() + 1);
+    String simpleName = nested.replace('.', '_') + "_BindableProxy";
+    return packageName.isEmpty() ? simpleName : packageName + "." + simpleName;
+  }
+
   private void validate(TypeElement typeElement) {
     if (typeElement.getModifiers().contains(Modifier.FINAL)) {
       throw new io.crysknife.exception.GenerationException(
           "@Bindable class must not be final: " + typeElement.getQualifiedName());
+    }
+    if (typeElement.getModifiers().contains(Modifier.PRIVATE)) {
+      throw new io.crysknife.exception.GenerationException(
+          "@Bindable class must not be private: " + typeElement.getQualifiedName());
+    }
+    if (typeElement.getNestingKind().isNested()
+        && !typeElement.getModifiers().contains(Modifier.STATIC)) {
+      throw new io.crysknife.exception.GenerationException(
+          "@Bindable class must not be an inner (non-static nested) class: "
+              + typeElement.getQualifiedName());
+    }
+    // The proxy is generated in the model's package and calls both super() and new Model().
+    boolean hasNoArgConstructor = javax.lang.model.util.ElementFilter
+        .constructorsIn(typeElement.getEnclosedElements()).stream()
+        .anyMatch(c -> c.getParameters().isEmpty() && !c.getModifiers().contains(Modifier.PRIVATE));
+    if (!hasNoArgConstructor) {
+      throw new io.crysknife.exception.GenerationException(
+          "@Bindable class must have a non-private no-arg constructor: "
+              + typeElement.getQualifiedName());
     }
 
     for (ExecutableElement method : getAllSetters(typeElement)) {
@@ -122,16 +150,17 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
 
   private void generateProxyClass(TypeElement typeElement, List<PropertyInfo> properties) {
     String packageName = MoreElements.getPackage(typeElement).getQualifiedName().toString();
-    String beanName = typeElement.getSimpleName().toString();
-    String qualifiedName = typeElement.getQualifiedName().toString();
+    String proxyFqn = proxyName(typeElement);
+    String proxySimpleName = proxyFqn.substring(proxyFqn.lastIndexOf('.') + 1);
 
     Map<String, Object> root = new HashMap<>();
     root.put("package", packageName);
-    root.put("bean", beanName);
+    root.put("bean", typeElement.getQualifiedName().toString());
+    root.put("proxy", proxySimpleName);
     root.put("properties", properties);
 
     String source = templateGenerator.toSource(root);
-    writeJavaFile(qualifiedName + "_BindableProxy", source);
+    writeJavaFile(proxyFqn, source);
   }
 
   private List<PropertyInfo> extractProperties(TypeElement typeElement) {
@@ -163,18 +192,22 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
 
         boolean isBindable = false;
         boolean isList = false;
+        String proxyType = null;
         TypeMirror erasedType = types.erasure(propType);
         if (erasedType.getKind() == TypeKind.DECLARED) {
           TypeElement propTypeElement = MoreTypes.asTypeElement(erasedType);
           isBindable = propTypeElement.getAnnotation(Bindable.class) != null;
+          if (isBindable) {
+            proxyType = proxyName(propTypeElement);
+          }
           isList = propTypeElement.getQualifiedName().toString().equals("java.util.List");
         }
 
         String typeLiteral = erasedType.toString();
 
         properties
-            .add(new PropertyInfo(propName, typeStr, typeLiteral, getterName, capitalizedName,
-                isBindable, isList));
+            .add(new PropertyInfo(propName, typeStr, typeLiteral, proxyType, getterName,
+                capitalizedName, isBindable, isList));
       }
     }
 
@@ -236,16 +269,18 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     private final String name;
     private final String type;
     private final String typeLiteral;
+    private final String proxyType;
     private final String getterName;
     private final String capitalizedName;
     private final boolean bindable;
     private final boolean list;
 
-    public PropertyInfo(String name, String type, String typeLiteral, String getterName,
-        String capitalizedName, boolean bindable, boolean list) {
+    public PropertyInfo(String name, String type, String typeLiteral, String proxyType,
+        String getterName, String capitalizedName, boolean bindable, boolean list) {
       this.name = name;
       this.type = type;
       this.typeLiteral = typeLiteral;
+      this.proxyType = proxyType;
       this.getterName = getterName;
       this.capitalizedName = capitalizedName;
       this.bindable = bindable;
@@ -265,6 +300,13 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
      */
     public String getTypeLiteral() {
       return typeLiteral;
+    }
+
+    /**
+     * Fully qualified name of the nested proxy for {@code @Bindable} properties, else {@code null}.
+     */
+    public String getProxyType() {
+      return proxyType;
     }
 
     public String getGetterName() {

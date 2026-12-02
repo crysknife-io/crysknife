@@ -37,9 +37,18 @@ public final class BindableProxyRegistry {
   public static BindableProxy<?> create(Class<?> modelType) {
     Supplier<BindableProxy<?>> factory = factories.get(modelType);
     if (factory == null) {
+      for (Class<?> parent = modelType.getSuperclass(); parent != null;
+          parent = parent.getSuperclass()) {
+        if (factories.containsKey(parent)) {
+          throw new IllegalArgumentException("No @Bindable proxy registered for "
+              + modelType.getName() + ". Annotate it with @Bindable, or bind its @Bindable"
+              + " superclass: DataBinder.forType(" + parent.getName()
+              + ".class).setModel(model).");
+        }
+      }
       throw new IllegalArgumentException(
           "No @Bindable proxy registered for " + modelType.getName()
-              + ". Annotate the class with @Bindable.");
+              + ". Annotate the class with @Bindable and make it a bean (e.g. @Dependent).");
     }
     return factory.get();
   }

@@ -5,14 +5,14 @@ import java.util.function.BiConsumer;
 import io.crysknife.ui.databinding.internal.BindableProxy;
 import io.crysknife.ui.databinding.internal.BindingAgent;
 
-public class ${bean}_BindableProxy extends ${bean} implements BindableProxy<${bean}> {
+public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 
     private ${bean} target;
     private final BindingAgent agent;
 
 <#list properties as prop>
 <#if prop.bindable>
-    private ${prop.type?no_esc}_BindableProxy _proxy_${prop.name};
+    private ${prop.proxyType?no_esc} _proxy_${prop.name};
 </#if>
 <#if prop.list>
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -20,12 +20,12 @@ public class ${bean}_BindableProxy extends ${bean} implements BindableProxy<${be
 </#if>
 </#list>
 
-    public ${bean}_BindableProxy() {
+    public ${proxy}() {
         this.target = new ${bean}();
         this.agent = new BindingAgent(this, createPropertySetter());
     }
 
-    public ${bean}_BindableProxy(${bean} target) {
+    public ${proxy}(${bean} target) {
         this.target = target;
         this.agent = new BindingAgent(this, createPropertySetter());
     }
@@ -41,17 +41,23 @@ public class ${bean}_BindableProxy extends ${bean} implements BindableProxy<${be
         ${prop.type?no_esc} raw = target.${prop.getterName}();
         if (raw == null) return null;
         if (_proxy_${prop.name} == null || _proxy_${prop.name}.unwrap() != raw) {
-            _proxy_${prop.name} = new ${prop.type?no_esc}_BindableProxy(raw);
+            _proxy_${prop.name} = new ${prop.proxyType?no_esc}(raw);
         }
         return _proxy_${prop.name};
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public void set${prop.capitalizedName}(${prop.type?no_esc} value) {
+        if (value instanceof BindableProxy) {
+            value = (${prop.type?no_esc}) ((BindableProxy<?>) value).unwrap();
+        }
         ${prop.type?no_esc} oldValue = target.${prop.getterName}();
         target.set${prop.capitalizedName}(value);
-        _proxy_${prop.name} = null;
-        agent.onPropertyChanged(this, "${prop.name}", oldValue, value);
+        if (oldValue != value) {
+            _proxy_${prop.name} = null;
+            agent.onPropertyChanged(this, "${prop.name}", oldValue, value);
+        }
     }
 
 <#elseif prop.list>
@@ -71,8 +77,10 @@ public class ${bean}_BindableProxy extends ${bean} implements BindableProxy<${be
     public void set${prop.capitalizedName}(${prop.type?no_esc} value) {
         ${prop.type?no_esc} oldValue = target.${prop.getterName}();
         target.set${prop.capitalizedName}(value);
-        _observable_${prop.name} = null;
-        agent.onPropertyChanged(this, "${prop.name}", oldValue, value);
+        if (oldValue != value) {
+            _observable_${prop.name} = null;
+            agent.onPropertyChanged(this, "${prop.name}", oldValue, value);
+        }
     }
 
 <#else>
@@ -85,7 +93,9 @@ public class ${bean}_BindableProxy extends ${bean} implements BindableProxy<${be
     public void set${prop.capitalizedName}(${prop.type?no_esc} value) {
         ${prop.type?no_esc} oldValue = target.${prop.getterName}();
         target.set${prop.capitalizedName}(value);
-        agent.onPropertyChanged(this, "${prop.name}", oldValue, value);
+        if (!java.util.Objects.equals(oldValue, value)) {
+            agent.onPropertyChanged(this, "${prop.name}", oldValue, value);
+        }
     }
 
 </#if>
@@ -138,7 +148,7 @@ public class ${bean}_BindableProxy extends ${bean} implements BindableProxy<${be
             case "${prop.name}":
 <#if prop.bindable>
                 return dot < 0 ? ${prop.typeLiteral?no_esc}.class
-                    : ${prop.typeLiteral?no_esc}_BindableProxy.bindablePropertyType(propertyPath.substring(dot + 1));
+                    : ${prop.proxyType?no_esc}.bindablePropertyType(propertyPath.substring(dot + 1));
 <#else>
                 return dot < 0 ? ${prop.typeLiteral?no_esc}.class : null;
 </#if>

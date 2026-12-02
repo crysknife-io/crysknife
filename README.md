@@ -1652,7 +1652,8 @@ public class Contact {
 
 Requirements for `@Bindable` classes:
 * Must not be `final`
-* Must have a default (no-arg) constructor
+* Must have a non-private no-arg constructor
+* A nested class must be `static` and not `private`
 * Must be a CDI bean (e.g. `@Dependent`): the proxy is registered by the bean's factory, so `DataBinder.forType()` fails for a class the container does not know
 * Setters must not be `final` or `private`
 * Properties follow JavaBean convention (getter/setter pairs)
@@ -1758,6 +1759,13 @@ binder.setModel(contact);
 // Get the current (proxied) model — reflects latest UI input values
 Contact model = binder.getModel();
 
+// setModel(null) and forModel(null) throw NullPointerException.
+// A proxy from another binder is unwrapped, so its raw model is used.
+// forModel() needs the model's own class to be @Bindable; for an instance of a
+// non-bindable subclass, bind the superclass instead:
+DataBinder<Contact> b = DataBinder.forType(Contact.class);
+b.setModel(new VipContact());
+
 // Bind / unbind programmatically
 binder.bind(element, "propertyName");
 binder.unbind("propertyName");
@@ -1766,7 +1774,7 @@ binder.unbind();  // unbind all
 
 ### 3.6.5. Property Change Handlers
 
-Listen for property changes on the model. Handlers fire whenever a bound property changes, whether from user input or programmatic updates:
+Listen for property changes on the model. Handlers fire whenever a property changes, whether from user input or programmatic updates. Setting a property to its current value fires nothing: values are compared with `equals()`, nested `@Bindable` beans and lists by reference (so replacing a list with an equal copy still fires):
 
 ```java
 // Listen to all properties
