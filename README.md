@@ -700,6 +700,13 @@ public void onAll(@Observes PaymentEvent event) { ... }            // every Paym
 
 `Event.select(...)` is not available, since the `Event` API in use offers only `fire`: inject one `Event` per set of qualifiers instead.
 
+Observers are notified by ascending `@Priority` of the event parameter, across beans; an observer without `@Priority` has the default priority `APPLICATION + 500` (2500). Observers with equal priority have no defined order.
+
+```java
+public void first(@Observes @Priority(10) PaymentEvent event) { ... }   // notified first
+public void last(@Observes @Priority(3000) PaymentEvent event) { ... }  // after observers without @Priority
+```
+
 ## 2.8 Lifecycle
 
 The lifecycle of a bean includes its instantiation, initialization, use, and destruction.

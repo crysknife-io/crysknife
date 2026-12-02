@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.annotation.Priority;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Default;
 import jakarta.inject.Named;
@@ -32,6 +33,7 @@ import javax.lang.model.type.TypeMirror;
 import com.google.auto.common.MoreElements;
 import io.crysknife.client.internal.QualifierUtil;
 import io.crysknife.client.internal.event.EventManager;
+import io.crysknife.client.internal.event.ObserverRegistry;
 import io.crysknife.definition.MethodDefinition;
 import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.api.ClassMetaInfo;
@@ -100,7 +102,10 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
         }
         addToOnDestroy(classMetaInfo, target, isDependent);
         String qualifiers = getQualifiers(parameter);
-        doInitInstance(classMetaInfo, target, instanceOf, qualifiers, consumer, isDependent, call);
+        Priority priority = parameter.getAnnotation(Priority.class);
+        int order = priority != null ? priority.value() : ObserverRegistry.DEFAULT_PRIORITY;
+        doInitInstance(classMetaInfo, target, instanceOf, qualifiers, order, consumer, isDependent,
+                call);
 
     }
 
@@ -169,12 +174,13 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
     }
 
     private void doInitInstance(ClassMetaInfo classMetaInfo, String target, String instanceOf,
-                                String qualifiers, String consumer, boolean isDependent,
-                                String call) {
+                                String qualifiers, int priority, String consumer,
+                                boolean isDependent, String call) {
         Map<String, Object> root = new HashMap<>();
         root.put("target", target);
         root.put("instanceOf", instanceOf);
         root.put("qualifiers", qualifiers);
+        root.put("priority", String.valueOf(priority));
         root.put("consumer", consumer);
         root.put("isDependent", isDependent);
         root.put("call", call);

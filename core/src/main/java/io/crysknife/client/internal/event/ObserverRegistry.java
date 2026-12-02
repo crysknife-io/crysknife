@@ -33,6 +33,9 @@ public class ObserverRegistry {
 
   public static final ObserverRegistry INSTANCE = new ObserverRegistry();
 
+  /** Priority of an observer without {@code @Priority}: {@code APPLICATION + 500}. */
+  public static final int DEFAULT_PRIORITY = 2500;
+
   private static final Annotation[] NO_QUALIFIERS = new Annotation[0];
   private static final String ANY =
       BeanManagerUtil.qualifierToString(QualifierUtil.ANY_ANNOTATION);
@@ -69,9 +72,18 @@ public class ObserverRegistry {
    */
   public void subscribe(Class<?> eventType, Object ownerInstance, Predicate<Object> accepts,
       Annotation[] qualifiers, Consumer<Object> callback) {
+    subscribe(eventType, ownerInstance, accepts, qualifiers, DEFAULT_PRIORITY, callback);
+  }
+
+  /**
+   * Subscribes like {@link #subscribe(Class, Object, Predicate, Annotation[], Consumer)} with the
+   * given priority: observers are notified by ascending priority (CDI 2.0, section 10.5.2).
+   */
+  public void subscribe(Class<?> eventType, Object ownerInstance, Predicate<Object> accepts,
+      Annotation[] qualifiers, int priority, Consumer<Object> callback) {
     observers.computeIfAbsent(eventType, k -> new LinkedHashMap<>())
         .computeIfAbsent(new OwnerIdentity(ownerInstance), k -> new ArrayList<>())
-        .add(new Subscription(accepts, qualifiers, callback));
+        .add(new Subscription(accepts, qualifiers, priority, callback));
   }
 
   public void unsubscribe(Class<?> eventType, Object ownerInstance) {
@@ -93,9 +105,10 @@ public class ObserverRegistry {
   }
 
   /**
-   * Notifies the observers of every event type of the event (CDI 2.0, section 10.1): the runtime
-   * class of the event object and its superclasses first, most specific first, then any other
-   * observed type (an interface) whose subscription accepts the event.
+   * Notifies the observers of every event type of the event (CDI 2.0, section 10.1) by ascending
+   * priority; among equal priorities, observers of the runtime class of the event object and its
+   * superclasses come first, most specific first, then those of any other observed type (an
+   * interface) whose subscription accepts the event.
    *
    * @param eventType the type the event was fired with; used only if the event is null
    */
@@ -111,13 +124,13 @@ public class ObserverRegistry {
   public void fire(Class<?> eventType, Object event, Annotation[] qualifiers) {
     Set<String> eventQualifiers = getEventQualifiers(qualifiers);
     List<Class<?>> hierarchy = getTypeHierarchy(event != null ? event.getClass() : eventType);
-    List<Consumer<Object>> snapshot = new ArrayList<>();
+    List<Subscription> snapshot = new ArrayList<>();
     for (Class<?> type : hierarchy) {
       Map<OwnerIdentity, List<Subscription>> byOwner = observers.get(type);
       if (byOwner != null) {
         byOwner.values().forEach(subscriptions -> subscriptions.stream()
             .filter(subscription -> subscription.observes(eventQualifiers))
-            .forEach(subscription -> snapshot.add(subscription.callback)));
+            .forEach(snapshot::add));
       }
     }
     for (Map.Entry<Class<?>, Map<OwnerIdentity, List<Subscription>>> entry : observers
@@ -129,10 +142,12 @@ public class ObserverRegistry {
           .forEach(subscriptions -> subscriptions.stream()
               .filter(subscription -> subscription.accepts(event))
               .filter(subscription -> subscription.observes(eventQualifiers))
-              .forEach(subscription -> snapshot.add(subscription.callback)));
+              .forEach(snapshot::add));
     }
-    for (Consumer<Object> callback : snapshot) {
-      callback.accept(event);
+    // stable: observers with equal priority keep the type order above
+    snapshot.sort((first, second) -> Integer.compare(first.priority, second.priority));
+    for (Subscription subscription : snapshot) {
+      subscription.callback.accept(event);
     }
   }
 
@@ -166,12 +181,14 @@ public class ObserverRegistry {
   private static final class Subscription {
     private final Predicate<Object> accepts;
     private final Annotation[] qualifiers;
+    private final int priority;
     private final Consumer<Object> callback;
 
-    private Subscription(Predicate<Object> accepts, Annotation[] qualifiers,
+    private Subscription(Predicate<Object> accepts, Annotation[] qualifiers, int priority,
         Consumer<Object> callback) {
       this.accepts = accepts;
       this.qualifiers = qualifiers;
+      this.priority = priority;
       this.callback = callback;
     }
 
