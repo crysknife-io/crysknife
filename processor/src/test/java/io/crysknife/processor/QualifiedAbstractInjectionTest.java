@@ -26,8 +26,9 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * Jakarta CDI typesafe resolution for qualified injection points whose type is an interface or an
- * abstract class: when more than one bean carries the qualifiers, the dependency is ambiguous and
- * the build must fail instead of injecting an arbitrary one of them.
+ * abstract class: the dependency must be satisfied by exactly one bean carrying the qualifiers;
+ * otherwise it is unsatisfied or ambiguous and the build must fail instead of injecting an
+ * unqualified or arbitrary bean.
  */
 public class QualifiedAbstractInjectionTest {
 
@@ -107,6 +108,46 @@ public class QualifiedAbstractInjectionTest {
 
     assertTrue("build must fail", !result.success);
     assertTrue(result.errors.toString(), result.hasError("Ambiguous dependency"));
+  }
+
+  @Test
+  public void noBeanWithTheQualifierFailsTheBuild() throws IOException {
+    Map<String, String> sources = paints();
+    sources.put("Crimson", bean("public class Crimson implements Paint"));
+    sources.put("Holder", holder("@Red public Paint"));
+    Result result = ProcessorTestCompiler.compile(sources);
+
+    assertTrue("build must fail", !result.success);
+    assertTrue(result.errors.toString(), result.hasError("Unsatisfied dependency"));
+    assertTrue(result.errors.toString(), result.hasError("test.q.Paint with qualifiers @test.q.Red"));
+  }
+
+  @Test
+  public void noBeanWithTheNameFailsTheBuild() throws IOException {
+    Map<String, String> sources = paints();
+    sources.put("Crimson", bean("@Named(\"crimson\") public class Crimson implements Paint"));
+    sources.put("Holder", holder("@Named(\"scarlet\") public Paint"));
+    Result result = ProcessorTestCompiler.compile(sources);
+
+    assertTrue("build must fail", !result.success);
+    assertTrue(result.errors.toString(), result.hasError("Unsatisfied dependency"));
+  }
+
+  @Test
+  public void differentQualifierMemberValueFailsTheBuild() throws IOException {
+    Map<String, String> sources = paints();
+    sources.put("Level", "package test.q;\n"
+        + "import java.lang.annotation.Retention;\n"
+        + "import java.lang.annotation.RetentionPolicy;\n"
+        + "import jakarta.inject.Qualifier;\n"
+        + "@Qualifier @Retention(RetentionPolicy.RUNTIME)\n"
+        + "public @interface Level { int value(); }\n");
+    sources.put("Crimson", bean("@Level(2) public class Crimson implements Paint"));
+    sources.put("Holder", holder("@Level(3) public Paint"));
+    Result result = ProcessorTestCompiler.compile(sources);
+
+    assertTrue("build must fail", !result.success);
+    assertTrue(result.errors.toString(), result.hasError("Unsatisfied dependency"));
   }
 
   @Test

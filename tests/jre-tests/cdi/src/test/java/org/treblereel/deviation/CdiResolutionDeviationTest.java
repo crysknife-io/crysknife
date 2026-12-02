@@ -48,23 +48,6 @@ public class CdiResolutionDeviationTest extends AbstractTest {
   }
 
   /**
-   * CDI: qualifier members take part in resolution, so {@code @Color("blue") Paint} is an
-   * unsatisfied dependency (deployment error) when only {@code @Color("red")} exists. crysknife no
-   * longer injects RedPaint, but reports the error only when the field is first accessed, because
-   * an unresolved interface injection point falls back to a runtime lookup.
-   */
-  @Test
-  public void qualifierMemberMismatchOnInterfaceFailsAtRuntime() {
-    QualifierMemberHolder holder = holder(QualifierMemberHolder.class);
-    try {
-      holder.paint.getClass();
-      fail("expected an unsatisfied resolution error");
-    } catch (IOCResolutionException expected) {
-      assertTrue(expected.getMessage().contains("No beans matched"));
-    }
-  }
-
-  /**
    * Conforms to CDI: programmatic lookup compares qualifier members.
    */
   @Test
@@ -134,12 +117,19 @@ public class CdiResolutionDeviationTest extends AbstractTest {
   }
 
   /**
-   * CDI: {@code @Electric Engine} is unsatisfied. crysknife falls back to the only implementation
-   * and ignores the qualifier.
+   * Conforms to CDI: no Engine bean carries {@code @Electric}, so a programmatic lookup is
+   * unsatisfied instead of returning DieselEngine, the only implementation. Injection points
+   * {@code @Inject @Electric Engine} or {@code @Inject @Color("blue") Paint} fail the build, see
+   * {@code QualifiedAbstractInjectionTest} in the processor module.
    */
   @Test
-  public void unsatisfiedQualifierFallsBackToSingleImplementation() {
-    assertEquals(DieselEngine.class, holder(UnsatisfiedQualifierHolder.class).engine.getClass());
+  public void unsatisfiedQualifiedLookupFailsAtRuntime() {
+    try {
+      app.beanManager.lookupBean(Engine.class, electric());
+      fail("expected an unsatisfied resolution error");
+    } catch (IOCResolutionException expected) {
+      assertTrue(expected.getMessage().contains("No beans matched"));
+    }
   }
 
   /**
@@ -243,6 +233,15 @@ public class CdiResolutionDeviationTest extends AbstractTest {
       @Override
       public Class<? extends Annotation> annotationType() {
         return Shade.class;
+      }
+    };
+  }
+
+  private static Electric electric() {
+    return new Electric() {
+      @Override
+      public Class<? extends Annotation> annotationType() {
+        return Electric.class;
       }
     };
   }
