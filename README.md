@@ -686,6 +686,20 @@ public class AuditLog {
 }
 ```
 
+Events can be qualified by the qualifiers of the injected `Event`. An event has those qualifiers plus `@Any`, and `@Default` if it has no qualifier other than `@Named`. An observer with qualifiers is notified only for events that have all of them, member values included; an observer without qualifiers (or with only `@Any`) observes every event of its type, and `@Observes @Default` only unqualified events.
+
+```java
+@Inject
+@Urgent
+Event<PaymentEvent> urgentPayments;
+
+public void onUrgent(@Observes @Urgent PaymentEvent event) { ... } // urgentPayments only
+public void onPlain(@Observes @Default PaymentEvent event) { ... } // unqualified events only
+public void onAll(@Observes PaymentEvent event) { ... }            // every PaymentEvent
+```
+
+`Event.select(...)` is not available, since the `Event` API in use offers only `fire`: inject one `Event` per set of qualifiers instead.
+
 ## 2.8 Lifecycle
 
 The lifecycle of a bean includes its instantiation, initialization, use, and destruction.

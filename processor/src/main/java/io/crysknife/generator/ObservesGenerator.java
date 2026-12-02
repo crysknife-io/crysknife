@@ -15,11 +15,14 @@
 package io.crysknife.generator;
 
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Default;
+import jakarta.inject.Named;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.VariableElement;
@@ -27,6 +30,7 @@ import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeMirror;
 
 import com.google.auto.common.MoreElements;
+import io.crysknife.client.internal.QualifierUtil;
 import io.crysknife.client.internal.event.EventManager;
 import io.crysknife.definition.MethodDefinition;
 import io.crysknife.exception.GenerationException;
@@ -95,7 +99,8 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
             addConsumerField(classMetaInfo, target, consumer, call);
         }
         addToOnDestroy(classMetaInfo, target, isDependent);
-        doInitInstance(classMetaInfo, target, instanceOf, consumer, isDependent, call);
+        String qualifiers = getQualifiers(parameter);
+        doInitInstance(classMetaInfo, target, instanceOf, qualifiers, consumer, isDependent, call);
 
     }
 
@@ -144,11 +149,32 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
         classMetaInfo.addToOnDestroy(() -> source);
     }
 
+    /**
+     * @return the source of the array of the observer qualifiers declared on the event parameter
+     */
+    private String getQualifiers(VariableElement parameter) {
+        List<String> qualifiers = new ArrayList<>();
+        TypeUtils.getAllElementQualifierAnnotations(iocContext, parameter)
+                .forEach(qualifier -> qualifiers
+                        .add(generationUtils.createQualifierExpression(qualifier).toString()));
+        Named named = parameter.getAnnotation(Named.class);
+        if (named != null) {
+            qualifiers.add(QualifierUtil.class.getCanonicalName() + ".createNamed(\""
+                    + named.value() + "\")");
+        }
+        if (parameter.getAnnotation(Default.class) != null) {
+            qualifiers.add(QualifierUtil.class.getCanonicalName() + ".DEFAULT_ANNOTATION");
+        }
+        return "new java.lang.annotation.Annotation[] {" + String.join(", ", qualifiers) + "}";
+    }
+
     private void doInitInstance(ClassMetaInfo classMetaInfo, String target, String instanceOf,
-                                String consumer, boolean isDependent, String call) {
+                                String qualifiers, String consumer, boolean isDependent,
+                                String call) {
         Map<String, Object> root = new HashMap<>();
         root.put("target", target);
         root.put("instanceOf", instanceOf);
+        root.put("qualifiers", qualifiers);
         root.put("consumer", consumer);
         root.put("isDependent", isDependent);
         root.put("call", call);

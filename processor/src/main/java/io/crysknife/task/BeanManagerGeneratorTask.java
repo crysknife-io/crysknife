@@ -26,6 +26,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Supplier;
 
+import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.enterprise.inject.Default;
 import jakarta.enterprise.inject.Instance;
@@ -160,7 +161,8 @@ public class BeanManagerGeneratorTask implements Task {
 
     /**
      * Registers member renderers for every qualifier with members that is used on a bean, an
-     * injection point or a producer, before any bean is registered or looked up.
+     * injection point, a producer or an observed event parameter, before any bean is registered
+     * or looked up.
      */
     private void registerQualifierMembers() {
       Map<String, TypeElement> withMembers = new TreeMap<>();
@@ -172,6 +174,10 @@ public class BeanManagerGeneratorTask implements Task {
         if (bean instanceof ProducesBeanDefinition) {
           annotated.add(((ProducesBeanDefinition) bean).getMethod());
         }
+        ElementFilter.methodsIn(MoreTypes.asTypeElement(bean.getType()).getEnclosedElements())
+            .forEach(method -> method.getParameters().stream()
+                .filter(param -> param.getAnnotation(Observes.class) != null)
+                .forEach(annotated::add));
         for (Element element : annotated) {
           for (AnnotationMirror qualifier : TypeUtils
               .getAllElementQualifierAnnotations(iocContext, element)) {

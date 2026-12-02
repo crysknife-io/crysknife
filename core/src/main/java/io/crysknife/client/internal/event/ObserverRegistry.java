@@ -14,16 +14,30 @@
 
 package io.crysknife.client.internal.event;
 
+import java.lang.annotation.Annotation;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+
+import jakarta.inject.Named;
+
+import io.crysknife.client.internal.BeanManagerUtil;
+import io.crysknife.client.internal.QualifierUtil;
 
 public class ObserverRegistry {
 
   public static final ObserverRegistry INSTANCE = new ObserverRegistry();
+
+  private static final Annotation[] NO_QUALIFIERS = new Annotation[0];
+  private static final String ANY =
+      BeanManagerUtil.qualifierToString(QualifierUtil.ANY_ANNOTATION);
+  private static final String DEFAULT =
+      BeanManagerUtil.qualifierToString(QualifierUtil.DEFAULT_ANNOTATION);
 
   // observed type -> (ownerInstance -> subscriptions), in registration order
   private final Map<Class<?>, Map<OwnerIdentity, List<Subscription>>> observers =
@@ -45,9 +59,19 @@ public class ObserverRegistry {
    */
   public void subscribe(Class<?> eventType, Object ownerInstance, Predicate<Object> accepts,
       Consumer<Object> callback) {
+    subscribe(eventType, ownerInstance, accepts, NO_QUALIFIERS, callback);
+  }
+
+  /**
+   * Subscribes like {@link #subscribe(Class, Object, Predicate, Consumer)}, notified only for
+   * events that have all the given observer qualifiers (CDI 2.0, section 10.2); no qualifiers, or
+   * only {@code @Any}, observes every event of the type.
+   */
+  public void subscribe(Class<?> eventType, Object ownerInstance, Predicate<Object> accepts,
+      Annotation[] qualifiers, Consumer<Object> callback) {
     observers.computeIfAbsent(eventType, k -> new LinkedHashMap<>())
         .computeIfAbsent(new OwnerIdentity(ownerInstance), k -> new ArrayList<>())
-        .add(new Subscription(accepts, callback));
+        .add(new Subscription(accepts, qualifiers, callback));
   }
 
   public void unsubscribe(Class<?> eventType, Object ownerInstance) {
@@ -76,12 +100,23 @@ public class ObserverRegistry {
    * @param eventType the type the event was fired with; used only if the event is null
    */
   public void fire(Class<?> eventType, Object event) {
+    fire(eventType, event, NO_QUALIFIERS);
+  }
+
+  /**
+   * Fires like {@link #fire(Class, Object)} an event with the given qualifiers: only observers
+   * whose qualifiers the event has are notified. The event also has {@code @Any}, and
+   * {@code @Default} unless it has a qualifier other than {@code @Named}.
+   */
+  public void fire(Class<?> eventType, Object event, Annotation[] qualifiers) {
+    Set<String> eventQualifiers = getEventQualifiers(qualifiers);
     List<Class<?>> hierarchy = getTypeHierarchy(event != null ? event.getClass() : eventType);
     List<Consumer<Object>> snapshot = new ArrayList<>();
     for (Class<?> type : hierarchy) {
       Map<OwnerIdentity, List<Subscription>> byOwner = observers.get(type);
       if (byOwner != null) {
-        byOwner.values().forEach(subscriptions -> subscriptions
+        byOwner.values().forEach(subscriptions -> subscriptions.stream()
+            .filter(subscription -> subscription.observes(eventQualifiers))
             .forEach(subscription -> snapshot.add(subscription.callback)));
       }
     }
@@ -93,6 +128,7 @@ public class ObserverRegistry {
       entry.getValue().values()
           .forEach(subscriptions -> subscriptions.stream()
               .filter(subscription -> subscription.accepts(event))
+              .filter(subscription -> subscription.observes(eventQualifiers))
               .forEach(subscription -> snapshot.add(subscription.callback)));
     }
     for (Consumer<Object> callback : snapshot) {
@@ -110,17 +146,47 @@ public class ObserverRegistry {
     return hierarchy;
   }
 
+  private static Set<String> getEventQualifiers(Annotation[] qualifiers) {
+    Set<String> keys = new HashSet<>();
+    boolean onlyNamed = true;
+    for (Annotation qualifier : qualifiers) {
+      String key = BeanManagerUtil.qualifierToString(qualifier);
+      if (!key.equals(ANY) && !key.equals(DEFAULT)) {
+        keys.add(key);
+        onlyNamed &= qualifier instanceof Named;
+      }
+    }
+    keys.add(ANY);
+    if (onlyNamed) {
+      keys.add(DEFAULT);
+    }
+    return keys;
+  }
+
   private static final class Subscription {
     private final Predicate<Object> accepts;
+    private final Annotation[] qualifiers;
     private final Consumer<Object> callback;
 
-    private Subscription(Predicate<Object> accepts, Consumer<Object> callback) {
+    private Subscription(Predicate<Object> accepts, Annotation[] qualifiers,
+        Consumer<Object> callback) {
       this.accepts = accepts;
+      this.qualifiers = qualifiers;
       this.callback = callback;
     }
 
     private boolean accepts(Object event) {
       return accepts != null && event != null && accepts.test(event);
+    }
+
+    // keys are computed on fire, once the qualifier member renderers are registered
+    private boolean observes(Set<String> eventQualifiers) {
+      for (Annotation qualifier : qualifiers) {
+        if (!eventQualifiers.contains(BeanManagerUtil.qualifierToString(qualifier))) {
+          return false;
+        }
+      }
+      return true;
     }
   }
 
