@@ -242,6 +242,60 @@ public class ObserverRegistryTest {
     assertEquals(List.of("first-1", "first-2", "second"), log);
   }
 
+  @Test
+  public void testRuntimeTypeOfEventIsDispatched() {
+    List<String> log = new ArrayList<>();
+    Object owner = new Object();
+
+    registry.subscribe(ChildEvent.class, owner, e -> log.add("child"));
+    registry.fire(SimpleEvent.class, new ChildEvent());
+
+    assertEquals(List.of("child"), log);
+  }
+
+  @Test
+  public void testPredicateSubscriptionReceivesInterfaceEvents() {
+    List<String> log = new ArrayList<>();
+    Object owner = new Object();
+
+    registry.subscribe(Marker.class, owner, e -> e instanceof Marker, e -> log.add("marker"));
+    registry.fire(MarkedEvent.class, new MarkedEvent());
+    registry.fire(SimpleEvent.class, new SimpleEvent());
+
+    assertEquals(List.of("marker"), log);
+  }
+
+  @Test
+  public void testSuperclassObserversRunBeforeInterfaceObservers() {
+    List<String> log = new ArrayList<>();
+    Object owner = new Object();
+
+    registry.subscribe(Marker.class, owner, e -> e instanceof Marker, e -> log.add("marker"));
+    registry.subscribe(SimpleEvent.class, owner, e -> log.add("simple"));
+    registry.subscribe(MarkedEvent.class, owner, e -> log.add("marked"));
+    registry.fire(MarkedEvent.class, new MarkedEvent());
+
+    assertEquals(List.of("marked", "simple", "marker"), log);
+  }
+
+  @Test
+  public void testUnsubscribeRemovesPredicateSubscription() {
+    List<String> log = new ArrayList<>();
+    Object owner = new Object();
+
+    registry.subscribe(Marker.class, owner, e -> e instanceof Marker, e -> log.add("marker"));
+    registry.unsubscribe(Marker.class, owner);
+    registry.fire(MarkedEvent.class, new MarkedEvent());
+
+    assertTrue(log.isEmpty());
+  }
+
+  interface Marker {
+  }
+
+  static class MarkedEvent extends SimpleEvent implements Marker {
+  }
+
   private static class EqualOwner {
 
     private int key = 1;

@@ -23,6 +23,7 @@ import jakarta.enterprise.event.Observes;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeMirror;
 
 import com.google.auto.common.MoreElements;
@@ -78,8 +79,14 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
 
         VariableElement parameter = methodDefinition.getExecutableElement().getParameters().get(0);
         String consumer = getConsumer(methodDefinition.getExecutableElement(), parameter);
-        String target =
-                iocContext.getGenerationContext().getTypes().erasure(parameter.asType()).toString();
+        TypeMirror targetType =
+                iocContext.getGenerationContext().getTypes().erasure(parameter.asType());
+        String target = targetType.toString();
+        // the instanceof check of the subscription also matches interfaces, without reflection
+        String instanceOf = targetType.getKind().isPrimitive()
+                ? iocContext.getGenerationContext().getTypes()
+                        .boxedClass((PrimitiveType) targetType).getQualifiedName().toString()
+                : target;
 
         String call = methodCallGenerator.generate(methodDefinition.getBeanDefinition().getType(),
                 methodDefinition.getExecutableElement(), List.of("(" + target + ") _event_"));
@@ -88,7 +95,7 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
             addConsumerField(classMetaInfo, target, consumer, call);
         }
         addToOnDestroy(classMetaInfo, target, isDependent);
-        doInitInstance(classMetaInfo, target, consumer, isDependent, call);
+        doInitInstance(classMetaInfo, target, instanceOf, consumer, isDependent, call);
 
     }
 
@@ -137,10 +144,11 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
         classMetaInfo.addToOnDestroy(() -> source);
     }
 
-    private void doInitInstance(ClassMetaInfo classMetaInfo, String target, String consumer,
-                                boolean isDependent, String call) {
+    private void doInitInstance(ClassMetaInfo classMetaInfo, String target, String instanceOf,
+                                String consumer, boolean isDependent, String call) {
         Map<String, Object> root = new HashMap<>();
         root.put("target", target);
+        root.put("instanceOf", instanceOf);
         root.put("consumer", consumer);
         root.put("isDependent", isDependent);
         root.put("call", call);

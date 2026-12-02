@@ -673,6 +673,19 @@ This example demonstrates how CDI Events allow for a clean, decoupled communicat
 
 tip: If PaymentAuditService is @ApplicationScoped/@Singleton and this bean has never been injected, new instance of PaymentAuditService will be created and the onPayment method will be called.
 
+The event types are the runtime class of the event object together with all its superclasses and interfaces, whatever type the `Event<T>` was declared with. An observer is notified if the type it observes is one of them: `@Observes PaymentEvent` receives a `CardPaymentEvent` fired through an `Event<PaymentEvent>`, and so does an observer of an interface the event implements. Observers of the runtime class and its superclasses are notified first, most specific first, then observers of interfaces.
+
+```java
+public interface Auditable {}
+
+public class CardPaymentEvent extends PaymentEvent implements Auditable { ... }
+
+@ApplicationScoped
+public class AuditLog {
+    public void onAuditable(@Observes Auditable event) { ... } // notified for CardPaymentEvent
+}
+```
+
 ## 2.8 Lifecycle
 
 The lifecycle of a bean includes its instantiation, initialization, use, and destruction.
