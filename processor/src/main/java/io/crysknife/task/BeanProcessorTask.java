@@ -295,6 +295,23 @@ public class BeanProcessorTask implements Task {
           continue;
         }
 
+        // Case 4: qualified interface or abstract type, more than one match is ambiguous
+        Optional<TypeMirror> qualified = oracle.getQualifiedAbstractPointType(type, point);
+        if (qualified.isPresent()) {
+          Set<BeanDefinition> candidates = oracle.resolveQualified(qualified.get(), point);
+          if (candidates.size() == 1) {
+            BeanDefinition bean = candidates.iterator().next();
+            point.setImplementation(bean);
+            definition.getDependencies().add(bean);
+            continue;
+          }
+          if (candidates.size() > 1) {
+            errors.add(reportResolutionError(point, qualified.get(), candidates));
+            continue;
+          }
+          // no match: falls through to the legacy resolution below
+        }
+
         BeanDefinition implementation = oracle.guess(type, point);
         if (implementation != null) {
           point.setImplementation(implementation);

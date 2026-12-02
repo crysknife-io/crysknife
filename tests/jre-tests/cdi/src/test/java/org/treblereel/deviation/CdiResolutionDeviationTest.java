@@ -110,18 +110,9 @@ public class CdiResolutionDeviationTest extends AbstractTest {
   }
 
   /**
-   * CDI: two beans match {@code @Tagged Tool}, which is an ambiguous dependency (deployment
-   * error). crysknife silently injects one of them.
-   */
-  @Test
-  public void ambiguousQualifiedInjectionPicksOneBean() {
-    Tool tool = holder(AmbiguousQualifierHolder.class).tool;
-    assertTrue(tool instanceof Hammer || tool instanceof Wrench);
-  }
-
-  /**
-   * The runtime lookup for the same type and qualifier does report the ambiguity, so compile-time
-   * and runtime resolution disagree.
+   * Conforms to CDI: two beans match {@code @Tagged Tool}, so a programmatic lookup reports the
+   * ambiguity. An injection point {@code @Inject @Tagged Tool} fails the build, see
+   * {@code QualifiedAbstractInjectionTest} in the processor module.
    */
   @Test
   public void ambiguousQualifiedLookupFailsAtRuntime() {
@@ -129,8 +120,17 @@ public class CdiResolutionDeviationTest extends AbstractTest {
       app.beanManager.lookupBean(Tool.class, tagged());
       fail("expected an ambiguous resolution error");
     } catch (IOCResolutionException expected) {
-      // runtime resolution is CDI-like here
+      assertTrue(expected.getMessage().contains("Multiple beans matched"));
     }
+  }
+
+  /**
+   * Conforms to CDI: a qualified parameterized injection point selects, among the beans carrying
+   * the qualifier, the one assignable to its type arguments.
+   */
+  @Test
+  public void qualifiedParameterizedInjectionMatchesTypeArguments() {
+    assertEquals(RedIntStore.class, holder(QualifiedStoreHolder.class).store.getClass());
   }
 
   /**

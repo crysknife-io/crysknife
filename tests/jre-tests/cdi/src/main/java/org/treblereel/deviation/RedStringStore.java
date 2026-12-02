@@ -14,16 +14,9 @@
 
 package org.treblereel.deviation;
 
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
+import jakarta.enterprise.context.Dependent;
 
-/**
- * Two beans carry @Tagged.
- */
-@ApplicationScoped
-public class AmbiguousQualifierHolder {
-
-  @Inject
-  @Tagged
-  public Tool tool;
+@Red
+@Dependent
+public class RedStringStore implements Store<String> {
 }

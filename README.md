@@ -373,6 +373,8 @@ public class PaymentProcessor {
 }
 ```
 
+When the injection point type is an interface or an abstract class, the candidates are its bean implementations that carry every qualifier of the injection point (and, for a parameterized type, are assignable to it). If more than one bean matches, the build fails with an "Ambiguous dependency" error, unless exactly one of them is an `@Alternative` or the others are specialized with `@Specializes`.
+
 Qualifiers are also honoured when the injection point type is a concrete class: the container picks, among the class itself and its bean subclasses, the bean that carries the qualifier (or the matching `@Named` value). If no bean matches, or more than one does, the build fails with an "Unsatisfied dependency" or "Ambiguous dependency" error.
 
 ```java

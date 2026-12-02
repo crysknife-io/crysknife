@@ -14,6 +14,7 @@
 
 package io.crysknife.generator.context.oracle;
 
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
@@ -175,19 +176,43 @@ public class BeanOracle {
    */
   public Optional<TypeMirror> getParameterizedPointType(TypeMirror parent,
       InjectableVariableDefinition point) {
-    VariableElement variable = point.getVariableElement();
-    TypeMirror declared = variable.asType();
+    TypeMirror declared = point.getVariableElement().asType();
     if (declared.getKind() != TypeKind.DECLARED
-        || MoreTypes.asDeclared(declared).getTypeArguments().isEmpty()
-        || !isInterfaceOrAbstractClass(declared) || parent.getKind() != TypeKind.DECLARED) {
+        || MoreTypes.asDeclared(declared).getTypeArguments().isEmpty() || isQualified(point)) {
       return Optional.empty();
     }
-    if (variable.getAnnotation(Named.class) != null || !getBindingQualifiers(point).isEmpty()) {
+    return getAbstractPointType(parent, point);
+  }
+
+  /**
+   * Returns the type of a qualified injection point whose type is an interface or an abstract
+   * class, with the type variables of the enclosing bean resolved if it is parameterized.
+   *
+   * @return empty if the point is not such a point, if its type is supplied by a generator, or if
+   *         its type still contains type variables; such points keep the legacy resolution
+   */
+  public Optional<TypeMirror> getQualifiedAbstractPointType(TypeMirror parent,
+      InjectableVariableDefinition point) {
+    if (!isQualified(point)) {
+      return Optional.empty();
+    }
+    return getAbstractPointType(parent, point);
+  }
+
+  private Optional<TypeMirror> getAbstractPointType(TypeMirror parent,
+      InjectableVariableDefinition point) {
+    VariableElement variable = point.getVariableElement();
+    TypeMirror declared = variable.asType();
+    if (declared.getKind() != TypeKind.DECLARED || !isInterfaceOrAbstractClass(declared)
+        || parent.getKind() != TypeKind.DECLARED) {
       return Optional.empty();
     }
     BeanDefinition self = context.getBeans().get(types().erasure(declared));
     if (self == null || self.getIocGenerator().isPresent()) {
       return Optional.empty();
+    }
+    if (MoreTypes.asDeclared(declared).getTypeArguments().isEmpty()) {
+      return Optional.of(types().erasure(declared));
     }
     TypeMirror resolved = resolvePointType((DeclaredType) parent, variable);
     if (resolved == null || resolved.getKind() != TypeKind.DECLARED
@@ -198,19 +223,53 @@ public class BeanOracle {
     return Optional.of(resolved);
   }
 
+  private boolean isQualified(InjectableVariableDefinition point) {
+    return point.getVariableElement().getAnnotation(Named.class) != null
+        || !getBindingQualifiers(point).isEmpty();
+  }
+
   /**
-   * Resolves a parameterized injection point type: the candidates are the bean implementations
-   * assignable to it that have the qualifier {@code @Default} (no other qualifier, or an explicit
-   * {@code @Default}) and are not restricted away by {@code @Typed}. A bean specialized by another
-   * candidate is dropped, and among several candidates a single {@code @Alternative} wins.
+   * Resolves an unqualified parameterized injection point type: the candidates are the bean
+   * implementations assignable to it that have the qualifier {@code @Default} (no other qualifier,
+   * or an explicit {@code @Default}).
    *
    * @return the matching beans: none means unsatisfied, more than one means ambiguous
+   * @see #resolveCandidates(TypeMirror, Set)
    */
   public Set<BeanDefinition> resolveParameterized(TypeMirror pointType) {
+    return resolveCandidates(pointType, Collections.emptySet());
+  }
+
+  /**
+   * Resolves a qualified injection point of an interface or abstract class type: the candidates
+   * are the bean implementations assignable to the point type that carry every qualifier of the
+   * point, member values included ({@code @Named} by value).
+   *
+   * @return the matching beans: none means unsatisfied, more than one means ambiguous
+   * @see #resolveCandidates(TypeMirror, Set)
+   */
+  public Set<BeanDefinition> resolveQualified(TypeMirror pointType,
+      InjectableVariableDefinition point) {
+    Set<AnnotationMirror> qualifiers = getAnnotationMirrors(point).stream()
+        .filter(a -> !isOfType(a, Default.class) && !isOfType(a, Any.class))
+        .collect(Collectors.toSet());
+    return resolveCandidates(pointType, qualifiers);
+  }
+
+  /**
+   * Selects the non-abstract bean implementations of the point type that are assignable to it,
+   * carry the qualifiers (or {@code @Default} when there are none) and are not restricted away by
+   * {@code @Typed}. A bean specialized by another candidate is dropped, and among several
+   * candidates a single {@code @Alternative} wins.
+   */
+  private Set<BeanDefinition> resolveCandidates(TypeMirror pointType,
+      Set<AnnotationMirror> qualifiers) {
     TypeMirror erased = types().erasure(pointType);
     Set<BeanDefinition> candidates = getSubClasses(context.getBeans().get(erased)).stream()
         .filter(bean -> !isInterfaceOrAbstractClass(bean.getType()))
-        .filter(bean -> isAssignable(bean, pointType)).filter(this::hasDefaultQualifier)
+        .filter(bean -> isAssignable(bean, pointType))
+        .filter(bean -> qualifiers.isEmpty() ? hasDefaultQualifier(bean)
+            : hasQualifiers(bean, qualifiers))
         .filter(bean -> isTypedFor(bean, erased))
         .collect(Collectors.toCollection(LinkedHashSet::new));
 
