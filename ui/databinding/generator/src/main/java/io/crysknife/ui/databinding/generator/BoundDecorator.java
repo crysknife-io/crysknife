@@ -15,8 +15,12 @@ package io.crysknife.ui.databinding.generator;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.AnnotationValue;
+import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
@@ -38,6 +42,7 @@ import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
 import io.crysknife.ui.databinding.annotation.Bindable;
 import io.crysknife.ui.databinding.annotation.Bound;
+import io.crysknife.ui.databinding.api.Converter;
 
 @Generator(priority = 100)
 public class BoundDecorator extends IOCGenerator<VariableDefinition> {
@@ -74,10 +79,21 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
       validateProperty(modelType, property, fieldName, parentBean);
     }
 
+    TypeElement converter = findConverter(element, parentBean);
     if (isListComponent) {
+      if (converter != null) {
+        throw new GenerationException("@Bound field '" + fieldName
+            + "' is a ListComponent, converters are not supported for list bindings (in "
+            + parentBean.getQualifiedName() + ")");
+      }
       classMetaInfo.addToDoInitInstance(() -> String.format(
           "instance.%s.bindList(instance.%s, \"%s\");",
           binderFieldName, fieldName, property));
+    } else if (converter != null) {
+      String converterFqn = converter.getQualifiedName().toString();
+      classMetaInfo.addToDoInitInstance(() -> String.format(
+          "instance.%s.bind(instance.%s, \"%s\", new %s());",
+          binderFieldName, fieldName, property, converterFqn));
     } else {
       classMetaInfo.addToDoInitInstance(() -> String.format(
           "instance.%s.bind(instance.%s, \"%s\");",
@@ -88,6 +104,71 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     if (unbindGenerated.add(beanKey)) {
       classMetaInfo.addToOnDestroy(() -> String.format(
           "instance.%s.unbind();", binderFieldName));
+    }
+  }
+
+  /**
+   * Returns the converter class declared in {@code @Bound(converter = ...)}, or {@code null} when
+   * the default ({@link Converter} itself) is used. The converter is instantiated with its no-arg
+   * constructor, so it must be a concrete, non-private, non-inner class with a no-arg constructor
+   * accessible from the bean (public, or package-private in the same package).
+   */
+  private TypeElement findConverter(VariableElement field, BeanDefinition parentBean) {
+    for (AnnotationMirror mirror : field.getAnnotationMirrors()) {
+      TypeElement annotationType = MoreTypes.asTypeElement(mirror.getAnnotationType());
+      if (!annotationType.getQualifiedName().contentEquals(Bound.class.getCanonicalName())) {
+        continue;
+      }
+      for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> entry : mirror
+          .getElementValues().entrySet()) {
+        if (!entry.getKey().getSimpleName().contentEquals("converter")) {
+          continue;
+        }
+        Object value = entry.getValue().getValue();
+        if (!(value instanceof TypeMirror)) {
+          throw new GenerationException("Unresolved converter type " + value + " on @Bound field '"
+              + field.getSimpleName() + "' in " + parentBean.getQualifiedName());
+        }
+        TypeElement converter = MoreTypes.asTypeElement((TypeMirror) value);
+        if (converter.getQualifiedName().contentEquals(Converter.class.getCanonicalName())) {
+          return null;
+        }
+        validateConverter(converter, field, parentBean);
+        return converter;
+      }
+    }
+    return null;
+  }
+
+  private void validateConverter(TypeElement converter, VariableElement field,
+      BeanDefinition parentBean) {
+    String where = " (@Bound field '" + field.getSimpleName() + "' in "
+        + parentBean.getQualifiedName() + ")";
+    if (converter.getKind() != ElementKind.CLASS
+        || converter.getModifiers().contains(Modifier.ABSTRACT)) {
+      throw new GenerationException(
+          "Converter " + converter.getQualifiedName() + " must be a concrete class" + where);
+    }
+    if (converter.getModifiers().contains(Modifier.PRIVATE)) {
+      throw new GenerationException(
+          "Converter " + converter.getQualifiedName() + " must not be private" + where);
+    }
+    if (converter.getNestingKind().isNested()
+        && !converter.getModifiers().contains(Modifier.STATIC)) {
+      throw new GenerationException(
+          "Converter " + converter.getQualifiedName() + " must not be an inner class" + where);
+    }
+    // The generated factory lives in the bean's package.
+    boolean samePackage = elements.getPackageOf(converter)
+        .equals(elements.getPackageOf(field.getEnclosingElement()));
+    boolean hasNoArgConstructor = ElementFilter.constructorsIn(converter.getEnclosedElements())
+        .stream().anyMatch(c -> c.getParameters().isEmpty()
+            && (c.getModifiers().contains(Modifier.PUBLIC)
+                || (samePackage && !c.getModifiers().contains(Modifier.PRIVATE))));
+    if (!hasNoArgConstructor) {
+      throw new GenerationException("Converter " + converter.getQualifiedName()
+          + " must have a no-arg constructor accessible from " + parentBean.getQualifiedName()
+          + where);
     }
   }
 

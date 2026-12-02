@@ -13,6 +13,7 @@
  */
 package io.crysknife.ui.databinding.internal;
 
+import elemental2.dom.EventListener;
 import elemental2.dom.HTMLElement;
 
 /**
@@ -32,4 +33,25 @@ public interface ElementAccessor {
    * or {@code null} for one-way (model → UI) binding only.
    */
   String getChangeEventType();
+
+  /**
+   * Subscribes {@code listener} to the element's value-change event. Does nothing for one-way
+   * accessors.
+   */
+  default void addChangeListener(HTMLElement element, EventListener listener) {
+    String eventType = getChangeEventType();
+    if (eventType != null) {
+      element.addEventListener(eventType, listener);
+    }
+  }
+
+  /**
+   * Removes a listener previously added with {@link #addChangeListener}.
+   */
+  default void removeChangeListener(HTMLElement element, EventListener listener) {
+    String eventType = getChangeEventType();
+    if (eventType != null) {
+      element.removeEventListener(eventType, listener);
+    }
+  }
 }

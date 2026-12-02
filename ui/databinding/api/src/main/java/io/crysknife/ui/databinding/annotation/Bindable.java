@@ -23,15 +23,15 @@ import java.lang.annotation.Target;
  * delegation-based proxy subclass that intercepts setter calls to propagate property changes to
  * bound UI elements and registered {@link io.crysknife.ui.databinding.api.PropertyChangeHandler}s.
  *
- * <p>Nested model classes reachable from a {@code @Bindable} class are transitively treated as
- * bindable without requiring the annotation.
+ * <p>Nested model classes used in dot-notation paths must be annotated with {@code @Bindable} as
+ * well. The class must also be a CDI bean (e.g. {@code @Dependent}): its proxy is registered by the
+ * bean factory.
  *
  * <p>Compile-time validation errors are raised for:
  * <ul>
  *   <li>{@code final} classes</li>
  *   <li>{@code final} or {@code private} setters</li>
- *   <li>Array-typed fields</li>
- *   <li>Circular references in the model object graph</li>
+ *   <li>Array-typed properties</li>
  * </ul>
  *
  * @author Dmitrii Tikhomirov

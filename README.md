@@ -1653,6 +1653,7 @@ public class Contact {
 Requirements for `@Bindable` classes:
 * Must not be `final`
 * Must have a default (no-arg) constructor
+* Must be a CDI bean (e.g. `@Dependent`): the proxy is registered by the bean's factory, so `DataBinder.forType()` fails for a class the container does not know
 * Setters must not be `final` or `private`
 * Properties follow JavaBean convention (getter/setter pairs)
 
@@ -1702,7 +1703,7 @@ When `property` is not specified in `@Bound`, the field name is used as the prop
 
 ### 3.6.3. Nested Bean Properties (Dot-Notation)
 
-Bind to properties of nested beans using dot-notation. The nested bean must also be annotated with `@Bindable`:
+Bind to properties of nested beans using dot-notation, at any depth (`address.street.name`). Every bean on the path must be annotated with `@Bindable`:
 
 ```java
 @Bindable
@@ -1726,7 +1727,9 @@ HTMLInputElement cityInput;
 HTMLInputElement zipInput;
 ```
 
-Changes to `cityInput` will call `getModel().getAddress().setCity(...)` automatically, and calling `getModel().getAddress().setCity("Boston")` will update `cityInput`.
+Changes to `cityInput` will call `getModel().getAddress().setCity(...)` automatically, and calling `getModel().getAddress().setCity("Boston")` will update `cityInput`. Replacing an intermediate bean (`getModel().setAddress(other)`) or the whole model (`binder.setModel(...)`) re-attaches the binding to the new bean. While an intermediate bean is `null`, the element shows an empty value and user input is ignored.
+
+When several elements are bound to the same property, typing into one of them updates the others.
 
 ### 3.6.4. Programmatic Binding with DataBinder
 
@@ -1818,7 +1821,11 @@ binder.getModel().getTags().remove(0);
 
 ### 3.6.7. Converters
 
-Use a `Converter` to transform values between the model and the UI widget. For example, converting between an integer model property and the string value of an input element:
+Numeric and boolean properties (`int`/`Integer`, `long`, `short`, `byte`, `double`, `float`, `boolean` and their wrappers) bound to text-like elements are converted automatically:
+* an empty input sets `null` for wrapper types and `0`/`false` for primitives;
+* an unparsable input (e.g. `"abc"` for an `int`) leaves the model unchanged until the input becomes valid.
+
+For any other conversion, use a `Converter` to transform values between the model and the UI widget. For example, converting between an integer model property and the string value of an input element:
 
 ```java
 public class IntegerConverter implements Converter<Integer, String> {
@@ -1842,6 +1849,8 @@ Apply via annotation:
 @Bound(property = "age", converter = IntegerConverter.class)
 HTMLInputElement ageInput;
 ```
+
+The converter is instantiated with `new`, so it must be a concrete, non-private, non-inner class with a no-arg constructor accessible from the bean (public, or package-private in the same package); this is checked at compile time. Converters are not supported on `ListComponent` fields.
 
 Or programmatically:
 

@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
@@ -35,7 +36,7 @@ import io.crysknife.ui.databinding.api.PropertyChangeUnsubscribeHandle;
  *   <li>Listening for DOM events and propagating UI → model changes</li>
  *   <li>Pushing model → UI changes when properties are set via the proxy</li>
  *   <li>Firing {@link PropertyChangeHandler}s on property changes</li>
- *   <li>Supporting dot-notation for nested {@code @Bindable} bean properties</li>
+ *   <li>Supporting dot-notation of any depth for nested {@code @Bindable} bean properties</li>
  * </ul>
  *
  * @author Dmitrii Tikhomirov
@@ -45,11 +46,16 @@ public class BindingAgent {
   private final BindableProxy<?> proxy;
   private final BiConsumer<String, Object> propertySetter;
   private final Map<String, List<Binding>> bindings = new HashMap<>();
+  private final Map<String, PathWatcher> pathWatchers = new HashMap<>();
   private final List<HandlerRegistration> globalHandlers = new ArrayList<>();
   private final Map<String, List<HandlerRegistration>> propertyHandlers = new HashMap<>();
-  private final Map<String, List<NestedBindingInfo>> nestedBindingsMap = new HashMap<>();
+  private final Map<String, List<HandlerRegistration>> internalHandlers = new HashMap<>();
   private final Map<String, ListComponent<?>> listBindings = new HashMap<>();
-  private boolean suppressEvents;
+
+  /** The binding whose element is currently pushing its value into the model, if any. */
+  private Binding activeSource;
+  /** The model value {@link #activeSource} produced; the source is refreshed only if it differs. */
+  private Object activeSourceValue;
 
   /**
    * @param proxy the bindable proxy this agent is attached to
@@ -62,70 +68,31 @@ public class BindingAgent {
   }
 
   public void bind(HTMLElement element, String property, Converter<?, ?> converter) {
-    int dot = property.indexOf('.');
-    if (dot >= 0) {
-      bindNested(element, property, converter);
-      return;
-    }
-
-    ElementAccessor accessor = ElementAccessors.forElement(element);
-    Binding binding = new Binding(element, property, accessor, converter);
-
-    bindings.computeIfAbsent(property, k -> new ArrayList<>()).add(binding);
-
-    Object currentValue = proxy.getPropertyValue(property);
-    binding.updateElement(currentValue);
-
-    String eventType = accessor.getChangeEventType();
-    if (eventType != null) {
-      EventListener listener = evt -> {
-        if (!suppressEvents) {
-          Object uiValue = binding.readElement();
-          suppressEvents = true;
-          try {
-            setModelProperty(property, uiValue);
-          } finally {
-            suppressEvents = false;
-          }
-        }
-      };
-      binding.setDomListener(listener);
-      element.addEventListener(eventType, listener);
-    }
+    bind(element, property, converter, ElementAccessors.forElement(element));
   }
 
-  private void bindNested(HTMLElement element, String fullPath, Converter<?, ?> converter) {
-    int dot = fullPath.indexOf('.');
-    String head = fullPath.substring(0, dot);
-    String tail = fullPath.substring(dot + 1);
+  /**
+   * Binds an element using an explicit accessor. If {@code converter} is {@code null}, a default
+   * converter matching the property type is used (see {@link DefaultConverters}).
+   */
+  public void bind(HTMLElement element, String property, Converter<?, ?> converter,
+      ElementAccessor accessor) {
+    Converter<?, ?> effective =
+        converter != null ? converter : DefaultConverters.forType(proxy.getPropertyType(property));
+    Binding binding = new Binding(element, property, accessor, effective);
+    bindings.computeIfAbsent(property, k -> new ArrayList<>()).add(binding);
 
-    ElementAccessor accessor = ElementAccessors.forElement(element);
-    Binding binding = new Binding(element, fullPath, accessor, converter);
-    bindings.computeIfAbsent(fullPath, k -> new ArrayList<>()).add(binding);
-
-    Object currentValue = resolvePropertyValue(fullPath);
-    binding.updateElement(currentValue);
-
-    String eventType = accessor.getChangeEventType();
-    if (eventType != null) {
-      EventListener listener = evt -> {
-        if (!suppressEvents) {
-          Object uiValue = binding.readElement();
-          suppressEvents = true;
-          try {
-            setModelProperty(fullPath, uiValue);
-          } finally {
-            suppressEvents = false;
-          }
-        }
-      };
-      binding.setDomListener(listener);
-      element.addEventListener(eventType, listener);
+    if (property.indexOf('.') >= 0 && !pathWatchers.containsKey(property)) {
+      pathWatchers.put(property,
+          new PathWatcher(property, (oldValue, newValue) -> onPathChanged(property, oldValue,
+              newValue)));
     }
 
-    NestedBindingInfo info = new NestedBindingInfo(fullPath, head, tail);
-    registerNestedListener(info);
-    nestedBindingsMap.computeIfAbsent(head, k -> new ArrayList<>()).add(info);
+    binding.updateElement(resolvePropertyValue(property));
+
+    EventListener listener = evt -> onElementChanged(binding);
+    binding.setDomListener(listener);
+    accessor.addChangeListener(element, listener);
   }
 
   @SuppressWarnings({"unchecked", "rawtypes"})
@@ -137,22 +104,10 @@ public class BindingAgent {
     }
   }
 
-  private void registerNestedListener(NestedBindingInfo info) {
-    Object nested = proxy.getPropertyValue(info.head);
-    if (nested instanceof BindableProxy) {
-      BindingAgent nestedAgent = ((BindableProxy<?>) nested).getBindingAgent();
-      info.nestedHandle = nestedAgent.addPropertyChangeHandler(info.tail, event -> {
-        List<Binding> bound = bindings.get(info.fullPath);
-        if (bound != null && !suppressEvents) {
-          for (Binding b : bound) {
-            b.updateElement(event.getNewValue());
-          }
-        }
-        fireHandlers(info.fullPath, event.getOldValue(), event.getNewValue());
-      });
-    }
-  }
-
+  /**
+   * Removes the element and list bindings of {@code property} and the handlers registered for it.
+   * Handlers registered without a property are kept.
+   */
   public void unbind(String property) {
     List<Binding> removed = bindings.remove(property);
     if (removed != null) {
@@ -160,6 +115,11 @@ public class BindingAgent {
         removeDomListener(b);
       }
     }
+    PathWatcher watcher = pathWatchers.remove(property);
+    if (watcher != null) {
+      watcher.dispose();
+    }
+    listBindings.remove(property);
     propertyHandlers.remove(property);
   }
 
@@ -171,15 +131,10 @@ public class BindingAgent {
     }
     bindings.clear();
 
-    for (List<NestedBindingInfo> infos : nestedBindingsMap.values()) {
-      for (NestedBindingInfo info : infos) {
-        if (info.nestedHandle != null) {
-          info.nestedHandle.unsubscribe();
-          info.nestedHandle = null;
-        }
-      }
+    for (PathWatcher watcher : pathWatchers.values()) {
+      watcher.dispose();
     }
-    nestedBindingsMap.clear();
+    pathWatchers.clear();
 
     listBindings.clear();
 
@@ -191,21 +146,17 @@ public class BindingAgent {
     return bindings.keySet();
   }
 
+  /**
+   * Pushes the current model state into every bound element and re-attaches nested path listeners.
+   * Called after the proxy target has been replaced.
+   */
   public void updateAllElements() {
+    refreshPathWatchers();
+
     for (Map.Entry<String, List<Binding>> entry : bindings.entrySet()) {
-      String property = entry.getKey();
-      Object value = resolvePropertyValue(property);
+      Object value = resolvePropertyValue(entry.getKey());
       for (Binding b : entry.getValue()) {
         b.updateElement(value);
-      }
-    }
-
-    for (List<NestedBindingInfo> infos : nestedBindingsMap.values()) {
-      for (NestedBindingInfo info : infos) {
-        if (info.nestedHandle != null) {
-          info.nestedHandle.unsubscribe();
-        }
-        registerNestedListener(info);
       }
     }
 
@@ -214,36 +165,20 @@ public class BindingAgent {
     }
   }
 
-  @SuppressWarnings({"unchecked", "rawtypes"})
+  /**
+   * Re-attaches nested path listeners to the beans currently reachable from the proxy, without
+   * touching bound elements. Must be called whenever the proxy target is replaced.
+   */
+  public void refreshPathWatchers() {
+    for (PathWatcher watcher : pathWatchers.values()) {
+      watcher.refresh();
+    }
+  }
+
   public void onPropertyChanged(Object source, String property, Object oldValue, Object newValue) {
-    List<Binding> propertyBindings = bindings.get(property);
-    if (propertyBindings != null && !suppressEvents) {
-      for (Binding b : propertyBindings) {
-        b.updateElement(newValue);
-      }
-    }
-
+    updateBindings(property, newValue);
     updateListComponent(property);
-
     fireHandlers(property, oldValue, newValue);
-
-    List<NestedBindingInfo> nestedInfos = nestedBindingsMap.get(property);
-    if (nestedInfos != null) {
-      for (NestedBindingInfo info : nestedInfos) {
-        if (info.nestedHandle != null) {
-          info.nestedHandle.unsubscribe();
-          info.nestedHandle = null;
-        }
-        registerNestedListener(info);
-        Object current = resolvePropertyValue(info.fullPath);
-        List<Binding> bound = bindings.get(info.fullPath);
-        if (bound != null) {
-          for (Binding b : bound) {
-            b.updateElement(current);
-          }
-        }
-      }
-    }
   }
 
   public PropertyChangeUnsubscribeHandle addPropertyChangeHandler(
@@ -255,23 +190,94 @@ public class BindingAgent {
 
   public PropertyChangeUnsubscribeHandle addPropertyChangeHandler(String property,
       PropertyChangeHandler<?> handler) {
-    HandlerRegistration reg = new HandlerRegistration(handler);
-    propertyHandlers.computeIfAbsent(property, k -> new ArrayList<>()).add(reg);
-    return () -> {
-      List<HandlerRegistration> list = propertyHandlers.get(property);
-      if (list != null) {
-        list.remove(reg);
-        if (list.isEmpty()) {
-          propertyHandlers.remove(property);
-        }
-      }
-    };
+    return addHandler(propertyHandlers, property, handler);
   }
 
   public void onCollectionChanged(String propertyName) {
-    updateListComponent(propertyName);
     Object currentValue = proxy.getPropertyValue(propertyName);
     onPropertyChanged(proxy, propertyName, currentValue, currentValue);
+  }
+
+  /**
+   * Watches a (possibly dotted) property path. The callback receives the previous and the new value
+   * of the path whenever the leaf property or any intermediate bean on the path changes. Used by a
+   * parent agent to follow paths that go through this agent's model.
+   */
+  PropertyChangeUnsubscribeHandle watch(String path, BiConsumer<Object, Object> callback) {
+    if (path.indexOf('.') < 0) {
+      return addHandler(internalHandlers, path,
+          event -> callback.accept(event.getOldValue(), event.getNewValue()));
+    }
+    PathWatcher watcher = new PathWatcher(path, callback);
+    return watcher::dispose;
+  }
+
+  Object resolvePropertyValue(String property) {
+    int dot = property.indexOf('.');
+    if (dot < 0) {
+      return proxy.getPropertyValue(property);
+    }
+    Object nested = proxy.getPropertyValue(property.substring(0, dot));
+    if (nested instanceof BindableProxy) {
+      return ((BindableProxy<?>) nested).getBindingAgent()
+          .resolvePropertyValue(property.substring(dot + 1));
+    }
+    return null;
+  }
+
+  void setModelProperty(String property, Object value) {
+    int dot = property.indexOf('.');
+    if (dot < 0) {
+      propertySetter.accept(property, value);
+      return;
+    }
+    Object nested = proxy.getPropertyValue(property.substring(0, dot));
+    if (nested instanceof BindableProxy) {
+      ((BindableProxy<?>) nested).getBindingAgent()
+          .setModelProperty(property.substring(dot + 1), value);
+    }
+  }
+
+  private void onElementChanged(Binding binding) {
+    if (activeSource != null) {
+      return;
+    }
+    Object uiValue;
+    try {
+      uiValue = binding.readElement();
+    } catch (IllegalArgumentException invalidInput) {
+      // e.g. NumberFormatException: keep the model unchanged until the input becomes valid
+      return;
+    }
+    activeSource = binding;
+    activeSourceValue = uiValue;
+    try {
+      setModelProperty(binding.getProperty(), uiValue);
+    } finally {
+      activeSource = null;
+      activeSourceValue = null;
+    }
+  }
+
+  private void onPathChanged(String path, Object oldValue, Object newValue) {
+    updateBindings(path, newValue);
+    fireHandlers(path, oldValue, newValue);
+  }
+
+  /**
+   * Updates every element bound to {@code property}. The element the change came from is skipped
+   * while the value is the one it produced (so typing is not disturbed), but is refreshed when a
+   * handler replaced it (e.g. normalisation).
+   */
+  private void updateBindings(String property, Object value) {
+    List<Binding> bound = bindings.get(property);
+    if (bound != null) {
+      for (Binding b : new ArrayList<>(bound)) {
+        if (b != activeSource || !Objects.equals(value, activeSourceValue)) {
+          b.updateElement(value);
+        }
+      }
+    }
   }
 
   @SuppressWarnings({"unchecked", "rawtypes"})
@@ -285,61 +291,47 @@ public class BindingAgent {
     }
   }
 
-  private Object resolvePropertyValue(String property) {
-    int dot = property.indexOf('.');
-    if (dot < 0) {
-      return proxy.getPropertyValue(property);
-    }
-    String head = property.substring(0, dot);
-    String tail = property.substring(dot + 1);
-    Object nested = proxy.getPropertyValue(head);
-    if (nested instanceof BindableProxy) {
-      BindableProxy<?> nestedProxy = (BindableProxy<?>) nested;
-      int nextDot = tail.indexOf('.');
-      if (nextDot < 0) {
-        return nestedProxy.getPropertyValue(tail);
-      }
-      return nestedProxy.getBindingAgent().resolvePropertyValue(tail);
-    }
-    return null;
-  }
-
-  private void setModelProperty(String property, Object value) {
-    int dot = property.indexOf('.');
-    if (dot >= 0) {
-      String head = property.substring(0, dot);
-      String tail = property.substring(dot + 1);
-      Object nested = proxy.getPropertyValue(head);
-      if (nested instanceof BindableProxy) {
-        ((BindableProxy<?>) nested).setPropertyValue(tail, value);
-      }
-      return;
-    }
-    propertySetter.accept(property, value);
-  }
-
+  @SuppressWarnings({"unchecked", "rawtypes"})
   private void fireHandlers(String property, Object oldValue, Object newValue) {
     PropertyChangeEvent event = new PropertyChangeEvent(proxy, property, oldValue, newValue);
 
-    for (HandlerRegistration reg : globalHandlers) {
-      reg.handler.onPropertyChange(event);
-    }
+    // Copies: a handler may unsubscribe itself (or others) while the event is dispatched.
+    notifyAll(internalHandlers.get(property), event);
+    notifyAll(globalHandlers, event);
+    notifyAll(propertyHandlers.get(property), event);
+  }
 
-    List<HandlerRegistration> specific = propertyHandlers.get(property);
-    if (specific != null) {
-      for (HandlerRegistration reg : specific) {
-        reg.handler.onPropertyChange(event);
-      }
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  private static void notifyAll(List<HandlerRegistration> registrations,
+      PropertyChangeEvent event) {
+    if (registrations == null || registrations.isEmpty()) {
+      return;
     }
+    for (HandlerRegistration reg : new ArrayList<>(registrations)) {
+      ((PropertyChangeHandler) reg.handler).onPropertyChange(event);
+    }
+  }
+
+  private static PropertyChangeUnsubscribeHandle addHandler(
+      Map<String, List<HandlerRegistration>> handlers, String property,
+      PropertyChangeHandler<?> handler) {
+    HandlerRegistration reg = new HandlerRegistration(handler);
+    handlers.computeIfAbsent(property, k -> new ArrayList<>()).add(reg);
+    return () -> {
+      List<HandlerRegistration> list = handlers.get(property);
+      if (list != null) {
+        list.remove(reg);
+        if (list.isEmpty()) {
+          handlers.remove(property);
+        }
+      }
+    };
   }
 
   private void removeDomListener(Binding binding) {
     EventListener listener = binding.getDomListener();
     if (listener != null) {
-      String eventType = binding.getAccessor().getChangeEventType();
-      if (eventType != null) {
-        binding.getElement().removeEventListener(eventType, listener);
-      }
+      binding.getAccessor().removeChangeListener(binding.getElement(), listener);
     }
   }
 
@@ -351,16 +343,65 @@ public class BindingAgent {
     }
   }
 
-  private static class NestedBindingInfo {
-    final String fullPath;
-    final String head;
-    final String tail;
-    PropertyChangeUnsubscribeHandle nestedHandle;
+  /**
+   * Follows a dotted path {@code head.tail}: listens for changes of {@code head} on this agent and,
+   * recursively, for changes of {@code tail} on the agent of the bean currently stored in
+   * {@code head}. Re-subscribes whenever the intermediate bean is replaced.
+   */
+  private final class PathWatcher {
+    private final String path;
+    private final String head;
+    private final String tail;
+    private final BiConsumer<Object, Object> callback;
+    private final PropertyChangeUnsubscribeHandle headHandle;
+    private PropertyChangeUnsubscribeHandle innerHandle;
+    private Object lastValue;
 
-    NestedBindingInfo(String fullPath, String head, String tail) {
-      this.fullPath = fullPath;
-      this.head = head;
-      this.tail = tail;
+    PathWatcher(String path, BiConsumer<Object, Object> callback) {
+      int dot = path.indexOf('.');
+      this.path = path;
+      this.head = path.substring(0, dot);
+      this.tail = path.substring(dot + 1);
+      this.callback = callback;
+      this.headHandle = addHandler(internalHandlers, head, event -> {
+        subscribeInner();
+        changed(resolvePropertyValue(this.path));
+      });
+      subscribeInner();
+      this.lastValue = resolvePropertyValue(path);
+    }
+
+    /** Re-attaches to the current intermediate bean without notifying (target replaced). */
+    void refresh() {
+      subscribeInner();
+      lastValue = resolvePropertyValue(path);
+    }
+
+    void dispose() {
+      headHandle.unsubscribe();
+      unsubscribeInner();
+    }
+
+    private void subscribeInner() {
+      unsubscribeInner();
+      Object nested = proxy.getPropertyValue(head);
+      if (nested instanceof BindableProxy) {
+        innerHandle = ((BindableProxy<?>) nested).getBindingAgent()
+            .watch(tail, (oldValue, newValue) -> changed(newValue));
+      }
+    }
+
+    private void unsubscribeInner() {
+      if (innerHandle != null) {
+        innerHandle.unsubscribe();
+        innerHandle = null;
+      }
+    }
+
+    private void changed(Object newValue) {
+      Object oldValue = lastValue;
+      lastValue = newValue;
+      callback.accept(oldValue, newValue);
     }
   }
 }

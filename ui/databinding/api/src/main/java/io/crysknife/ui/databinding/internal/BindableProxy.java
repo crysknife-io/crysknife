@@ -32,4 +32,12 @@ public interface BindableProxy<T> {
   Object getPropertyValue(String propertyName);
 
   void setPropertyValue(String propertyName, Object value);
+
+  /**
+   * Returns the declared type of a property (primitive types as their primitive class literal),
+   * resolving dot-notation paths through nested {@code @Bindable} types, or {@code null} if unknown.
+   */
+  default Class<?> getPropertyType(String propertyPath) {
+    return null;
+  }
 }

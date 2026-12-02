@@ -130,6 +130,29 @@ public class ${bean}_BindableProxy extends ${bean} implements BindableProxy<${be
         }
     }
 
+    public static Class<?> bindablePropertyType(String propertyPath) {
+        int dot = propertyPath.indexOf('.');
+        String head = dot < 0 ? propertyPath : propertyPath.substring(0, dot);
+        switch (head) {
+<#list properties as prop>
+            case "${prop.name}":
+<#if prop.bindable>
+                return dot < 0 ? ${prop.typeLiteral?no_esc}.class
+                    : ${prop.typeLiteral?no_esc}_BindableProxy.bindablePropertyType(propertyPath.substring(dot + 1));
+<#else>
+                return dot < 0 ? ${prop.typeLiteral?no_esc}.class : null;
+</#if>
+</#list>
+            default:
+                return null;
+        }
+    }
+
+    @Override
+    public Class<?> getPropertyType(String propertyPath) {
+        return bindablePropertyType(propertyPath);
+    }
+
     @Override
     @SuppressWarnings("unchecked")
     public void setPropertyValue(String propertyName, Object value) {

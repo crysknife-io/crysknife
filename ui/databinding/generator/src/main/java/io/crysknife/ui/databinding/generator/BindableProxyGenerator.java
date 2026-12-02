@@ -170,8 +170,10 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
           isList = propTypeElement.getQualifiedName().toString().equals("java.util.List");
         }
 
+        String typeLiteral = erasedType.toString();
+
         properties
-            .add(new PropertyInfo(propName, typeStr, getterName, capitalizedName,
+            .add(new PropertyInfo(propName, typeStr, typeLiteral, getterName, capitalizedName,
                 isBindable, isList));
       }
     }
@@ -233,15 +235,17 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
   public static class PropertyInfo {
     private final String name;
     private final String type;
+    private final String typeLiteral;
     private final String getterName;
     private final String capitalizedName;
     private final boolean bindable;
     private final boolean list;
 
-    public PropertyInfo(String name, String type, String getterName, String capitalizedName,
-        boolean bindable, boolean list) {
+    public PropertyInfo(String name, String type, String typeLiteral, String getterName,
+        String capitalizedName, boolean bindable, boolean list) {
       this.name = name;
       this.type = type;
+      this.typeLiteral = typeLiteral;
       this.getterName = getterName;
       this.capitalizedName = capitalizedName;
       this.bindable = bindable;
@@ -254,6 +258,13 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
 
     public String getType() {
       return type;
+    }
+
+    /**
+     * Erased type usable in a class literal ({@code int}, {@code java.util.List}).
+     */
+    public String getTypeLiteral() {
+      return typeLiteral;
     }
 
     public String getGetterName() {

@@ -76,6 +76,8 @@ public class DataBinder<T> {
     proxy.setTarget(model);
     if (initialState == StateSync.FROM_MODEL) {
       agent.updateAllElements();
+    } else {
+      agent.refreshPathWatchers();
     }
   }
 

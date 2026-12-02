@@ -40,7 +40,9 @@ public @interface Bound {
   String property() default "";
 
   /**
-   * Optional converter class for transforming values between the model and the UI element.
+   * Optional converter class for transforming values between the model and the UI element. It is
+   * instantiated with its no-arg constructor. When omitted, numeric and boolean properties are
+   * converted from the element's string value automatically.
    */
   Class<? extends Converter> converter() default Converter.class;
 }

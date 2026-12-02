@@ -27,7 +27,7 @@ public final class ElementAccessors {
   }
 
   public static ElementAccessor forElement(HTMLElement element) {
-    String tagName = element.tagName.toUpperCase();
+    String tagName = element.tagName == null ? "" : element.tagName.toUpperCase();
     switch (tagName) {
       case "INPUT":
         String type = element.getAttribute("type");

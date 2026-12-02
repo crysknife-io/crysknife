@@ -20,6 +20,8 @@ import jakarta.inject.Inject;
 import io.crysknife.annotation.Application;
 import io.crysknife.client.BeanManager;
 import io.crysknife.ui.databinding.api.DataBinder;
+import org.treblereel.databinding.BoundConverterBean;
+import org.treblereel.databinding.Company;
 import org.treblereel.databinding.UserModel;
 import org.treblereel.decorator.Greeter;
 import org.treblereel.decorator.LoggingGreeterDecorator;
@@ -165,6 +167,12 @@ public class App {
 
   @Inject
   public DataBinder<UserModel> userBinder;
+
+  @Inject
+  public DataBinder<Company> companyBinder;
+
+  @Inject
+  public BoundConverterBean boundConverterBean;
 
   @Inject
   public AppMessagesBeanHolder appMessagesBeanHolder;
