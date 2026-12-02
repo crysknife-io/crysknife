@@ -13,17 +13,27 @@
  */
 package io.crysknife.ui.databinding.internal;
 
+import java.math.BigDecimal;
 import java.util.function.Function;
 
 import io.crysknife.ui.databinding.api.Converter;
 
 /**
  * Built-in converters applied when a binding has no explicit {@link Converter}. They translate the
- * string value of text-like elements into numeric and boolean model properties.
+ * string value of text-like elements into numeric, boolean, {@code char}, enum and
+ * {@link BigDecimal} model properties.
  *
- * <p>An empty (or blank) widget value becomes {@code null} for wrapper types and the default value
- * for primitives. An unparsable value makes {@link Converter#toModelValue} throw
- * {@link NumberFormatException}; the binding then leaves the model unchanged.
+ * <p>An empty widget value becomes {@code null} for reference types and the default value for
+ * primitives. Values are trimmed, except for {@code char}/{@link Character}, where whitespace is a
+ * valid value. An unparsable value makes {@link Converter#toModelValue} throw an
+ * {@link IllegalArgumentException}; the binding then leaves the model unchanged.
+ *
+ * <ul>
+ *   <li>{@code char}: the input must be exactly one character; the default {@code '\0'} is shown as
+ *   an empty value</li>
+ *   <li>enums: parsed and shown by {@link Enum#name()}, not {@code toString()}</li>
+ *   <li>{@link BigDecimal}: shown with {@link BigDecimal#toPlainString()}, without exponent</li>
+ * </ul>
  *
  * @author Dmitrii Tikhomirov
  */
@@ -61,15 +71,30 @@ public final class DefaultConverters {
     if (type == Boolean.class || type == boolean.class) {
       return new ParsingConverter(Boolean::valueOf, type == boolean.class ? false : null);
     }
+    if (type == Character.class || type == char.class) {
+      return new CharConverter(type == char.class);
+    }
+    if (type == BigDecimal.class) {
+      return new ParsingConverter(BigDecimal::new, null) {
+        @Override
+        public Object toWidgetValue(Object modelValue) {
+          return modelValue instanceof BigDecimal ? ((BigDecimal) modelValue).toPlainString()
+              : modelValue;
+        }
+      };
+    }
+    if (type.isEnum()) {
+      return new EnumConverter(type);
+    }
     return null;
   }
 
-  private static final class ParsingConverter implements Converter<Object, Object> {
+  private static class ParsingConverter implements Converter<Object, Object> {
 
     private final Function<String, Object> parser;
     private final Object emptyValue;
 
-    private ParsingConverter(Function<String, Object> parser, Object emptyValue) {
+    ParsingConverter(Function<String, Object> parser, Object emptyValue) {
       this.parser = parser;
       this.emptyValue = emptyValue;
     }
@@ -89,6 +114,50 @@ public final class DefaultConverters {
     @Override
     public Object toWidgetValue(Object modelValue) {
       return modelValue;
+    }
+  }
+
+  private static final class EnumConverter extends ParsingConverter {
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    EnumConverter(Class<?> enumType) {
+      super(name -> Enum.valueOf((Class) enumType, name), null);
+    }
+
+    @Override
+    public Object toWidgetValue(Object modelValue) {
+      return modelValue instanceof Enum ? ((Enum<?>) modelValue).name() : modelValue;
+    }
+  }
+
+  private static final class CharConverter implements Converter<Object, Object> {
+
+    private static final Character DEFAULT = '\0';
+
+    private final boolean primitive;
+
+    CharConverter(boolean primitive) {
+      this.primitive = primitive;
+    }
+
+    @Override
+    public Object toModelValue(Object widgetValue) {
+      if (!(widgetValue instanceof String)) {
+        return widgetValue;
+      }
+      String text = (String) widgetValue;
+      if (text.isEmpty()) {
+        return primitive ? DEFAULT : null;
+      }
+      if (text.length() != 1) {
+        throw new IllegalArgumentException("Expected a single character: " + text);
+      }
+      return text.charAt(0);
+    }
+
+    @Override
+    public Object toWidgetValue(Object modelValue) {
+      return primitive && DEFAULT.equals(modelValue) ? "" : modelValue;
     }
   }
 }

@@ -1825,9 +1825,12 @@ To render into an existing container element (for example one from a template), 
 
 ### 3.6.7. Converters
 
-Numeric and boolean properties (`int`/`Integer`, `long`, `short`, `byte`, `double`, `float`, `boolean` and their wrappers) bound to text-like elements are converted automatically:
-* an empty input sets `null` for wrapper types and `0`/`false` for primitives;
-* an unparsable input (e.g. `"abc"` for an `int`) leaves the model unchanged until the input becomes valid.
+Properties of the following types bound to text-like elements (`<input>`, `<select>`, `<textarea>`) are converted automatically: `int`, `long`, `short`, `byte`, `double`, `float`, `boolean`, `char` and their wrappers, enums, and `BigDecimal`.
+* an empty input sets `null` for reference types and `0`/`false`/`'\0'` for primitives;
+* input is trimmed, except for `char`/`Character`, where whitespace is a valid value and the input must be exactly one character;
+* enums are parsed and displayed by `name()`, not `toString()`, so the `value` of `<option>` elements in a `<select>` should be the constant names;
+* `BigDecimal` is displayed with `toPlainString()` (`1000`, not `1E+3`);
+* an unparsable input (e.g. `"abc"` for an `int`, an unknown enum constant) leaves the model unchanged until the input becomes valid.
 
 For any other conversion, use a `Converter` to transform values between the model and the UI widget. For example, converting between an integer model property and the string value of an input element:
 
