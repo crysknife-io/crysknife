@@ -64,21 +64,27 @@
     - [3.4.7.2. @RolesAllowed and @DenyAll](#3472-rolesallowed-and-denyall)
     - [3.4.7.3. LoginPage and SecurityError Roles](#3473-loginpage-and-securityerror-roles)
     - [3.4.7.4. @IfRole — Element-Level Security](#3474-ifrole--element-level-security)
-- [3.5. Data Binding](#35-data-binding)
-  - [3.5.1. @Bindable Models](#351-bindable-models)
-  - [3.5.2. @Bound Fields](#352-bound-fields)
-  - [3.5.3. Nested Bean Properties (Dot-Notation)](#353-nested-bean-properties-dot-notation)
-  - [3.5.4. Programmatic Binding with DataBinder](#354-programmatic-binding-with-databinder)
-  - [3.5.5. Property Change Handlers](#355-property-change-handlers)
-  - [3.5.6. Collection Binding with ListComponent](#356-collection-binding-with-listcomponent)
-  - [3.5.7. Converters](#357-converters)
-  - [3.5.8. Limitations](#358-limitations)
-- [3.6. REST Client](#36-rest-client)
-  - [3.6.1. Dependencies](#361-dependencies)
-  - [3.6.2. Defining a JAX-RS Service Interface](#362-defining-a-jax-rs-service-interface)
-  - [3.6.3. Configuring the REST Endpoint](#363-configuring-the-rest-endpoint)
-  - [3.6.4. Injecting and Using the Caller](#364-injecting-and-using-the-caller)
-  - [3.6.5. Using Qualifiers for Multiple Endpoints](#365-using-qualifiers-for-multiple-endpoints)
+- [3.5. Internationalization (i18n)](#35-internationalization-i18n)
+  - [3.5.1. Defining a Translation Bundle](#351-defining-a-translation-bundle)
+  - [3.5.2. Providing Translations](#352-providing-translations)
+  - [3.5.3. Injecting a Bundle](#353-injecting-a-bundle)
+  - [3.5.4. Template Translation with data-i18n-key](#354-template-translation-with-data-i18n-key)
+  - [3.5.5. Building with a Locale](#355-building-with-a-locale)
+- [3.6. Data Binding](#36-data-binding)
+  - [3.6.1. @Bindable Models](#361-bindable-models)
+  - [3.6.2. @Bound Fields](#362-bound-fields)
+  - [3.6.3. Nested Bean Properties (Dot-Notation)](#363-nested-bean-properties-dot-notation)
+  - [3.6.4. Programmatic Binding with DataBinder](#364-programmatic-binding-with-databinder)
+  - [3.6.5. Property Change Handlers](#365-property-change-handlers)
+  - [3.6.6. Collection Binding with ListComponent](#366-collection-binding-with-listcomponent)
+  - [3.6.7. Converters](#367-converters)
+  - [3.6.8. Limitations](#368-limitations)
+- [3.7. REST Client](#37-rest-client)
+  - [3.7.1. Dependencies](#371-dependencies)
+  - [3.7.2. Defining a JAX-RS Service Interface](#372-defining-a-jax-rs-service-interface)
+  - [3.7.3. Configuring the REST Endpoint](#373-configuring-the-rest-endpoint)
+  - [3.7.4. Injecting and Using the Caller](#374-injecting-and-using-the-caller)
+  - [3.7.5. Using Qualifiers for Multiple Endpoints](#375-using-qualifiers-for-multiple-endpoints)
 - [3.8. WebSocket Client](#38-websocket-client)
   - [3.8.1. Dependencies](#381-dependencies)
   - [3.8.2. Defining a Client Endpoint](#382-defining-a-client-endpoint)
@@ -1620,7 +1626,7 @@ Crysknife provides a two-way data binding system that automatically synchronizes
 
 ### 3.6.1. @Bindable Models
 
-To make a model class eligible for data binding, annotate it with `@Bindable`. The annotation processor generates a proxy subclass that intercepts setter calls and fires property change events.
+To make a model class eligible for data binding, annotate it with `@Bindable`. The annotation processor generates a proxy subclass that wraps the model instance and fires property change events when its properties change (see below).
 
 ```java
 @Bindable
@@ -1850,7 +1856,7 @@ To render into an existing container element (for example one from a template), 
 Properties of the following types bound to text-like elements (`<input>`, `<select>`, `<textarea>`) are converted automatically: `int`, `long`, `short`, `byte`, `double`, `float`, `boolean`, `char` and their wrappers, enums, and `BigDecimal`.
 * an empty input sets `null` for reference types and `0`/`false`/`'\0'` for primitives;
 * input is trimmed, except for `char`/`Character`, where whitespace is a valid value and the input must be exactly one character;
-* enums are parsed and displayed by `name()`, not `toString()`, so the `value` of `<option>` elements in a `<select>` should be the constant names;
+* enums are parsed and displayed by `name()`, not `toString()`, so the `value` of `<option>` elements in a `<select>` should be the constant names. The constants come from the enum's `values()` in the generated proxy, so this also works in J2CL, which does not support `Enum.valueOf(Class, String)`;
 * `BigDecimal` is displayed with `toPlainString()` (`1000`, not `1E+3`);
 * an unparsable input (e.g. `"abc"` for an `int`, an unknown enum constant) leaves the model unchanged until the input becomes valid.
 
