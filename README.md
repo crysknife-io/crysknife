@@ -1231,17 +1231,24 @@ reported as compile errors on the method.
 
 ### 3.3.5. Content Security Policy and Trusted Types
 
-Crysknife templates work on pages that enforce [Trusted Types](https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API).
+Trusted Types are opt-in. A page without a Content Security Policy, or with one that does not
+mention Trusted Types, needs no configuration: templates render as usual.
+
+Crysknife templates also work on pages that enforce [Trusted Types](https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API).
 The HTML of every `@Templated` bean is inserted through a Trusted Types policy named `crysknife`.
-If the page restricts the allowed policies with the `trusted-types` directive, it has to list that name:
+If the page enforces Trusted Types and restricts the allowed policies with the `trusted-types`
+directive, it has to list that name:
 
 ```
 Content-Security-Policy: require-trusted-types-for 'script'; trusted-types crysknife
 ```
 
-If the policy cannot be created because the directive does not list it, rendering a template
-throws an `IllegalStateException` that names the missing policy. Templates never fall back to a
-plain `innerHTML` assignment.
+| Content-Security-Policy | Result |
+|---|---|
+| none, or no Trusted Types directives | templates render, the policy is used where the browser supports it |
+| `trusted-types other-policy` (names restricted, nothing enforced) | templates render with plain assignments |
+| `require-trusted-types-for 'script'; trusted-types crysknife` | templates render through the policy |
+| `require-trusted-types-for 'script'; trusted-types other-policy` | rendering a template throws an `IllegalStateException` that names the missing `trusted-types crysknife` |
 
 The policy is not a pass-through:
 
@@ -1252,8 +1259,8 @@ The policy is not a pass-through:
   enforcement. Load scripts with `ScriptInjector.fromUrl(...)` instead.
 * `createScriptURL` (used by `ScriptInjector.fromUrl` and `SafeHtmlUtils.setScriptSrc`) accepts
   http(s) URLs of the page's own origin, plus URLs that start with one of the comma-separated
-  prefixes of the `crysknife.trustedtype.script.url.allowlist` define. Without enforcement, any
-  URL is assigned as before.
+  prefixes of the `crysknife.trustedtype.script.url.allowlist` define. Other URLs are assigned as
+  plain strings, which only an enforcing page rejects.
 
 Both names can be changed with defines of the `j2cl-maven-plugin`:
 

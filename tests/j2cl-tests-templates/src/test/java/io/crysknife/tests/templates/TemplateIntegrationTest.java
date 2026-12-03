@@ -43,6 +43,24 @@ public class TemplateIntegrationTest {
     /** Every page of the suite runs under Trusted Types enforcement with the default policy name. */
     static final String CSP = "require-trusted-types-for 'script'; trusted-types crysknife";
 
+    /**
+     * Policy set for a page loaded with {@code ?csp=<variant>}: users that do not opt into Trusted
+     * Types, or only restrict policy names, must not be affected by the crysknife policy.
+     */
+    static String cspFor(String query) {
+        String variant = query == null ? "" : query.replaceFirst("^.*\\bcsp=([^&]*).*$", "$1");
+        switch (variant) {
+            case "none":
+                return null;
+            case "names":
+                return "trusted-types other-policy";
+            case "enforced-other":
+                return "require-trusted-types-for 'script'; trusted-types other-policy";
+            default:
+                return CSP;
+        }
+    }
+
     private static ChromeDriver driver;
     private static HttpServer server;
     private static String baseUrl;
@@ -69,8 +87,9 @@ public class TemplateIntegrationTest {
                 byte[] data = Files.readAllBytes(file);
                 String contentType = guessContentType(path);
                 exchange.getResponseHeaders().set("Content-Type", contentType);
-                if (contentType.startsWith("text/html")) {
-                    exchange.getResponseHeaders().set("Content-Security-Policy", CSP);
+                String csp = cspFor(exchange.getRequestURI().getQuery());
+                if (contentType.startsWith("text/html") && csp != null) {
+                    exchange.getResponseHeaders().set("Content-Security-Policy", csp);
                 }
                 exchange.sendResponseHeaders(200, data.length);
                 try (OutputStream os = exchange.getResponseBody()) {
@@ -644,6 +663,34 @@ public class TemplateIntegrationTest {
         assertEquals("allowed", js("return document.getElementById('trusted-types-page')"
             + ".getAttribute('data-script-url-same-origin')"));
         assertEquals(null, js("return window.__pwned === undefined ? null : 'executed'"));
+    }
+
+    @Test
+    void testTemplatesRenderWithoutCsp() {
+        driver.get(baseUrl + "/?csp=none");
+        waitForElement("basic-page");
+        openPage("RootTags", "root-tags-page");
+        assertEquals("", js("return window.__jsErrors.join('\\n')"));
+    }
+
+    /** A trusted-types directive without require-trusted-types-for only restricts policy names. */
+    @Test
+    void testTemplatesRenderWhenPolicyNameIsNotListedButNotEnforced() {
+        driver.get(baseUrl + "/?csp=names");
+        waitForElement("basic-page");
+        openPage("RootTags", "root-tags-page");
+        assertEquals("", js("return window.__jsErrors.join('\\n')"));
+    }
+
+    /** Enforced, but the policy name is not allowed: fail with a message that names the fix. */
+    @Test
+    void testEnforcedCspWithoutPolicyNameFailsLoudly() {
+        driver.get(baseUrl + "/?csp=enforced-other");
+        new WebDriverWait(driver, Duration.ofSeconds(10))
+            .until(d -> !"".equals(js("return window.__jsErrors.join('\\n')")));
+        String errors = (String) js("return window.__jsErrors.join('\\n')");
+        assertTrue(errors.contains("trusted-types") && errors.contains("crysknife"), errors);
+        assertEquals(0L, js("return document.querySelectorAll('#basic-page').length"));
     }
 
     // ==================== Helpers ====================

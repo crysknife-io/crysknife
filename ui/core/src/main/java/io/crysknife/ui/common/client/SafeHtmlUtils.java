@@ -37,7 +37,14 @@ import jsinterop.base.Js;
  * (comma-separated).</li>
  * </ul>
  * The policy name is {@code crysknife}, or the value of the {@code crysknife.trustedtype.policy.name}
- * define. A page that restricts policies with the {@code trusted-types} CSP directive must list it.
+ * define.
+ *
+ * <p>
+ * Pages that do not enforce Trusted Types need nothing: when the policy cannot be created (a
+ * {@code trusted-types} directive that lists other names only), values are assigned as plain
+ * strings, which the browser accepts unless {@code require-trusted-types-for 'script'} is set.
+ * Under enforcement the directive must list the policy name, otherwise rendering a template throws
+ * an {@link IllegalStateException} that says so.
  */
 public final class SafeHtmlUtils {
 
@@ -48,18 +55,18 @@ public final class SafeHtmlUtils {
 
   private static TrustedTypePolicy policy;
   private static boolean initialized;
+  /** Why the policy could not be created, reported if the browser then rejects a plain value. */
   private static String policyError;
 
-  /** The template HTML {@link #createTemplateHtml(String)} is blessing right now. */
+  /** The template HTML {@link #setTemplateInnerHTML(Element, String)} is blessing right now. */
   private static String pendingTemplate;
 
   private SafeHtmlUtils() {}
 
+  /** The crysknife policy, or null without Trusted Types support or if the CSP rejected it. */
   private static TrustedTypePolicy policy() {
-    if (policyError != null) {
-      throw new IllegalStateException(policyError);
-    }
     if (!initialized) {
+      initialized = true;
       Object maybeTrustedTypes = Js.asPropertyMap(DomGlobal.window).get("trustedTypes");
       if (maybeTrustedTypes != null) {
         TrustedTypePolicyFactory factory = Js.uncheckedCast(maybeTrustedTypes);
@@ -82,13 +89,11 @@ public final class SafeHtmlUtils {
         try {
           policy = factory.createPolicy(POLICY_NAME, opts);
         } catch (Throwable e) {
-          policyError = "Unable to create the Trusted Types policy '" + POLICY_NAME
-              + "'; the Content-Security-Policy 'trusted-types' directive must list it: "
-              + e.getMessage();
-          throw new IllegalStateException(policyError, e);
+          // a trusted-types directive without this name; fine as long as nothing is enforced
+          policyError = "the Content-Security-Policy does not allow the Trusted Types policy '"
+              + POLICY_NAME + "'; add it to the directive: trusted-types " + POLICY_NAME;
         }
       }
-      initialized = true;
     }
     return policy;
   }
@@ -100,7 +105,12 @@ public final class SafeHtmlUtils {
   static void setTemplateInnerHTML(Element element, String html) {
     TrustedTypePolicy policy = policy();
     if (policy == null) {
-      element.innerHTML = html;
+      try {
+        element.innerHTML = html;
+      } catch (Throwable e) {
+        throw new IllegalStateException("Unable to render a @Templated bean: "
+            + (policyError != null ? policyError : e.getMessage()), e);
+      }
       return;
     }
     pendingTemplate = html;
@@ -114,21 +124,23 @@ public final class SafeHtmlUtils {
   /**
    * Sets the {@code src} of a script element. Under Trusted Types enforcement only same-origin
    * http(s) URLs and URLs that start with a prefix listed in the
-   * {@code crysknife.trustedtype.script.url.allowlist} define are accepted.
+   * {@code crysknife.trustedtype.script.url.allowlist} define are accepted; without enforcement
+   * any URL is assigned.
    */
   public static void setScriptSrc(HTMLScriptElement element, String url) {
-    try {
-      // without Trusted Types enforcement the plain assignment succeeds and the policy is not used
-      element.src = url;
-      return;
-    } catch (Throwable e) {
-      // enforced: the URL has to pass the policy
-    }
     TrustedTypePolicy policy = policy();
-    if (policy == null) {
-      throw new IllegalStateException("Script URL '" + url + "' was rejected");
+    if (policy != null && isAllowedScriptUrl(url)) {
+      element.src = Js.uncheckedCast(policy.createScriptURL(url));
+      return;
     }
-    element.src = Js.uncheckedCast(policy.createScriptURL(url));
+    try {
+      element.src = url;
+    } catch (Throwable e) {
+      throw new IllegalArgumentException("Trusted Types rejected the script URL '" + url + "': "
+          + (policyError != null ? policyError
+              : "add its prefix to crysknife.trustedtype.script.url.allowlist"),
+          e);
+    }
   }
 
   static boolean isAllowedScriptUrl(String url) {
