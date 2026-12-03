@@ -102,4 +102,21 @@ public class SharedProxyTest extends AbstractTest {
 
     assertNotEquals("stale", input.value);
   }
+
+  @Test
+  public void testDestroyingBeanDetachesItsBinder() {
+    UserModel raw = new UserModel();
+    BindableProxy<UserModel> proxy = BindableProxyRegistry.proxyFor(raw);
+    int before = proxy.propertyListenerCount();
+    ProgrammaticRowBean bean =
+        app.beanManager.lookupBean(ProgrammaticRowBean.class).getInstance();
+    bean.binder.setModel(raw);
+    bean.binder.addPropertyChangeHandler(event -> {
+    });
+    assertEquals(before + 1, proxy.propertyListenerCount());
+
+    app.beanManager.destroyBean(bean);
+
+    assertEquals(before, proxy.propertyListenerCount());
+  }
 }

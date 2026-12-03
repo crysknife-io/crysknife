@@ -13,10 +13,8 @@
  */
 package io.crysknife.ui.databinding.generator;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
@@ -47,8 +45,6 @@ import io.crysknife.ui.databinding.api.HasValue;
 
 @Generator(priority = 100)
 public class BoundDecorator extends IOCGenerator<VariableDefinition> {
-
-  private final Set<String> unbindGenerated = new HashSet<>();
 
   public BoundDecorator(TreeLogger treeLogger, IOCContext iocContext) {
     super(treeLogger, iocContext);
@@ -119,11 +115,7 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
           binderFieldName, fieldName, property, onKeyUpArg));
     }
 
-    String beanKey = parentBean.getType().toString();
-    if (unbindGenerated.add(beanKey)) {
-      classMetaInfo.addToOnDestroy(() -> String.format(
-          "instance.%s.unbind();", binderFieldName));
-    }
+    // the binder is unbound on destroy by DataBinderDestroyDecorator
   }
 
   private boolean isAssignableTo(TypeMirror type, String qualifiedName) {
