@@ -184,7 +184,10 @@ public class BindingAgent implements PropertyListener {
     if (watcher != null) {
       watcher.dispose();
     }
-    listBindings.remove(property);
+    ListTarget<?> target = listBindings.remove(property);
+    if (target != null) {
+      target.unbound();
+    }
     propertyHandlers.remove(property);
   }
 
@@ -201,6 +204,9 @@ public class BindingAgent implements PropertyListener {
     }
     pathWatchers.clear();
 
+    for (ListTarget<?> target : new ArrayList<>(listBindings.values())) {
+      target.unbound();
+    }
     listBindings.clear();
 
     globalHandlers.clear();

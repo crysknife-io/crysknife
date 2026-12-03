@@ -25,4 +25,8 @@ import java.util.List;
 public interface ListTarget<M> {
 
   void setItems(List<M> items);
+
+  /** Called when the list property is unbound; the target releases what it holds for the items. */
+  default void unbound() {
+  }
 }

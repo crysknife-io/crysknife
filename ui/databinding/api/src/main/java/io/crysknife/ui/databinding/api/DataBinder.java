@@ -146,6 +146,12 @@ public class DataBinder<T> {
     return this;
   }
 
+  /** Binds a {@link ComponentList} to a {@code List} property, like a {@link ListComponent}. */
+  public DataBinder<T> bindList(ComponentList<?, ?> component, String property) {
+    agent.bindList(component, property);
+    return this;
+  }
+
   @SuppressWarnings({"unchecked", "rawtypes"})
   public DataBinder<T> bindList(ListComponent<?> component, String property) {
     agent.bindList((ListComponent) component, property);

@@ -152,6 +152,12 @@ public class ListComponent<M> implements IsElement<HTMLElement>, ListTarget<M> {
     rows.setItems(items);
   }
 
+  /** Removes every row when the list is unbound, so rows stop listening to their items. */
+  @Override
+  public void unbound() {
+    rows.setItems(null);
+  }
+
   /** Replaces the renderer; rows rendered before keep their content until rendered again. */
   protected void setRenderer(BiConsumer<M, HTMLElement> renderer) {
     this.renderer = renderer;

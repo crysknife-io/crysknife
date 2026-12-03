@@ -68,14 +68,20 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     String binderFieldName = binderField.getVariableElement().getSimpleName().toString();
 
     TypeMirror erasedFieldType = types.erasure(element.asType());
-    boolean isListComponent =
-        isAssignableTo(erasedFieldType, "io.crysknife.ui.databinding.api.ListComponent");
+    boolean isComponentList =
+        isAssignableTo(erasedFieldType, "io.crysknife.ui.databinding.api.ComponentList");
+    boolean isListComponent = isComponentList
+        || isAssignableTo(erasedFieldType, "io.crysknife.ui.databinding.api.ListComponent");
+    if (isComponentList) {
+      validateRowType(element, fieldName, parentBean);
+    }
 
     if (!isListComponent && !isAssignableTo(erasedFieldType, "elemental2.dom.HTMLElement")
         && !isAssignableTo(erasedFieldType, HasValue.class.getCanonicalName())) {
       throw new GenerationException("@Bound field '" + fieldName + "' in "
           + parentBean.getQualifiedName() + " has type " + element.asType()
-          + ": a bound field must be an elemental2 HTMLElement, a ListComponent or implement "
+          + ": a bound field must be an elemental2 HTMLElement, a ListComponent, a ComponentList"
+          + " or implement "
           + HasValue.class.getCanonicalName());
     }
 
@@ -98,7 +104,7 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     if (isListComponent) {
       if (converter != null) {
         throw new GenerationException("@Bound field '" + fieldName
-            + "' is a ListComponent, converters are not supported for list bindings (in "
+            + "' is a list component, converters are not supported for list bindings (in "
             + parentBean.getQualifiedName() + ")");
       }
       classMetaInfo.addToDoInitInstance(() -> String.format(
@@ -116,6 +122,33 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     }
 
     // the binder is unbound on destroy by DataBinderDestroyDecorator
+  }
+
+  /**
+   * A ComponentList creates one row per item, so its row type must be {@code @Dependent}: a
+   * normal-scoped or singleton bean would be one instance shared by every row.
+   */
+  private void validateRowType(VariableElement field, String fieldName, BeanDefinition bean) {
+    if (field.asType().getKind() != TypeKind.DECLARED) {
+      return;
+    }
+    List<? extends TypeMirror> args = MoreTypes.asDeclared(field.asType()).getTypeArguments();
+    if (args.size() != 2 || args.get(1).getKind() != TypeKind.DECLARED) {
+      throw new GenerationException("@Bound ComponentList field '" + fieldName + "' in "
+          + bean.getQualifiedName() + " must declare its item and row types,"
+          + " e.g. ComponentList<Person, PersonRow>");
+    }
+    TypeElement row = MoreTypes.asTypeElement(args.get(1));
+    for (String scope : new String[] {"jakarta.inject.Singleton",
+        "jakarta.enterprise.context.ApplicationScoped"}) {
+      TypeElement annotation = elements.getTypeElement(scope);
+      if (annotation != null && row.getAnnotationMirrors().stream().anyMatch(
+          m -> types.isSameType(m.getAnnotationType(), annotation.asType()))) {
+        throw new GenerationException("@Bound ComponentList field '" + fieldName + "' in "
+            + bean.getQualifiedName() + ": row type " + row.getQualifiedName()
+            + " must be @Dependent, one instance per row, not @" + annotation.getSimpleName());
+      }
+    }
   }
 
   private boolean isAssignableTo(TypeMirror type, String qualifiedName) {

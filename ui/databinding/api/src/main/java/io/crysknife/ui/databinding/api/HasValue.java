@@ -28,13 +28,12 @@ import java.util.function.Consumer;
  * @param <T> the type of the value
  * @author Dmitrii Tikhomirov
  */
-public interface HasValue<T> {
-
-  T getValue();
+public interface HasValue<T> extends TakesValue<T> {
 
   /**
    * Shows {@code value} in the component, without notifying the value change listeners.
    */
+  @Override
   void setValue(T value);
 
   /**
