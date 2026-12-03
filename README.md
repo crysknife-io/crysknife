@@ -1628,7 +1628,7 @@ Crysknife provides a two-way data binding system that automatically synchronizes
 
 ### 3.6.1. @Bindable Models
 
-To make a model class eligible for data binding, annotate it with `@Bindable`. The annotation processor generates a proxy subclass that wraps the model instance and fires property change events when its properties change (see below).
+To make a model class eligible for data binding, annotate it with `@Bindable`. The annotation processor generates a proxy subclass that wraps the model instance and fires property change events when its properties change (see below). Each model object has exactly one proxy, shared by every binder, nested getter and list that reaches it, so a change made through any of them is seen by all.
 
 ```java
 @Bindable
@@ -1754,7 +1754,7 @@ HTMLSelectElement permissions; // <select multiple>, bound to a Set<Role>
 
 #### Binding components with HasValue
 
-Any component can be bound like an element by implementing `HasValue<T>`. It reports user changes to the listeners added with `addValueChangeListener`, and `setValue` shows a model value without notifying them. A component that also implements `IsElement` can be a `@DataField`:
+Any component can be bound like an element by implementing `HasValue<T>`. It reports user changes to the listeners added with `addValueChangeListener`, and `setValue` shows a model value without notifying them. (`HasValue` extends `TakesValue<T>`, the `getValue`/`setValue` pair that row components of a `ComponentList` implement.) A component that also implements `IsElement` can be a `@DataField`:
 
 ```java
 public class Stepper implements HasValue<Integer>, IsElement<HTMLDivElement> {
@@ -1899,7 +1899,7 @@ handle.unsubscribe();
 
 ### 3.6.6. Collection Binding with ListComponent
 
-`ListComponent<M>` automatically renders list items as child DOM elements. When bound to an `ObservableList` property, it re-renders whenever items are added or removed.
+`ListComponent<M>` renders the items of a bound list as child DOM elements and keeps them in sync with the list: adding, removing, replacing or reordering items updates only the affected rows. For rows that are components with their own fields and bindings, see [Row components with ComponentList](#row-components-with-componentlist) below.
 
 Basic usage with default renderer (uses `toString()`):
 
@@ -1923,17 +1923,17 @@ ListComponent<String> tagsList = ListComponent.create("ul", "li",
 
 The `ListComponent` implements `IsElement` so it integrates with `@DataField` as a template element replacement. No `@Inject` is needed — the field initializer creates the component.
 
-Mutations on the list are tracked automatically via `ObservableList`:
+Mutations made through the getter are tracked automatically:
 
 ```java
-// These mutations trigger automatic re-rendering
+// These mutations update the list component
 binder.getModel().getTags().add("new-tag");
 binder.getModel().getTags().remove(0);
 ```
 
-The bound property must be declared as `java.util.List` (checked at compile time); `Set`, `Collection` and `Map` properties publish change events but cannot be bound to a `ListComponent`. Lists of nested beans can be bound with dot-notation, e.g. `@Bound(property = "address.tags")`: the component follows mutations of the nested list as well as replacement of the list or of any bean on the path, and is cleared while the path resolves to `null`.
+The bound property must be declared as `java.util.List` (checked at compile time); `Set`, `Collection` and `Map` properties publish change events but cannot be bound to a `ListComponent` or `ComponentList`. Lists of nested beans can be bound with dot-notation, e.g. `@Bound(property = "address.tags")`: the component follows mutations of the nested list as well as replacement of the list or of any bean on the path, and is cleared while the path resolves to `null`.
 
-Rows are kept by the identity of their item: when the list changes, only rows of new items are rendered and only rows of removed items are removed, so the other rows keep their element. The renderer receives the raw item; the row of a `@Bindable` item is rendered again when the item changes (`getTags()`-style access to bean lists returns the items' proxies, see below).
+Rows are kept by the identity of their item: when the list changes, only rows of new items are rendered and only rows of removed items are removed, so the other rows keep their element; reordering moves as few rows as possible. The renderer receives the raw item. The row of a `@Bindable` item is rendered again whenever the item changes, from any binder or through the list (a list of `@Bindable` beans hands out the beans' shared proxies). Unbinding the property removes the rows.
 
 To render into an existing container element (for example one from a template), subclass `ListComponent` and use its protected `ListComponent(HTMLElement container, String itemTag, BiConsumer<M, HTMLElement> renderer)` constructor.
 
@@ -2026,6 +2026,9 @@ binder.bind(ageInput, "age", new IntegerConverter());
 * `@Bindable` classes must not be `final`, `abstract` or generic; methods callable from outside must not be `final`; instance fields must be `private`
 * Array-typed properties are not supported — use `List` instead; collection and map properties must be declared as `List`, `Set`, `Collection` or `Map`
 * List rows are keyed by item identity only: replacing the list with fresh copies of the same data (for example reloaded from a server) re-creates every row
+* A change of a property of a list item does not notify the handlers of the list property itself
+* A binder stays subscribed to its model until it is unbound: binders injected into fields are unbound with their bean, others need `unbind()`
+* `pause()` affects one binder: changes made through a paused binder's model still reach other binders of the same object
 * Circular references in `@Bindable` models are not supported
 
 ## 3.7. REST Client
