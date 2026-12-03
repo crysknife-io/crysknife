@@ -9,6 +9,11 @@
     private final EventHandlerRegistration eventHandlerRegistration = new EventHandlerRegistration();
 
     private static boolean isInjected = false;
+<#if html??>
+
+    // the template HTML is a compile-time constant: parsed once, cloned for every instance
+    private static io.crysknife.ui.common.client.CompiledTemplate compiledTemplate;
+</#if>
 
     private void setAndInitTemplate(${bean} instance, Interceptor interceptor) {
 <#if css??>
@@ -35,7 +40,10 @@
        instance.getElement().setAttribute("${attribute.name}", "${attribute.value}");
 </#list>
 <#if html??>
-       io.crysknife.ui.common.client.SafeHtmlUtils.setInnerHTML(instance.getElement(), "${html}");
+       if (compiledTemplate == null) {
+           compiledTemplate = io.crysknife.ui.common.client.CompiledTemplate.compile("${html}");
+       }
+       compiledTemplate.renderInto(instance.getElement());
 </#if>
 <#if elements?has_content>
        // resolved before any replacement, so nested components cannot shadow outer data fields

@@ -179,7 +179,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         stylesheetProcessor.processStylesheet(builder, templateContext, templateDefinition);
 
         setAttributes(templateContext, templateDefinition);
-        setInnerHTML(templateContext, templateDefinition);
+        setTemplateHtml(templateContext, templateDefinition);
 
         dataFieldGenerator.generateCode(templateContext, templateDefinition);
         eventHandlerTemplatedProcessor.generateEventCode(beanDefinition, templateContext,
@@ -216,7 +216,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         builder.addImport(EventHandlerRegistration.class);
     }
 
-    private void setInnerHTML(TemplateContext templateContext,
+    private void setTemplateHtml(TemplateContext templateContext,
                               TemplateDefinition templateDefinition) {
         if (templateContext.getRoot().getInnerHtml() != null
                 && !templateContext.getRoot().getInnerHtml().isEmpty()) {

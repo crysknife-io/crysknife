@@ -52,6 +52,7 @@
     - [3.3.4.1. Annotate Elements in the template with @DataField](#3341-annotate-elements-in-the-template-with-datafield)
     - [3.3.4.2. Allowed DataField types](#3342-allowed-datafield-types)
     - [3.3.4.3. Event handlers](#3343-event-handlers)
+  - [3.3.5. Content Security Policy and Trusted Types](#335-content-security-policy-and-trusted-types)
 - [3.4. Crysknife UI Navigation](#34-crysknife-ui-navigation)
   - [3.4.1. Declaring a Page](#341-declaring-a-page)
   - [3.4.2. The Default (Starting) Page](#342-the-default-starting-page)
@@ -1227,6 +1228,43 @@ An event handler method takes exactly one parameter, an `elemental2.dom.Event` (
 annotated with `@ForEvent`, and returns `void`. Each name in `@EventHandler` must be a
 `@DataField` of the bean; `@EventHandler` without a name binds to the root element. Violations are
 reported as compile errors on the method.
+
+### 3.3.5. Content Security Policy and Trusted Types
+
+Crysknife templates work on pages that enforce [Trusted Types](https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API).
+The HTML of every `@Templated` bean is inserted through a Trusted Types policy named `crysknife`.
+If the page restricts the allowed policies with the `trusted-types` directive, it has to list that name:
+
+```
+Content-Security-Policy: require-trusted-types-for 'script'; trusted-types crysknife
+```
+
+If the policy cannot be created because the directive does not list it, rendering a template
+throws an `IllegalStateException` that names the missing policy. Templates never fall back to a
+plain `innerHTML` assignment.
+
+The policy is not a pass-through:
+
+* `createHTML` accepts only template HTML, while a generated factory parses it. Each template is
+  parsed once into a `<template>` element, and every bean instance gets a copy of its content.
+  No public API passes a runtime string to `innerHTML`.
+* `createScript` is not defined, so `ScriptInjector.fromString(...)` is rejected under
+  enforcement. Load scripts with `ScriptInjector.fromUrl(...)` instead.
+* `createScriptURL` (used by `ScriptInjector.fromUrl` and `SafeHtmlUtils.setScriptSrc`) accepts
+  http(s) URLs of the page's own origin, plus URLs that start with one of the comma-separated
+  prefixes of the `crysknife.trustedtype.script.url.allowlist` define. Without enforcement, any
+  URL is assigned as before.
+
+Both names can be changed with defines of the `j2cl-maven-plugin`:
+
+```xml
+<defines>
+  <crysknife.trustedtype.policy.name>my-policy</crysknife.trustedtype.policy.name>
+  <crysknife.trustedtype.script.url.allowlist>https://cdn.example.com/</crysknife.trustedtype.script.url.allowlist>
+</defines>
+```
+
+With a custom policy name, the directive must list that name instead: `trusted-types my-policy`.
 
 ## 3.4. Crysknife UI Navigation
 Crysknfife offers a system for creating applications that have multiple bookmarkable pages.

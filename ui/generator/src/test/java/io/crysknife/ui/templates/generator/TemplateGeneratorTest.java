@@ -87,6 +87,23 @@ public class TemplateGeneratorTest {
         result.generatedSources().contains("Just text"));
   }
 
+  /**
+   * Template HTML reaches the DOM only through CompiledTemplate (the path the Trusted Types policy
+   * accepts), parsed once per factory and cloned per instance.
+   */
+  @Test
+  public void templateHtmlGoesThroughCompiledTemplateOnce() {
+    TemplateTestCompiler.Result result =
+        compile(page(inline("<div data-field='root'><p>Compiled</p></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains(
+        "io.crysknife.ui.common.client.CompiledTemplate.compile(\"<p>Compiled</p>\")"));
+    assertTrue(generated, generated.contains("if (compiledTemplate == null)"));
+    assertTrue(generated, generated.contains("compiledTemplate.renderInto(instance.getElement())"));
+    assertFalse(generated, generated.contains("setInnerHTML"));
+  }
+
   @Test
   public void emptyRootCompiles() {
     TemplateTestCompiler.Result result =

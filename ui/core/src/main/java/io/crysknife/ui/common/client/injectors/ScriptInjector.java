@@ -41,9 +41,14 @@ public class ScriptInjector {
     return fromString(contents, onResolve, null);
   }
 
+  /**
+   * Injects inline script text. The crysknife Trusted Types policy never blesses script text, so
+   * under {@code require-trusted-types-for 'script'} the browser rejects this call; use
+   * {@link #fromUrl(String)} instead.
+   */
   public static ScriptInjector fromString(String contents, Callback onResolve, Callback onReject) {
     HTMLScriptElement element = createElement(onResolve, onReject);
-    SafeHtmlUtils.setScriptText(element, contents);
+    element.text = contents;
     return new ScriptInjector(element);
   }
 

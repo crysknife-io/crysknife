@@ -40,6 +40,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TemplateIntegrationTest {
 
+    /** Every page of the suite runs under Trusted Types enforcement with the default policy name. */
+    static final String CSP = "require-trusted-types-for 'script'; trusted-types crysknife";
+
     private static ChromeDriver driver;
     private static HttpServer server;
     private static String baseUrl;
@@ -66,6 +69,9 @@ public class TemplateIntegrationTest {
                 byte[] data = Files.readAllBytes(file);
                 String contentType = guessContentType(path);
                 exchange.getResponseHeaders().set("Content-Type", contentType);
+                if (contentType.startsWith("text/html")) {
+                    exchange.getResponseHeaders().set("Content-Security-Policy", CSP);
+                }
                 exchange.sendResponseHeaders(200, data.length);
                 try (OutputStream os = exchange.getResponseBody()) {
                     os.write(data);
@@ -615,6 +621,29 @@ public class TemplateIntegrationTest {
         assertEquals("none", root.getAttribute("data-before"));
         assertEquals("none", root.getAttribute("data-after-destroy"),
             "the guard of a destroyed bean still follows role changes");
+    }
+
+    // ==================== Trusted Types ====================
+
+    @Test
+    void testTemplatesRenderUnderTrustedTypes() {
+        openPage("TrustedTypesPage", "trusted-types-page");
+        assertEquals("under", js("return document.querySelector('#trusted-types-label b')"
+            + ".textContent"));
+        assertEquals("", js("return window.__jsErrors.join('\\n')"));
+    }
+
+    @Test
+    void testArbitraryStringsAreRejected() {
+        openPage("TrustedTypesPage", "trusted-types-page");
+        for (String probe : new String[] {"raw-inner-html", "second-policy", "script-text",
+            "script-url-foreign", "script-url-data"}) {
+            assertEquals("blocked", js("return document.getElementById('trusted-types-page')"
+                + ".getAttribute('data-" + probe + "')"), probe);
+        }
+        assertEquals("allowed", js("return document.getElementById('trusted-types-page')"
+            + ".getAttribute('data-script-url-same-origin')"));
+        assertEquals(null, js("return window.__pwned === undefined ? null : 'executed'"));
     }
 
     // ==================== Helpers ====================
