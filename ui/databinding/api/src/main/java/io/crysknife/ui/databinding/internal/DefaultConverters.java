@@ -16,6 +16,7 @@ package io.crysknife.ui.databinding.internal;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.function.Function;
 
@@ -23,8 +24,8 @@ import io.crysknife.ui.databinding.api.Converter;
 
 /**
  * Built-in converters applied when a binding has no explicit {@link Converter}. They translate the
- * string value of text-like elements into numeric, boolean, {@code char}, enum and
- * {@link BigDecimal} model properties.
+ * string value of text-like elements into numeric, boolean, {@code char}, enum, {@link BigDecimal}
+ * and {@link Date} model properties.
  *
  * <p>An empty widget value becomes {@code null} for reference types and the default value for
  * primitives. Values are trimmed, except for {@code char}/{@link Character}, where whitespace is a
@@ -36,6 +37,8 @@ import io.crysknife.ui.databinding.api.Converter;
  *   an empty value</li>
  *   <li>enums: parsed and shown by {@link Enum#name()}, not {@code toString()}</li>
  *   <li>{@link BigDecimal}: shown with {@link BigDecimal#toPlainString()}, without exponent</li>
+ *   <li>{@link Date}: a local date as {@code yyyy-MM-dd}, the value format of
+ *   {@code <input type="date">}; the time of day is dropped</li>
  * </ul>
  *
  * @author Dmitrii Tikhomirov
@@ -76,6 +79,9 @@ public final class DefaultConverters {
     }
     if (type == Character.class || type == char.class) {
       return new CharConverter(type == char.class);
+    }
+    if (type == Date.class) {
+      return new DateConverter();
     }
     if (type == BigDecimal.class) {
       return new ParsingConverter(BigDecimal::new, null) {
@@ -188,6 +194,62 @@ public final class DefaultConverters {
         result.add(elementConverter == null ? item : elementConverter.toWidgetValue(item));
       }
       return result;
+    }
+  }
+
+  /**
+   * {@code java.util.Date} as a local date in {@code yyyy-MM-dd}. J2CL has no {@code java.time}, so
+   * this is the date type that works in the browser.
+   */
+  @SuppressWarnings("deprecation")
+  private static final class DateConverter extends ParsingConverter {
+
+    DateConverter() {
+      super(DateConverter::parse, null);
+    }
+
+    private static Date parse(String text) {
+      if (text.length() != 10 || text.charAt(4) != '-' || text.charAt(7) != '-') {
+        throw new IllegalArgumentException("Expected a date as yyyy-MM-dd: " + text);
+      }
+      int year = digits(text, 0, 4);
+      int month = digits(text, 5, 7);
+      int day = digits(text, 8, 10);
+      Date date = new Date(year - 1900, month - 1, day);
+      if (date.getYear() != year - 1900 || date.getMonth() != month - 1 || date.getDate() != day) {
+        throw new IllegalArgumentException("No such date: " + text);
+      }
+      return date;
+    }
+
+    private static int digits(String text, int from, int to) {
+      int value = 0;
+      for (int i = from; i < to; i++) {
+        char c = text.charAt(i);
+        if (c < '0' || c > '9') {
+          throw new IllegalArgumentException("Expected a date as yyyy-MM-dd: " + text);
+        }
+        value = value * 10 + (c - '0');
+      }
+      return value;
+    }
+
+    @Override
+    public Object toWidgetValue(Object modelValue) {
+      if (!(modelValue instanceof Date)) {
+        return modelValue;
+      }
+      Date date = (Date) modelValue;
+      return pad(date.getYear() + 1900, 4) + "-" + pad(date.getMonth() + 1, 2) + "-"
+          + pad(date.getDate(), 2);
+    }
+
+    private static String pad(int value, int width) {
+      StringBuilder text = new StringBuilder(String.valueOf(value));
+      while (text.length() < width) {
+        text.insert(0, '0');
+      }
+      return text.toString();
     }
   }
 

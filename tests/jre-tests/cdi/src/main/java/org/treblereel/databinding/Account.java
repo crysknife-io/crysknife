@@ -15,6 +15,7 @@ package org.treblereel.databinding;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -34,6 +35,7 @@ public class Account {
   private Set<Role> roles = new LinkedHashSet<>();
   private List<Integer> codes = new ArrayList<>();
   private List<String> names = new ArrayList<>();
+  private Date since;
 
   public char getInitial() {
     return initial;
@@ -89,5 +91,13 @@ public class Account {
 
   public void setNames(List<String> names) {
     this.names = names;
+  }
+
+  public Date getSince() {
+    return since;
+  }
+
+  public void setSince(Date since) {
+    this.since = since;
   }
 }

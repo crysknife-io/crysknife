@@ -97,7 +97,7 @@ public class DataBinder<T> {
     if (initialState == StateSync.FROM_MODEL) {
       agent.updateAllElements();
     } else {
-      agent.refreshPathWatchers();
+      agent.updateModelFromElements();
     }
   }
 
@@ -108,6 +108,21 @@ public class DataBinder<T> {
 
   public DataBinder<T> bind(HTMLElement element, String property, Converter<?, ?> converter) {
     agent.bind(element, property, converter);
+    return this;
+  }
+
+  /**
+   * Binds an element; with {@code onKeyUp == false}, text inputs and text areas update the model on
+   * {@code change} (when the user commits the value, e.g. on blur) instead of on every keystroke.
+   */
+  public DataBinder<T> bind(HTMLElement element, String property, boolean onKeyUp) {
+    agent.bind(element, property, null, onKeyUp);
+    return this;
+  }
+
+  public DataBinder<T> bind(HTMLElement element, String property, Converter<?, ?> converter,
+      boolean onKeyUp) {
+    agent.bind(element, property, converter, onKeyUp);
     return this;
   }
 
@@ -139,6 +154,38 @@ public class DataBinder<T> {
   public DataBinder<T> unbind() {
     agent.unbindAll();
     return this;
+  }
+
+  /**
+   * Stops synchronising the model and the UI until {@link #resume}: model changes reach neither the
+   * elements nor the property change handlers, and user input does not reach the model. Use it to
+   * change the model in several steps without intermediate updates.
+   */
+  public DataBinder<T> pause() {
+    agent.pause();
+    return this;
+  }
+
+  /**
+   * Resumes synchronisation, updating the UI from the model. Changes made while paused do not fire
+   * property change events.
+   */
+  public DataBinder<T> resume() {
+    return resume(StateSync.FROM_MODEL);
+  }
+
+  /**
+   * Resumes synchronisation in the given direction: {@link StateSync#FROM_MODEL} updates the
+   * elements from the model, {@link StateSync#FROM_UI} copies the element values into the model
+   * (firing property change events for the values that differ).
+   */
+  public DataBinder<T> resume(StateSync direction) {
+    agent.resume(Objects.requireNonNull(direction, "direction must not be null"));
+    return this;
+  }
+
+  public boolean isPaused() {
+    return agent.isPaused();
   }
 
   public Set<String> getBoundProperties() {

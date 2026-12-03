@@ -46,6 +46,11 @@ public class RadioAccessor implements ElementAccessor {
   }
 
   @Override
+  public boolean hasValue(HTMLElement element) {
+    return Js.<HTMLInputElement>uncheckedCast(element).checked;
+  }
+
+  @Override
   public String getChangeEventType() {
     return "change";
   }

@@ -15,6 +15,7 @@ package io.crysknife.tests.databinding;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,6 +40,7 @@ public class Profile {
   private Set<String> labels = new HashSet<>();
   private Map<String, Integer> scores = new HashMap<>();
   private Set<Role> permissions = new LinkedHashSet<>();
+  private Date birthday;
 
   public String getName() {
     return name;
@@ -123,6 +125,14 @@ public class Profile {
   public String summary() {
     return name + "|" + age + "|" + active + "|" + role + "|" + bio + "|" + address.getCity()
         + "|" + tags + "|" + labels.size() + "|" + scores + "|" + permissions;
+  }
+
+  public Date getBirthday() {
+    return birthday;
+  }
+
+  public void setBirthday(Date birthday) {
+    this.birthday = birthday;
   }
 
   public Set<Role> getPermissions() {

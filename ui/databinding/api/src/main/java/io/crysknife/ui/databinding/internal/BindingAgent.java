@@ -31,6 +31,7 @@ import io.crysknife.ui.databinding.api.ListComponent;
 import io.crysknife.ui.databinding.api.PropertyChangeEvent;
 import io.crysknife.ui.databinding.api.PropertyChangeHandler;
 import io.crysknife.ui.databinding.api.PropertyChangeUnsubscribeHandle;
+import io.crysknife.ui.databinding.api.StateSync;
 
 /**
  * Manages all bindings for a single model proxy. Responsible for:
@@ -56,6 +57,7 @@ public class BindingAgent {
   private final Map<String, ListComponent<?>> listBindings = new HashMap<>();
 
   /** The binding whose element is currently pushing its value into the model, if any. */
+  private boolean paused;
   private Binding activeSource;
   /** The model value {@link #activeSource} produced; the source is refreshed only if it differs. */
   private Object activeSourceValue;
@@ -72,6 +74,17 @@ public class BindingAgent {
 
   public void bind(HTMLElement element, String property, Converter<?, ?> converter) {
     bind(element, property, converter, ElementAccessors.forElement(element));
+  }
+
+  /**
+   * Binds an element; with {@code onKeyUp == false}, text inputs and text areas update the model on
+   * {@code change} (when the user commits the value) instead of on every keystroke.
+   */
+  public void bind(HTMLElement element, String property, Converter<?, ?> converter,
+      boolean onKeyUp) {
+    ElementAccessor accessor = ElementAccessors.forElement(element);
+    bind(element, property, converter,
+        onKeyUp ? accessor : ElementAccessors.updateOnChange(accessor));
   }
 
   /**
@@ -177,6 +190,9 @@ public class BindingAgent {
    */
   public void updateAllElements() {
     refreshPathWatchers();
+    if (paused) {
+      return;
+    }
 
     for (Map.Entry<String, List<Binding>> entry : bindings.entrySet()) {
       Object value = resolvePropertyValue(entry.getKey());
@@ -194,6 +210,50 @@ public class BindingAgent {
    * Re-attaches nested path listeners to the beans currently reachable from the proxy, without
    * touching bound elements. Must be called whenever the proxy target is replaced.
    */
+  /**
+   * Copies the value of every two-way element into the model, as if the user had just entered it.
+   * Elements without a value (unchecked radio buttons) and invalid input are skipped.
+   */
+  public void updateModelFromElements() {
+    refreshPathWatchers();
+    if (paused) {
+      return;
+    }
+    for (List<Binding> bound : new ArrayList<>(bindings.values())) {
+      for (Binding binding : new ArrayList<>(bound)) {
+        if (binding.getAccessor().readsUserInput()
+            && binding.getAccessor().hasValue(binding.getElement())) {
+          onElementChanged(binding);
+        }
+      }
+    }
+  }
+
+  /**
+   * Stops synchronising the model and the UI: model changes do not reach the elements or the
+   * property change handlers, and user input does not reach the model, until {@link #resume}.
+   */
+  public void pause() {
+    paused = true;
+  }
+
+  /**
+   * Resumes synchronisation. Changes made while paused are not replayed as events; instead the
+   * model and the UI are brought in line once, in the given direction.
+   */
+  public void resume(StateSync direction) {
+    paused = false;
+    if (direction == StateSync.FROM_UI) {
+      updateModelFromElements();
+    } else {
+      updateAllElements();
+    }
+  }
+
+  public boolean isPaused() {
+    return paused;
+  }
+
   public void refreshPathWatchers() {
     for (PathWatcher watcher : pathWatchers.values()) {
       watcher.refresh();
@@ -271,7 +331,7 @@ public class BindingAgent {
   }
 
   private void onElementChanged(Binding binding) {
-    if (activeSource != null) {
+    if (activeSource != null || paused) {
       return;
     }
     Object uiValue;
@@ -303,6 +363,9 @@ public class BindingAgent {
    * handler replaced it (e.g. normalisation).
    */
   private void updateBindings(String property, Object value) {
+    if (paused) {
+      return;
+    }
     List<Binding> bound = bindings.get(property);
     if (bound != null) {
       for (Binding b : new ArrayList<>(bound)) {
@@ -315,6 +378,9 @@ public class BindingAgent {
 
   @SuppressWarnings({"unchecked", "rawtypes"})
   private void updateListComponent(String property) {
+    if (paused) {
+      return;
+    }
     ListComponent component = listBindings.get(property);
     if (component != null) {
       Object value = resolvePropertyValue(property);
@@ -331,7 +397,11 @@ public class BindingAgent {
     PropertyChangeEvent event = new PropertyChangeEvent(proxy, property, oldValue, newValue);
 
     // Copies: a handler may unsubscribe itself (or others) while the event is dispatched.
+    // internal handlers keep nested path watchers attached, also while paused
     notifyAll(internalHandlers.get(property), event);
+    if (paused) {
+      return;
+    }
     notifyAll(globalHandlers, event);
     notifyAll(propertyHandlers.get(property), event);
   }

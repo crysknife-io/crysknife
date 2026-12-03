@@ -35,6 +35,22 @@ public interface ElementAccessor {
   String getChangeEventType();
 
   /**
+   * Whether the element reports user input, i.e. the binding is two-way. One-way elements (labels)
+   * are never read into the model.
+   */
+  default boolean readsUserInput() {
+    return getChangeEventType() != null;
+  }
+
+  /**
+   * Whether the element currently holds a value for its property. An unchecked radio button does
+   * not: it is skipped when the UI is copied into the model.
+   */
+  default boolean hasValue(HTMLElement element) {
+    return true;
+  }
+
+  /**
    * Subscribes {@code listener} to the element's value-change event. Does nothing for one-way
    * accessors.
    */

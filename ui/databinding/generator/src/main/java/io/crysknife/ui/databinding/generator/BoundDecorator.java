@@ -92,6 +92,13 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     }
 
     TypeElement converter = findConverter(element, parentBean);
+    boolean isElement = !isListComponent
+        && isAssignableTo(erasedFieldType, "elemental2.dom.HTMLElement");
+    if (!bound.onKeyUp() && !isElement) {
+      throw new GenerationException("@Bound(onKeyUp = false) on field '" + fieldName + "' in "
+          + parentBean.getQualifiedName() + ": onKeyUp applies only to DOM element fields");
+    }
+    String onKeyUpArg = bound.onKeyUp() ? "" : ", false";
     if (isListComponent) {
       if (converter != null) {
         throw new GenerationException("@Bound field '" + fieldName
@@ -104,12 +111,12 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     } else if (converter != null) {
       String converterFqn = converter.getQualifiedName().toString();
       classMetaInfo.addToDoInitInstance(() -> String.format(
-          "instance.%s.bind(instance.%s, \"%s\", new %s());",
-          binderFieldName, fieldName, property, converterFqn));
+          "instance.%s.bind(instance.%s, \"%s\", new %s()%s);",
+          binderFieldName, fieldName, property, converterFqn, onKeyUpArg));
     } else {
       classMetaInfo.addToDoInitInstance(() -> String.format(
-          "instance.%s.bind(instance.%s, \"%s\");",
-          binderFieldName, fieldName, property));
+          "instance.%s.bind(instance.%s, \"%s\"%s);",
+          binderFieldName, fieldName, property, onKeyUpArg));
     }
 
     String beanKey = parentBean.getType().toString();

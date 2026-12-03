@@ -1728,14 +1728,16 @@ A `@Bound` field must be an elemental2 `HTMLElement`, a `ListComponent` (see bel
 
 | Element | Value | Updates the model on |
 |---|---|---|
-| `<input>` (text, email, number, ...) | `value` | every keystroke (`input`) |
+| `<input>` (text, email, number, date, ...) | `value` | every keystroke (`input`), or `change` with `onKeyUp = false` |
 | `<input type="checkbox">` | `checked` (`boolean`) | `change` |
 | `<input type="radio" value="...">` | the `value` of the checked button of the group | `change` |
 | `<input type="radio">` without `value` | `checked` (`boolean`) | `change` |
 | `<select>` | `value` of the selected option | `change` |
 | `<select multiple>` | values of the selected options, for a `List`, `Set` or `Collection` property | `change` |
-| `<textarea>` | `value` | every keystroke (`input`) |
+| `<textarea>` | `value` | every keystroke (`input`), or `change` with `onKeyUp = false` |
 | any other element | `textContent`, model to UI only | — |
+
+With `@Bound(property = "bio", onKeyUp = false)`, a text input or text area updates the model only when the user commits the value (the `change` event: on blur or Enter), not on every keystroke. Programmatically: `binder.bind(element, "bio", false)`.
 
 To bind a radio group, bind each button to the same property. A button is checked when the property's value equals its `value` attribute, and checking it sets the property:
 
@@ -1846,11 +1848,25 @@ Contact model = binder.getModel();
 DataBinder<Contact> b = DataBinder.forType(Contact.class);
 b.setModel(new VipContact());
 
+// Replace the model but keep what the user entered: the element values are
+// copied into the new model (unchecked radio buttons and invalid input are skipped)
+binder.setModel(contact, StateSync.FROM_UI);
+
 // Bind / unbind programmatically
 binder.bind(element, "propertyName");
+binder.bind(element, "propertyName", false);  // update on change, not on every keystroke
 binder.unbind("propertyName");
 binder.unbind();  // unbind all
+
+// Change the model in several steps without intermediate UI updates
+binder.pause();       // model and UI are no longer kept in sync
+model.setName("A");   // no element update, no property change event
+model.setEmail("b@c");
+binder.resume();      // elements show the current model; no events for the paused changes
+binder.resume(StateSync.FROM_UI);  // or: copy the element values into the model instead
 ```
+
+While paused, user input does not reach the model either. `setModel()` during a pause takes effect on `resume()`.
 
 ### 3.6.5. Property Change Handlers
 
@@ -1913,11 +1929,12 @@ To render into an existing container element (for example one from a template), 
 
 ### 3.6.7. Converters
 
-Properties of the following types bound to text-like elements (`<input>`, `<select>`, `<textarea>`) are converted automatically: `int`, `long`, `short`, `byte`, `double`, `float`, `boolean`, `char` and their wrappers, enums, and `BigDecimal`.
+Properties of the following types bound to text-like elements (`<input>`, `<select>`, `<textarea>`) are converted automatically: `int`, `long`, `short`, `byte`, `double`, `float`, `boolean`, `char` and their wrappers, enums, `BigDecimal` and `java.util.Date`.
 * an empty input sets `null` for reference types and `0`/`false`/`'\0'` for primitives;
 * input is trimmed, except for `char`/`Character`, where whitespace is a valid value and the input must be exactly one character;
 * enums are parsed and displayed by `name()`, not `toString()`, so the `value` of `<option>` elements in a `<select>` should be the constant names. The constants come from the enum's `values()` in the generated proxy, so this also works in J2CL, which does not support `Enum.valueOf(Class, String)`;
 * `BigDecimal` is displayed with `toPlainString()` (`1000`, not `1E+3`);
+* `java.util.Date` is a local date in `yyyy-MM-dd`, the value format of `<input type="date">`; the time of day is dropped. J2CL has no `java.time`, so `LocalDate` is not available;
 * an unparsable input (e.g. `"abc"` for an `int`, an unknown enum constant) leaves the model unchanged until the input becomes valid;
 * `List`, `Set` and `Collection` properties bound to a `<select multiple>` convert each element the same way (a `Set<Role>` from option values `ADMIN`, `USER`); the model gets a new `ArrayList`, or `LinkedHashSet` for a `Set`.
 

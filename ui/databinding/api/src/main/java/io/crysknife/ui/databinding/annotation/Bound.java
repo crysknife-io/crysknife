@@ -42,7 +42,15 @@ public @interface Bound {
   /**
    * Optional converter class for transforming values between the model and the UI element. It is
    * instantiated with its no-arg constructor. When omitted, numeric, boolean, {@code char}, enum
-   * and {@code BigDecimal} properties are converted from the element's string value automatically.
+   * {@code BigDecimal} and {@code java.util.Date} properties are converted from the element's string value automatically.
    */
   Class<? extends Converter> converter() default Converter.class;
+
+  /**
+   * For text inputs and text areas: {@code true} (the default) updates the model on every keystroke
+   * ({@code input} event), {@code false} only when the user commits the value ({@code change}
+   * event, e.g. on blur or Enter). Other elements always update on {@code change}. Only valid on
+   * DOM element fields.
+   */
+  boolean onKeyUp() default true;
 }

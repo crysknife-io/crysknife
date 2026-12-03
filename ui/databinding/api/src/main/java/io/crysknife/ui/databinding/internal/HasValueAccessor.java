@@ -50,6 +50,11 @@ public final class HasValueAccessor implements ElementAccessor {
   }
 
   @Override
+  public boolean readsUserInput() {
+    return true;
+  }
+
+  @Override
   public void addChangeListener(HTMLElement element, EventListener listener) {
     removeChangeListener(element, listener);
     registration = component.addValueChangeListener(value -> listener.handleEvent(null));

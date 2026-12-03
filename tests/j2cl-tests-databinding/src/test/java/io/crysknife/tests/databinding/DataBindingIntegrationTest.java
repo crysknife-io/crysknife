@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
@@ -213,6 +214,53 @@ public class DataBindingIntegrationTest {
     age.clear();
     age.sendKeys("7");
     assertEquals("7", el("stepper-value").getText());
+  }
+
+  @Test
+  void testOnKeyUpFalseUpdatesModelOnlyOnChange() {
+    WebElement bio = el("bio-on-change");
+    bio.sendKeys("draft");
+    assertEquals("", state(BIO));
+
+    bio.sendKeys(Keys.TAB);
+    assertEquals("draft", state(BIO));
+    assertEquals("draft", value("bio-area"));
+  }
+
+  @Test
+  void testDateInputBoundToDate() {
+    ((JavascriptExecutor) driver).executeScript(
+        "var i = document.getElementById('birthday-input');"
+            + "i.value = '2026-03-07'; i.dispatchEvent(new Event('input'));");
+    assertEquals("2026-03-07", el("birthday-label").getText());
+
+    ((JavascriptExecutor) driver).executeScript(
+        "var i = document.getElementById('birthday-input');"
+            + "i.value = ''; i.dispatchEvent(new Event('input'));");
+    assertEquals("", el("birthday-label").getText());
+  }
+
+  @Test
+  void testPauseAndResumeFromModel() {
+    el("pause-btn").click();
+    el("rename-btn").click();
+    assertEquals("", value("name-input"));
+    assertEquals("", el("events").getText());
+
+    el("resume-btn").click();
+    assertEquals("Renamed", value("name-input"));
+    assertEquals("", el("events").getText());
+  }
+
+  @Test
+  void testPauseAndResumeFromUi() {
+    el("pause-btn").click();
+    el("name-input").sendKeys("Offline");
+    assertEquals("", state(NAME));
+
+    el("resume-from-ui-btn").click();
+    assertEquals("Offline", state(NAME));
+    assertEquals("Offline", value("name-input-2"));
   }
 
   @Test

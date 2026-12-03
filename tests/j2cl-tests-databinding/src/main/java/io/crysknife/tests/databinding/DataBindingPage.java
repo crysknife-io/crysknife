@@ -32,6 +32,7 @@ import io.crysknife.client.IsElement;
 import io.crysknife.ui.databinding.annotation.Bound;
 import io.crysknife.ui.databinding.api.DataBinder;
 import io.crysknife.ui.databinding.api.ListComponent;
+import io.crysknife.ui.databinding.api.StateSync;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.client.annotation.EventHandler;
 import io.crysknife.ui.templates.client.annotation.ForEvent;
@@ -109,6 +110,34 @@ public class DataBindingPage implements IsElement<HTMLDivElement> {
   @DataField
   @Bound(property = "permissions")
   HTMLSelectElement permissionsSelect;
+
+  @Inject
+  @DataField
+  @Bound(property = "bio", onKeyUp = false)
+  HTMLInputElement bioOnChange;
+
+  @Inject
+  @DataField
+  @Bound(property = "birthday")
+  HTMLInputElement birthdayInput;
+
+  @Inject
+  @DataField
+  @Bound(property = "birthday")
+  @Named("span")
+  HTMLElement birthdayLabel;
+
+  @Inject
+  @DataField
+  HTMLButtonElement pauseBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement resumeBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement resumeFromUiBtn;
 
   @DataField
   @Bound(property = "age")
@@ -213,6 +242,23 @@ public class DataBindingPage implements IsElement<HTMLDivElement> {
     profile.getTags().add("b");
     profile.getPermissions().add(Role.USER);
     binder.setModel(profile);
+    render();
+  }
+
+  @EventHandler("pauseBtn")
+  void onPause(@ForEvent("click") MouseEvent e) {
+    binder.pause();
+  }
+
+  @EventHandler("resumeBtn")
+  void onResume(@ForEvent("click") MouseEvent e) {
+    binder.resume();
+    render();
+  }
+
+  @EventHandler("resumeFromUiBtn")
+  void onResumeFromUi(@ForEvent("click") MouseEvent e) {
+    binder.resume(StateSync.FROM_UI);
     render();
   }
 
