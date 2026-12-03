@@ -46,4 +46,14 @@ public class ContextualTypeProviderTest extends AbstractTest {
     assertEquals(holder.getMyIOCSingletonBean2().unique, holder.getMyIOCSingletonBean().unique);
 
   }
+
+  @Test
+  public void testQualifiersArePassedToProvider() {
+    org.treblereel.providers.contextualtypeprovider.NamedThingHolder holder = app.beanManager
+        .lookupBean(org.treblereel.providers.contextualtypeprovider.NamedThingHolder.class)
+        .getInstance();
+
+    assertEquals("first", holder.first.name);
+    assertEquals(null, holder.plain.name);
+  }
 }

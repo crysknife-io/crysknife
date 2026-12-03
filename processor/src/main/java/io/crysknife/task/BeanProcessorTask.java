@@ -267,6 +267,16 @@ public class BeanProcessorTask implements Task {
           continue;
         }
 
+        // Case 1b: a type provided by an @IOCProvider. Its qualifiers are passed to the provider
+        // as arguments (ContextualTypeProvider.provide), so they select nothing among beans.
+        BeanDefinition provided = iocContext.getBeans().get(beanTypeMirror);
+        if (provided != null && provided.getIocGenerator()
+            .filter(IOCProviderTask.ProviderStatelessIOCGenerator.class::isInstance).isPresent()) {
+          point.setImplementation(provided);
+          definition.getDependencies().add(provided);
+          continue;
+        }
+
         // Case 2: qualified concrete type, qualifiers must match (CDI typesafe resolution)
         if (oracle.isQualifiedConcreteInjectionPoint(point)) {
           Set<BeanDefinition> candidates = oracle.resolveQualifiedConcrete(point);

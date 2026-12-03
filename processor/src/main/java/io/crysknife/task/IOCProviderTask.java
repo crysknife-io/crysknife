@@ -124,7 +124,8 @@ public class IOCProviderTask implements Task {
                 context.getGenerationContext().getTypes().erasure(iface));
     }
 
-    private class ProviderStatelessIOCGenerator
+    /** Generates the lookup of a type provided by an {@code @IOCProvider}. */
+    class ProviderStatelessIOCGenerator
             extends IOCGenerator<io.crysknife.definition.BeanDefinition> {
 
         private final TypeElement type;
