@@ -24,9 +24,10 @@ import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
 
 /**
- * Unbinds every injected {@code DataBinder} when the bean that holds it is destroyed. Binders
- * listen to proxies shared by all binders of the same object, so a binder left bound would keep
- * listening, and stay reachable, after its owner is gone.
+ * Handles injected databinding fields: unbinds every injected {@code DataBinder} when the bean
+ * that holds it is destroyed (binders listen to proxies shared by all binders of the same object,
+ * so a binder left bound would keep listening, and stay reachable, after its owner is gone), and
+ * checks the row type of every injected {@code ComponentList}.
  *
  * @author Dmitrii Tikhomirov
  */
@@ -51,6 +52,11 @@ public class DataBinderDestroyDecorator extends IOCGenerator<VariableDefinition>
     }
     String type = iocContext.getGenerationContext().getTypes()
         .erasure(field.getVariableElement().asType()).toString();
+    if (ComponentListRows.COMPONENT_LIST.equals(type)) {
+      ComponentListRows.validateRowType(iocContext.getGenerationContext().getTypes(),
+          iocContext.getGenerationContext().getElements(), field.getVariableElement(),
+          field.getEnclosingBeanDefinition().getQualifiedName());
+    }
     if (DATA_BINDER.equals(type)) {
       String name = field.getVariableElement().getSimpleName().toString();
       classMetaInfo.addToOnDestroy(() -> "instance." + name + ".unbind();");

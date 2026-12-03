@@ -98,16 +98,60 @@ public final class ListRows<M, R> {
       }
     }
 
-    // 4. move or insert only the rows that are not where the target order wants them
-    for (int i = 0; i < target.size(); i++) {
-      Entry<R> expected = target.get(i);
-      Entry<R> actual = i < entries.size() ? entries.get(i) : null;
-      if (actual != expected) {
-        container.insertBefore(expected.row, actual == null ? null : actual.row);
-        entries.remove(expected);
-        entries.add(i, expected);
+    // 4. keep the longest run of rows already in target order, move or insert only the others
+    Map<Entry<R>, Integer> position = new IdentityHashMap<>();
+    for (int i = 0; i < entries.size(); i++) {
+      position.put(entries.get(i), i);
+    }
+    boolean[] stable = stableRows(target, position);
+    Entry<R> anchor = null;
+    for (int i = target.size() - 1; i >= 0; i--) {
+      Entry<R> entry = target.get(i);
+      if (!stable[i]) {
+        container.insertBefore(entry.row, anchor == null ? null : anchor.row);
+      }
+      anchor = entry;
+    }
+    entries.clear();
+    entries.addAll(target);
+  }
+
+  /**
+   * Marks the target rows that form a longest increasing subsequence of current positions: they are
+   * already in the right relative order and need not move. New rows (no position) are never stable.
+   */
+  private static <R> boolean[] stableRows(List<Entry<R>> target, Map<Entry<R>, Integer> position) {
+    int n = target.size();
+    int[] tails = new int[n];
+    int[] previous = new int[n];
+    int length = 0;
+    for (int i = 0; i < n; i++) {
+      Integer pos = position.get(target.get(i));
+      previous[i] = -1;
+      if (pos == null) {
+        continue;
+      }
+      int low = 0;
+      int high = length;
+      while (low < high) {
+        int mid = (low + high) >>> 1;
+        if (position.get(target.get(tails[mid])) < pos) {
+          low = mid + 1;
+        } else {
+          high = mid;
+        }
+      }
+      previous[i] = low > 0 ? tails[low - 1] : -1;
+      tails[low] = i;
+      if (low == length) {
+        length++;
       }
     }
+    boolean[] stable = new boolean[n];
+    for (int i = length > 0 ? tails[length - 1] : -1; i >= 0; i = previous[i]) {
+      stable[i] = true;
+    }
+    return stable;
   }
 
   /** The rows in container order. */

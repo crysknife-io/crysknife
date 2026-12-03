@@ -145,6 +145,11 @@ public class IOCProviderTask implements Task {
 
         }
 
+        /** Whether the provider receives the injection point's qualifiers (ContextualTypeProvider). */
+        boolean receivesQualifiers() {
+            return isContextualTypeProvider(iface);
+        }
+
         @Override
         public String generateBeanLookupCall(InjectableVariableDefinition fieldPoint) {
             if (isProvider(iface)) {

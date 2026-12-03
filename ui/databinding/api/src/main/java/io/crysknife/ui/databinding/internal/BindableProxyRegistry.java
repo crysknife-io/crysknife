@@ -68,6 +68,10 @@ public final class BindableProxyRegistry {
    * @throws IllegalArgumentException if no proxy is generated for the object's class
    */
   public static <T> BindableProxy<T> proxyFor(T rawOrProxy) {
+    if (!(rawOrProxy instanceof BindableProxy)) {
+      // fail for a non-bindable class even if a superclass factory created its proxy earlier
+      lookup(rawOrProxy.getClass());
+    }
     return proxyFor(rawOrProxy, rawOrProxy.getClass());
   }
 

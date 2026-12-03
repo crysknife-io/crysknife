@@ -267,11 +267,15 @@ public class BeanProcessorTask implements Task {
           continue;
         }
 
-        // Case 1b: a type provided by an @IOCProvider. Its qualifiers are passed to the provider
-        // as arguments (ContextualTypeProvider.provide), so they select nothing among beans.
+        // Case 1b: a type provided by a ContextualTypeProvider. Its qualifiers are passed to the
+        // provider as arguments (ContextualTypeProvider.provide), so they select nothing among
+        // beans. A plain Provider<T> receives no qualifiers and keeps the resolution below.
         BeanDefinition provided = iocContext.getBeans().get(beanTypeMirror);
         if (provided != null && provided.getIocGenerator()
-            .filter(IOCProviderTask.ProviderStatelessIOCGenerator.class::isInstance).isPresent()) {
+            .filter(IOCProviderTask.ProviderStatelessIOCGenerator.class::isInstance)
+            .map(IOCProviderTask.ProviderStatelessIOCGenerator.class::cast)
+            .filter(IOCProviderTask.ProviderStatelessIOCGenerator::receivesQualifiers)
+            .isPresent()) {
           point.setImplementation(provided);
           definition.getDependencies().add(provided);
           continue;

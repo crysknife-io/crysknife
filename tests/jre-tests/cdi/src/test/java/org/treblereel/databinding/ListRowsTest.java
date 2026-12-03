@@ -121,6 +121,37 @@ public class ListRowsTest extends AbstractTest {
   }
 
   @Test
+  public void testRotationMovesOnlyOneRow() {
+    rows.setItems(Arrays.asList("a", "b", "c"));
+    ops.clear();
+
+    rows.setItems(Arrays.asList("b", "c", "a"));
+
+    assertEquals(Arrays.asList("insert a"), ops);
+    assertEquals(Arrays.asList("b", "c", "a"), items());
+  }
+
+  @Test
+  public void testMovingOneRowAcrossTheListMovesOnlyThatRow() {
+    rows.setItems(Arrays.asList("a", "b", "c", "d", "e"));
+    ops.clear();
+
+    rows.setItems(Arrays.asList("b", "c", "d", "e", "a"));
+
+    assertEquals(Arrays.asList("insert a"), ops);
+    assertEquals(Arrays.asList("b", "c", "d", "e", "a"), items());
+  }
+
+  @Test
+  public void testReverseKeepsOrderCorrect() {
+    rows.setItems(Arrays.asList("a", "b", "c", "d"));
+
+    rows.setItems(Arrays.asList("d", "c", "b", "a"));
+
+    assertEquals(Arrays.asList("d", "c", "b", "a"), items());
+  }
+
+  @Test
   public void testDuplicateItemsGetOwnRows() {
     String shared = new String("x");
     rows.setItems(Arrays.asList(shared, shared));

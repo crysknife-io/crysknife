@@ -73,7 +73,8 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     boolean isListComponent = isComponentList
         || isAssignableTo(erasedFieldType, "io.crysknife.ui.databinding.api.ListComponent");
     if (isComponentList) {
-      validateRowType(element, fieldName, parentBean);
+      ComponentListRows.validateRowType(types, elements, element,
+          parentBean.getQualifiedName().toString());
     }
 
     if (!isListComponent && !isAssignableTo(erasedFieldType, "elemental2.dom.HTMLElement")
@@ -122,33 +123,6 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     }
 
     // the binder is unbound on destroy by DataBinderDestroyDecorator
-  }
-
-  /**
-   * A ComponentList creates one row per item, so its row type must be {@code @Dependent}: a
-   * normal-scoped or singleton bean would be one instance shared by every row.
-   */
-  private void validateRowType(VariableElement field, String fieldName, BeanDefinition bean) {
-    if (field.asType().getKind() != TypeKind.DECLARED) {
-      return;
-    }
-    List<? extends TypeMirror> args = MoreTypes.asDeclared(field.asType()).getTypeArguments();
-    if (args.size() != 2 || args.get(1).getKind() != TypeKind.DECLARED) {
-      throw new GenerationException("@Bound ComponentList field '" + fieldName + "' in "
-          + bean.getQualifiedName() + " must declare its item and row types,"
-          + " e.g. ComponentList<Person, PersonRow>");
-    }
-    TypeElement row = MoreTypes.asTypeElement(args.get(1));
-    for (String scope : new String[] {"jakarta.inject.Singleton",
-        "jakarta.enterprise.context.ApplicationScoped"}) {
-      TypeElement annotation = elements.getTypeElement(scope);
-      if (annotation != null && row.getAnnotationMirrors().stream().anyMatch(
-          m -> types.isSameType(m.getAnnotationType(), annotation.asType()))) {
-        throw new GenerationException("@Bound ComponentList field '" + fieldName + "' in "
-            + bean.getQualifiedName() + ": row type " + row.getQualifiedName()
-            + " must be @Dependent, one instance per row, not @" + annotation.getSimpleName());
-      }
-    }
   }
 
   private boolean isAssignableTo(TypeMirror type, String qualifiedName) {

@@ -121,4 +121,14 @@ public class FinalReviewFixesTest extends AbstractTest {
 
     assertEquals("Second", input.value);
   }
+
+  // --- proxyFor of a non-bindable subclass does not depend on earlier calls ---
+
+  @Test(expected = IllegalArgumentException.class)
+  public void testForModelOfNonBindableSubclassThrowsEvenIfProxyWasCreatedBefore() {
+    SpecialUser user = new SpecialUser();
+    DataBinder.forType(UserModel.class).setModel(user);
+
+    DataBinder.forModel(user);
+  }
 }
