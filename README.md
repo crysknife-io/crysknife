@@ -554,6 +554,8 @@ private PaymentService paymentService;  // PayPalPaymentService will be injected
 
 This mechanism allows for a great deal of flexibility, enabling you to switch implementations in a type-safe and configuration-driven manner, which can be very handy in a variety of situations such as testing, different deployment scenarios, etc.
 
+**Note:** unlike Jakarta CDI, an `@Alternative` is always enabled: it needs neither `@Priority` nor `beans.xml`, and it replaces the other implementations wherever its type is injected. To switch back, remove the annotation or exclude the class from the build.
+
 ### 2.5.5 @Default
 
 The @Default annotation is a built-in qualifier that gets implicitly applied to all beans if no other qualifier is specified. This annotation marks a bean as the default implementation for a certain type, making it the implementation that gets injected when no other qualifier is used at an injection point.
