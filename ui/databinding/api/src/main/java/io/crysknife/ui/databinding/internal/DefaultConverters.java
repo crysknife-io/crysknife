@@ -83,10 +83,15 @@ public final class DefaultConverters {
         }
       };
     }
-    if (type.isEnum()) {
-      return new EnumConverter(type);
-    }
     return null;
+  }
+
+  /**
+   * Returns the converter for an enum property. The constants are passed in (the generated proxy
+   * uses {@code values()}) because J2CL does not support {@code Enum.valueOf(Class, String)}.
+   */
+  public static Converter<?, ?> forEnum(Enum<?>[] constants) {
+    return new EnumConverter(constants);
   }
 
   private static class ParsingConverter implements Converter<Object, Object> {
@@ -119,9 +124,15 @@ public final class DefaultConverters {
 
   private static final class EnumConverter extends ParsingConverter {
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    EnumConverter(Class<?> enumType) {
-      super(name -> Enum.valueOf((Class) enumType, name), null);
+    EnumConverter(Enum<?>[] constants) {
+      super(name -> {
+        for (Enum<?> constant : constants) {
+          if (constant.name().equals(name)) {
+            return constant;
+          }
+        }
+        throw new IllegalArgumentException("No enum constant " + name);
+      }, null);
     }
 
     @Override

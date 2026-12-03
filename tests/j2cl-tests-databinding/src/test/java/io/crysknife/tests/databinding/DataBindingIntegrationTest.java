@@ -1,0 +1,278 @@
+/*
+ * Copyright © 2026 Treblereel
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
+package io.crysknife.tests.databinding;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.Select;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Runs the data binding subsystem in a real browser, compiled by J2CL with ADVANCED optimizations:
+ * real DOM events, element accessors, converters, nested paths, list rendering, business methods
+ * and collection properties.
+ */
+public class DataBindingIntegrationTest {
+
+  // Field order of Profile.summary(): name|age|active|role|bio|city|tags|labels|scores
+  private static final int NAME = 0;
+  private static final int AGE = 1;
+  private static final int ACTIVE = 2;
+  private static final int ROLE = 3;
+  private static final int BIO = 4;
+  private static final int CITY = 5;
+  private static final int TAGS = 6;
+  private static final int LABELS = 7;
+  private static final int SCORES = 8;
+
+  private static ChromeDriver driver;
+  private static HttpServer server;
+  private static String baseUrl;
+
+  @BeforeAll
+  static void setup() throws IOException {
+    Path nested =
+        Path.of("target/gwt/launcherDir/j2cl-tests-databinding/j2cl-tests-databinding")
+            .toAbsolutePath();
+    Path flat = Path.of("target/gwt/launcherDir/j2cl-tests-databinding").toAbsolutePath();
+    Path webappDir = Files.exists(nested) ? nested : flat;
+    assertTrue(Files.exists(webappDir), "J2CL output not found — run 'mvn clean install' first");
+
+    server = HttpServer.create(new InetSocketAddress(0), 0);
+    server.createContext("/", exchange -> {
+      String path = exchange.getRequestURI().getPath();
+      if (path.equals("/")) {
+        path = "/index.html";
+      }
+      Path file = webappDir.resolve(path.substring(1));
+      if (Files.exists(file) && !Files.isDirectory(file)) {
+        byte[] data = Files.readAllBytes(file);
+        exchange.getResponseHeaders().set("Content-Type", guessContentType(path));
+        exchange.sendResponseHeaders(200, data.length);
+        try (OutputStream os = exchange.getResponseBody()) {
+          os.write(data);
+        }
+      } else {
+        exchange.sendResponseHeaders(404, -1);
+      }
+    });
+    server.start();
+    baseUrl = "http://localhost:" + server.getAddress().getPort();
+
+    ChromeOptions options = new ChromeOptions();
+    options.addArguments("--headless=new", "--window-size=1920,1200", "--no-sandbox",
+        "--disable-dev-shm-usage", "--disable-gpu");
+    driver = new ChromeDriver(options);
+    driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(30));
+  }
+
+  @AfterAll
+  static void tearDown() {
+    if (driver != null) {
+      driver.quit();
+    }
+    if (server != null) {
+      server.stop(0);
+    }
+  }
+
+  @BeforeEach
+  void loadPage() {
+    driver.get(baseUrl);
+    try {
+      new WebDriverWait(driver, Duration.ofSeconds(10))
+          .until(ExpectedConditions.presenceOfElementLocated(By.id("databinding-page")));
+    } catch (RuntimeException e) {
+      throw new RuntimeException("Page did not render. JS errors: "
+          + ((JavascriptExecutor) driver).executeScript(
+              "return window.__jsErrors ? window.__jsErrors.join('\\n') : 'n/a'"), e);
+    }
+  }
+
+  // ==================== element binding ====================
+
+  @Test
+  void testTypingUpdatesModelAndOtherElementsOfTheProperty() {
+    el("name-input").sendKeys("Ann");
+
+    assertEquals("Ann", state(NAME));
+    assertEquals("Ann", value("name-input-2"));
+    assertEquals("Ann", el("name-label").getText());
+  }
+
+  @Test
+  void testNumberInputIsConvertedAndInvalidInputIgnored() {
+    assertEquals("0", value("age-input"));
+    assertEquals("age: 0", el("age-label").getText());
+
+    WebElement age = el("age-input");
+    age.clear();
+    age.sendKeys("42");
+    assertEquals("42", state(AGE));
+    assertEquals("age: 42", el("age-label").getText());
+
+    age.sendKeys("x");
+    assertEquals("42", state(AGE));
+  }
+
+  @Test
+  void testCheckboxBinding() {
+    el("active-checkbox").click();
+    assertEquals("true", state(ACTIVE));
+
+    el("active-checkbox").click();
+    assertEquals("false", state(ACTIVE));
+  }
+
+  @Test
+  void testSelectBoundToEnum() {
+    new Select(el("role-select")).selectByValue("USER");
+    assertEquals("USER", state(ROLE));
+
+    new Select(el("role-select")).selectByValue("");
+    assertEquals("null", state(ROLE));
+  }
+
+  @Test
+  void testTextareaBinding() {
+    el("bio-area").sendKeys("hello");
+    assertEquals("hello", state(BIO));
+  }
+
+  @Test
+  void testNestedPathFollowsReplacedBean() {
+    el("city-input").sendKeys("Paris");
+    assertEquals("Paris", state(CITY));
+
+    el("replace-address-btn").click();
+    assertEquals("Replaced City", value("city-input"));
+
+    el("city-input").sendKeys("!");
+    assertEquals("Replaced City!", state(CITY));
+  }
+
+  // ==================== business methods and collections ====================
+
+  @Test
+  void testBusinessMethodUpdatesElementsAndFiresEvent() {
+    el("rename-btn").click();
+
+    assertEquals("Renamed", value("name-input"));
+    assertEquals("Renamed", el("name-label").getText());
+    assertEquals("name", el("events").getText());
+  }
+
+  @Test
+  void testBusinessMethodMutatingListRendersItems() {
+    el("add-tag-btn").click();
+    el("add-tag-btn").click();
+
+    assertEquals(List.of("tag1", "tag2"), listItems());
+    assertEquals("[tag1, tag2]", state(TAGS));
+  }
+
+  @Test
+  void testSetMutationThroughGetterFiresEvent() {
+    el("add-label-btn").click();
+
+    assertEquals("1", state(LABELS));
+    assertEquals("labels", el("events").getText());
+  }
+
+  @Test
+  void testMapMergeThroughGetterFiresEvent() {
+    el("put-score-btn").click();
+    el("put-score-btn").click();
+
+    assertEquals("{score=2}", state(SCORES));
+    assertEquals("scores,scores", el("events").getText());
+  }
+
+  // ==================== setModel ====================
+
+  @Test
+  void testSetModelUpdatesEveryElementAndKeepsBindingsLive() {
+    el("load-btn").click();
+
+    assertEquals("Loaded", value("name-input"));
+    assertEquals("30", value("age-input"));
+    assertEquals("age: 30", el("age-label").getText());
+    assertTrue(el("active-checkbox").isSelected());
+    assertEquals("USER", value("role-select"));
+    assertEquals("Loaded bio", value("bio-area"));
+    assertEquals("Loaded City", value("city-input"));
+    assertEquals(List.of("a", "b"), listItems());
+
+    el("reset-events-btn").click();
+    el("name-input").sendKeys("!");
+    el("add-tag-btn").click();
+    assertEquals("Loaded!", state(NAME));
+    assertEquals(List.of("a", "b", "tag1"), listItems());
+    assertFalse(el("events").getText().isEmpty());
+  }
+
+  // ==================== helpers ====================
+
+  private static WebElement el(String id) {
+    return driver.findElement(By.id(id));
+  }
+
+  private static String value(String id) {
+    return el(id).getAttribute("value");
+  }
+
+  private static String state(int field) {
+    return el("state").getText().split("\\|", -1)[field];
+  }
+
+  private static List<String> listItems() {
+    return el("tags-list").findElements(By.tagName("li")).stream().map(WebElement::getText)
+        .collect(Collectors.toList());
+  }
+
+  private static String guessContentType(String path) {
+    if (path.endsWith(".html")) {
+      return "text/html; charset=utf-8";
+    }
+    if (path.endsWith(".js")) {
+      return "application/javascript";
+    }
+    if (path.endsWith(".css")) {
+      return "text/css";
+    }
+    return "application/octet-stream";
+  }
+}

@@ -1,0 +1,209 @@
+/*
+ * Copyright © 2026 Treblereel
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
+package io.crysknife.tests.databinding;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
+import jakarta.inject.Singleton;
+
+import elemental2.dom.HTMLButtonElement;
+import elemental2.dom.HTMLDivElement;
+import elemental2.dom.HTMLElement;
+import elemental2.dom.HTMLInputElement;
+import elemental2.dom.HTMLSelectElement;
+import elemental2.dom.HTMLTextAreaElement;
+import elemental2.dom.MouseEvent;
+import io.crysknife.client.IsElement;
+import io.crysknife.ui.databinding.annotation.Bound;
+import io.crysknife.ui.databinding.api.DataBinder;
+import io.crysknife.ui.databinding.api.ListComponent;
+import io.crysknife.ui.templates.client.annotation.DataField;
+import io.crysknife.ui.templates.client.annotation.EventHandler;
+import io.crysknife.ui.templates.client.annotation.ForEvent;
+import io.crysknife.ui.templates.client.annotation.Templated;
+
+@Singleton
+@Templated
+public class DataBindingPage implements IsElement<HTMLDivElement> {
+
+  @Inject
+  @DataField
+  HTMLDivElement root;
+
+  @Inject
+  DataBinder<Profile> binder;
+
+  @Inject
+  @DataField
+  @Bound(property = "name")
+  HTMLInputElement nameInput;
+
+  @Inject
+  @DataField
+  @Bound(property = "name")
+  HTMLInputElement nameInput2;
+
+  @Inject
+  @DataField
+  @Bound(property = "name")
+  @Named("span")
+  HTMLElement nameLabel;
+
+  @Inject
+  @DataField
+  @Bound(property = "age")
+  HTMLInputElement ageInput;
+
+  @Inject
+  @DataField
+  @Bound(property = "age", converter = AgeLabelConverter.class)
+  @Named("span")
+  HTMLElement ageLabel;
+
+  @Inject
+  @DataField
+  @Bound(property = "active")
+  HTMLInputElement activeCheckbox;
+
+  @Inject
+  @DataField
+  @Bound(property = "role")
+  HTMLSelectElement roleSelect;
+
+  @Inject
+  @DataField
+  @Bound(property = "bio")
+  HTMLTextAreaElement bioArea;
+
+  @Inject
+  @DataField
+  @Bound(property = "address.city")
+  HTMLInputElement cityInput;
+
+  @DataField
+  @Bound(property = "tags")
+  ListComponent<String> tagsList = ListComponent.simple("ul", "li");
+
+  @Inject
+  @DataField
+  @Named("pre")
+  HTMLElement state;
+
+  @Inject
+  @DataField
+  @Named("pre")
+  HTMLElement events;
+
+  @Inject
+  @DataField
+  HTMLButtonElement renameBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement addTagBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement addLabelBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement putScoreBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement replaceAddressBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement loadBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement resetEventsBtn;
+
+  private final List<String> received = new ArrayList<>();
+  private int counter;
+
+  @PostConstruct
+  void init() {
+    binder.addPropertyChangeHandler(e -> {
+      received.add(e.getPropertyName());
+      render();
+    });
+    render();
+  }
+
+  private void render() {
+    state.textContent = binder.getModel().summary();
+    events.textContent = String.join(",", received);
+  }
+
+  @EventHandler("renameBtn")
+  void onRename(@ForEvent("click") MouseEvent e) {
+    binder.getModel().rename("Renamed");
+  }
+
+  @EventHandler("addTagBtn")
+  void onAddTag(@ForEvent("click") MouseEvent e) {
+    binder.getModel().addTag("tag" + (++counter));
+  }
+
+  @EventHandler("addLabelBtn")
+  void onAddLabel(@ForEvent("click") MouseEvent e) {
+    binder.getModel().getLabels().add("label" + (++counter));
+  }
+
+  @EventHandler("putScoreBtn")
+  void onPutScore(@ForEvent("click") MouseEvent e) {
+    binder.getModel().getScores().merge("score", 1, Integer::sum);
+  }
+
+  @EventHandler("replaceAddressBtn")
+  void onReplaceAddress(@ForEvent("click") MouseEvent e) {
+    Address address = new Address();
+    address.setCity("Replaced City");
+    binder.getModel().setAddress(address);
+  }
+
+  @EventHandler("loadBtn")
+  void onLoad(@ForEvent("click") MouseEvent e) {
+    Profile profile = new Profile();
+    profile.setName("Loaded");
+    profile.setAge(30);
+    profile.setActive(true);
+    profile.setRole(Role.USER);
+    profile.setBio("Loaded bio");
+    profile.getAddress().setCity("Loaded City");
+    profile.getTags().add("a");
+    profile.getTags().add("b");
+    binder.setModel(profile);
+    render();
+  }
+
+  @EventHandler("resetEventsBtn")
+  void onResetEvents(@ForEvent("click") MouseEvent e) {
+    received.clear();
+    render();
+  }
+
+  @Override
+  public HTMLDivElement getElement() {
+    return root;
+  }
+}

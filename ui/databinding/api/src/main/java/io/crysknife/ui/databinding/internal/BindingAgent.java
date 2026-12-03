@@ -79,8 +79,13 @@ public class BindingAgent {
    */
   public void bind(HTMLElement element, String property, Converter<?, ?> converter,
       ElementAccessor accessor) {
-    Converter<?, ?> effective =
-        converter != null ? converter : DefaultConverters.forType(proxy.getPropertyType(property));
+    Converter<?, ?> effective = converter;
+    if (effective == null) {
+      effective = proxy.getDefaultConverter(property);
+    }
+    if (effective == null) {
+      effective = DefaultConverters.forType(proxy.getPropertyType(property));
+    }
     Binding binding = new Binding(element, property, accessor, effective);
     bindings.computeIfAbsent(property, k -> new ArrayList<>()).add(binding);
 

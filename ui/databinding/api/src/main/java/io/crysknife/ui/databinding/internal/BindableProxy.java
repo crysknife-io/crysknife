@@ -40,4 +40,14 @@ public interface BindableProxy<T> {
   default Class<?> getPropertyType(String propertyPath) {
     return null;
   }
+
+  /**
+   * Returns a default converter that needs compile-time knowledge of the property type (enums),
+   * resolving dot-notation paths, or {@code null}. Other default converters are chosen from
+   * {@link #getPropertyType(String)}.
+   */
+  default io.crysknife.ui.databinding.api.Converter<?, ?> getDefaultConverter(
+      String propertyPath) {
+    return null;
+  }
 }

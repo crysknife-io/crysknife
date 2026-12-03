@@ -262,6 +262,29 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         return bindablePropertyType(propertyPath);
     }
 
+    public static io.crysknife.ui.databinding.api.Converter<?, ?> bindableDefaultConverter(String propertyPath) {
+        int dot = propertyPath.indexOf('.');
+        String head = dot < 0 ? propertyPath : propertyPath.substring(0, dot);
+        switch (head) {
+<#list properties as prop>
+<#if prop.bindable>
+            case "${prop.name}":
+                return dot < 0 ? null : ${prop.proxyType?no_esc}.bindableDefaultConverter(propertyPath.substring(dot + 1));
+<#elseif prop.enumType>
+            case "${prop.name}":
+                return dot < 0 ? io.crysknife.ui.databinding.internal.DefaultConverters.forEnum(${prop.typeLiteral?no_esc}.values()) : null;
+</#if>
+</#list>
+            default:
+                return null;
+        }
+    }
+
+    @Override
+    public io.crysknife.ui.databinding.api.Converter<?, ?> getDefaultConverter(String propertyPath) {
+        return bindableDefaultConverter(propertyPath);
+    }
+
     @Override
     @SuppressWarnings("unchecked")
     public void setPropertyValue(String propertyName, Object value) {

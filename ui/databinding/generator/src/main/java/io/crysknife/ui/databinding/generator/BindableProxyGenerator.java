@@ -223,6 +223,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         String observable = null;
         boolean isCollection = false;
         boolean isMap = false;
+        boolean isEnum = false;
         TypeMirror erasedType = types.erasure(propType);
         if (erasedType.getKind() == TypeKind.DECLARED) {
           TypeElement propTypeElement = MoreTypes.asTypeElement(erasedType);
@@ -231,6 +232,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
             proxyType = proxyName(propTypeElement);
           }
           String qualified = propTypeElement.getQualifiedName().toString();
+          isEnum = propTypeElement.getKind() == javax.lang.model.element.ElementKind.ENUM;
           isList = qualified.equals("java.util.List");
           observable = OBSERVABLE_WRAPPERS.get(qualified);
           isCollection = types.isAssignable(erasedType, erasure("java.util.Collection"));
@@ -247,7 +249,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
 
         properties
             .add(new PropertyInfo(propName, typeStr, typeLiteral, proxyType, getterName,
-                capitalizedName, isBindable, isList, observable, isCollection, isMap));
+                capitalizedName, isBindable, isList, observable, isCollection, isMap, isEnum));
       }
     }
 
@@ -321,10 +323,11 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     private final String observable;
     private final boolean collection;
     private final boolean map;
+    private final boolean enumType;
 
     public PropertyInfo(String name, String type, String typeLiteral, String proxyType,
         String getterName, String capitalizedName, boolean bindable, boolean list,
-        String observable, boolean collection, boolean map) {
+        String observable, boolean collection, boolean map, boolean enumType) {
       this.name = name;
       this.type = type;
       this.typeLiteral = typeLiteral;
@@ -336,6 +339,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
       this.observable = observable;
       this.collection = collection;
       this.map = map;
+      this.enumType = enumType;
     }
 
     public String getName() {
@@ -392,6 +396,11 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     /** Whether the property type is a {@code java.util.Map}. */
     public boolean isMap() {
       return map;
+    }
+
+    /** Whether the property type is an enum. */
+    public boolean isEnumType() {
+      return enumType;
     }
   }
 }
