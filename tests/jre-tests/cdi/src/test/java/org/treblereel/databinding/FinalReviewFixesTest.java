@@ -131,4 +131,52 @@ public class FinalReviewFixesTest extends AbstractTest {
 
     DataBinder.forModel(user);
   }
+
+  // --- several list components on one property ---
+
+  @Test
+  public void testTwoListComponentsOnSamePropertyBothFollowTheList() {
+    Team team = new Team();
+    DataBinder<Team> binder = DataBinder.forModel(team);
+    TestListComponent first = new TestListComponent();
+    TestListComponent second = new TestListComponent();
+    binder.getAgent().bindList(first, "members");
+    binder.getAgent().bindList(second, "members");
+
+    binder.getModel().getMembers().add(new Person());
+
+    assertEquals(1, first.elements.size());
+    assertEquals(1, second.elements.size());
+  }
+
+  @Test
+  public void testUnbindReleasesEveryListComponentOfTheProperty() {
+    Person person = new Person();
+    Team team = new Team();
+    team.getMembers().add(person);
+    DataBinder<Team> binder = DataBinder.forModel(team);
+    TestListComponent first = new TestListComponent();
+    TestListComponent second = new TestListComponent();
+    binder.getAgent().bindList(first, "members");
+    binder.getAgent().bindList(second, "members");
+
+    binder.unbind("members");
+
+    assertEquals(0, first.elements.size());
+    assertEquals(0, second.elements.size());
+  }
+
+  @Test
+  public void testSetModelFromUiShowsTheNewModelsList() {
+    DataBinder<Team> binder = DataBinder.forModel(new Team());
+    TestListComponent list = new TestListComponent();
+    binder.getAgent().bindList(list, "members");
+    Team other = new Team();
+    other.getMembers().add(new Person());
+    other.getMembers().add(new Person());
+
+    binder.setModel(other, io.crysknife.ui.databinding.api.StateSync.FROM_UI);
+
+    assertEquals(2, list.elements.size());
+  }
 }

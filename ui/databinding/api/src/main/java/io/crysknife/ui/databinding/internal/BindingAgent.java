@@ -55,7 +55,8 @@ public class BindingAgent implements PropertyListener {
   private final List<HandlerRegistration> globalHandlers = new ArrayList<>();
   private final Map<String, List<HandlerRegistration>> propertyHandlers = new HashMap<>();
   private final Map<String, List<HandlerRegistration>> internalHandlers = new HashMap<>();
-  private final Map<String, ListTarget<?>> listBindings = new HashMap<>();
+  /** The list components of each property; several may show the same list. */
+  private final Map<String, List<ListTarget<?>>> listBindings = new HashMap<>();
 
   /** The binding whose element is currently pushing its value into the model, if any. */
   private boolean paused;
@@ -164,7 +165,7 @@ public class BindingAgent implements PropertyListener {
    */
   public void bindList(ListTarget<?> component, String property) {
     ensureAttached();
-    listBindings.put(property, component);
+    listBindings.computeIfAbsent(property, k -> new ArrayList<>()).add(component);
     watchPathIfNested(property);
     updateListComponent(property);
   }
@@ -184,9 +185,11 @@ public class BindingAgent implements PropertyListener {
     if (watcher != null) {
       watcher.dispose();
     }
-    ListTarget<?> target = listBindings.remove(property);
-    if (target != null) {
-      target.unbound();
+    List<ListTarget<?>> targets = listBindings.remove(property);
+    if (targets != null) {
+      for (ListTarget<?> target : targets) {
+        target.unbound();
+      }
     }
     propertyHandlers.remove(property);
   }
@@ -204,10 +207,13 @@ public class BindingAgent implements PropertyListener {
     }
     pathWatchers.clear();
 
-    for (ListTarget<?> target : new ArrayList<>(listBindings.values())) {
-      target.unbound();
-    }
+    List<List<ListTarget<?>>> allTargets = new ArrayList<>(listBindings.values());
     listBindings.clear();
+    for (List<ListTarget<?>> targets : allTargets) {
+      for (ListTarget<?> target : targets) {
+        target.unbound();
+      }
+    }
 
     globalHandlers.clear();
     propertyHandlers.clear();
@@ -251,7 +257,8 @@ public class BindingAgent implements PropertyListener {
    */
   /**
    * Copies the value of every two-way element into the model, as if the user had just entered it.
-   * Elements without a value (unchecked radio buttons) and invalid input are skipped.
+   * Elements without a value (unchecked radio buttons) and invalid input are skipped. List
+   * components show the model's list.
    */
   public void updateModelFromElements() {
     refreshPathWatchers();
@@ -265,6 +272,10 @@ public class BindingAgent implements PropertyListener {
           onElementChanged(binding);
         }
       }
+    }
+    // a list cannot be copied from the UI: list components show the model's list
+    for (String property : new ArrayList<>(listBindings.keySet())) {
+      updateListComponent(property);
     }
   }
 
@@ -393,9 +404,12 @@ public class BindingAgent implements PropertyListener {
     if (paused) {
       return;
     }
-    ListTarget component = listBindings.get(property);
-    if (component != null) {
-      Object value = resolvePropertyValue(property);
+    List<ListTarget<?>> targets = listBindings.get(property);
+    if (targets == null) {
+      return;
+    }
+    Object value = resolvePropertyValue(property);
+    for (ListTarget component : new ArrayList<>(targets)) {
       if (value instanceof List) {
         component.setItems((List) value);
       } else if (value == null) {

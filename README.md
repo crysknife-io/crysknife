@@ -1856,7 +1856,8 @@ DataBinder<Contact> b = DataBinder.forType(Contact.class);
 b.setModel(new VipContact());
 
 // Replace the model but keep what the user entered: the element values are
-// copied into the new model (unchecked radio buttons and invalid input are skipped)
+// copied into the new model (unchecked radio buttons and invalid input are skipped);
+// list components show the new model's lists
 binder.setModel(contact, StateSync.FROM_UI);
 
 // Bind / unbind programmatically
@@ -1971,6 +1972,7 @@ ComponentList<Person, PersonRow> people;
 * Rows are kept by the identity of their item. Adding, removing or reordering items creates rows only for new items, destroys only the rows of removed items (their `@PreDestroy` runs, and a `DataBinder` injected into a field of the row is unbound) and moves only rows that are out of place, so a row keeps its element, focus and input while its item stays in the list. The same object listed twice gets two rows. Unbinding the list destroys every row.
 * `setValue` receives the item's proxy. Proxies are shared: every binder of an object, and every list that contains it, uses the same proxy. So typing into a row updates the item in the outer model, and `binder.getModel().getPeople().get(0).setName("x")` updates the row.
 * A change of an item's property is not a change of the list property: handlers of `people` on the outer binder are not notified.
+* Several list components may show the same property, e.g. a `ComponentList` for editing and a `ListComponent` summary of the same items.
 * The row type must be `@Dependent` (checked at compile time for every injected or `@Bound` `ComponentList`): a singleton row would be one instance shared by all rows.
 * Reordering moves as few rows as possible: the longest run of rows already in the right order stays in place.
 * `ComponentList(HTMLElement container, Supplier<C> rowFactory, Consumer<C> rowDestroyer)` creates one programmatically; bind it with `binder.bindList(list, "people")`.
