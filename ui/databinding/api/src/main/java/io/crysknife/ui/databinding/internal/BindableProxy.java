@@ -23,7 +23,6 @@ package io.crysknife.ui.databinding.internal;
  */
 public interface BindableProxy<T> {
 
-  void setTarget(T target);
 
   T unwrap();
 

@@ -43,23 +43,26 @@ import io.crysknife.ui.databinding.internal.BindingAgent;
  */
 public class DataBinder<T> {
 
-  private final BindableProxy<T> proxy;
+  private BindableProxy<T> proxy;
+  /** The {@code @Bindable} type whose proxy factory wraps the models of this binder. */
+  private final Class<?> bindableType;
   private final BindingAgent agent;
 
-  private DataBinder(BindableProxy<T> proxy) {
+  private DataBinder(BindableProxy<T> proxy, Class<?> bindableType) {
     this.proxy = proxy;
+    this.bindableType = bindableType;
     this.agent = new BindingAgent(proxy);
   }
 
   @SuppressWarnings("unchecked")
   public static <T> DataBinder<T> forType(Class<T> modelType) {
     BindableProxy<T> proxy = (BindableProxy<T>) BindableProxyRegistry.create(modelType);
-    return new DataBinder<>(proxy);
+    return new DataBinder<>(proxy, modelType);
   }
 
   /**
-   * Creates a binder for an existing model instance. A proxy obtained from another binder is
-   * unwrapped first. The model's class itself must be {@code @Bindable}: for an instance of a
+   * Creates a binder for an existing model instance. Binders of the same object share its proxy,
+   * so they see each other's changes. The model's class itself must be {@code @Bindable}: for an instance of a
    * non-bindable subclass, use {@link #forType(Class)} with the bindable superclass and
    * {@link #setModel(Object)}.
    *
@@ -69,7 +72,7 @@ public class DataBinder<T> {
   @SuppressWarnings("unchecked")
   public static <T> DataBinder<T> forModel(T model) {
     T raw = unwrap(Objects.requireNonNull(model, "model must not be null"));
-    return new DataBinder<>((BindableProxy<T>) BindableProxyRegistry.wrap(raw));
+    return new DataBinder<>(BindableProxyRegistry.proxyFor(model), raw.getClass());
   }
 
   @SuppressWarnings("unchecked")
@@ -87,13 +90,16 @@ public class DataBinder<T> {
   }
 
   /**
-   * Replaces the model behind the binder's proxy. A proxy obtained from another binder is
-   * unwrapped first.
+   * Binds this binder to another model. Afterwards {@link #getModel()} returns the proxy of the new
+   * model (a proxy passed in is used as is): keep calling {@code getModel()} instead of holding on
+   * to an earlier result.
    *
    * @throws NullPointerException if {@code model} is {@code null}
    */
   public void setModel(T model, StateSync initialState) {
-    proxy.setTarget(unwrap(Objects.requireNonNull(model, "model must not be null")));
+    proxy = BindableProxyRegistry.proxyFor(Objects.requireNonNull(model, "model must not be null"),
+        bindableType);
+    agent.attach(proxy);
     if (initialState == StateSync.FROM_MODEL) {
       agent.updateAllElements();
     } else {

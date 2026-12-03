@@ -17,7 +17,6 @@
             Object bindable$new_${prop.name} = target.${prop.getterName}();
 <#if prop.bindable>
             if (bindable$old_${prop.name} != bindable$new_${prop.name}) {
-                _proxy_${prop.name} = null;
                 bindable$fire("${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
             }
 <#elseif prop.collection || prop.map>
@@ -52,9 +51,6 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
     private final java.util.List<PropertyListener> bindable$listeners = new java.util.ArrayList<>();
 
 <#list properties as prop>
-<#if prop.bindable>
-    private ${prop.proxyType?no_esc} _proxy_${prop.name};
-</#if>
 <#if prop.observable??>
     @SuppressWarnings({"unchecked", "rawtypes"})
     private ${prop.observable} _observable_${prop.name};
@@ -101,10 +97,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         }
         ${prop.type?no_esc} raw = target.${prop.getterName}();
         if (raw == null) return null;
-        if (_proxy_${prop.name} == null || _proxy_${prop.name}.unwrap() != raw) {
-            _proxy_${prop.name} = new ${prop.proxyType?no_esc}(raw);
-        }
-        return _proxy_${prop.name};
+        return (${prop.type?no_esc}) io.crysknife.ui.databinding.internal.BindableProxyRegistry.proxyFor(raw);
     }
 
     @Override
@@ -120,7 +113,6 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         ${prop.type?no_esc} oldValue = target.${prop.getterName}();
         target.set${prop.capitalizedName}(value);
         if (oldValue != value) {
-            _proxy_${prop.name} = null;
             bindable$fire("${prop.name}", oldValue, value);
         }
     }
@@ -220,19 +212,6 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
     }
 
 </#if>
-    @Override
-    public void setTarget(${bean} target) {
-        this.target = target;
-<#list properties as prop>
-<#if prop.bindable>
-        _proxy_${prop.name} = null;
-</#if>
-<#if prop.observable??>
-        _observable_${prop.name} = null;
-</#if>
-</#list>
-    }
-
     @Override
     public ${bean} unwrap() {
         return target;

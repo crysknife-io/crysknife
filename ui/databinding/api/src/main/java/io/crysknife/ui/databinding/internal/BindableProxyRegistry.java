@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import io.crysknife.client.internal.weak.WeakMap;
+
 /**
  * Static registry mapping model classes to their generated proxy factory functions. Populated at
  * bootstrap time by generated code.
@@ -27,6 +29,8 @@ import java.util.function.Supplier;
 public final class BindableProxyRegistry {
 
   private static final Map<Class<?>, Registration> factories = new HashMap<>();
+  /** The one proxy of each raw model object; weak, so a proxy does not outlive its object. */
+  private static final WeakMap<Object, BindableProxy<?>> proxies = new WeakMap<>();
 
   private BindableProxyRegistry() {
   }
@@ -40,15 +44,42 @@ public final class BindableProxyRegistry {
     factories.put(modelType, new Registration(modelFactory, proxyFactory));
   }
 
-  /** Creates a proxy around a new model instance. */
+  /** Creates a new model instance and returns its proxy. */
   public static BindableProxy<?> create(Class<?> modelType) {
     Registration registration = lookup(modelType);
-    return registration.proxyFactory.apply(registration.modelFactory.get());
+    return proxyFor(registration.modelFactory.get(), modelType);
   }
 
-  /** Creates a proxy around an existing model instance, without constructing another model. */
+  /** Returns the proxy of an existing model instance, without constructing another model. */
   public static BindableProxy<?> wrap(Object model) {
-    return lookup(model.getClass()).proxyFactory.apply(model);
+    return proxyFor(model);
+  }
+
+  /**
+   * Returns <em>the</em> proxy of {@code rawOrProxy}: the same proxy for every caller, created on
+   * first use. A proxy is returned as is. The object's own class must be {@code @Bindable}.
+   *
+   * @throws IllegalArgumentException if no proxy is generated for the object's class
+   */
+  public static <T> BindableProxy<T> proxyFor(T rawOrProxy) {
+    return proxyFor(rawOrProxy, rawOrProxy.getClass());
+  }
+
+  /**
+   * Like {@link #proxyFor(Object)}, but creates the proxy with the factory of
+   * {@code bindableType}, which may be a {@code @Bindable} superclass of the object's class.
+   */
+  @SuppressWarnings("unchecked")
+  public static <T> BindableProxy<T> proxyFor(T rawOrProxy, Class<?> bindableType) {
+    if (rawOrProxy instanceof BindableProxy) {
+      return (BindableProxy<T>) rawOrProxy;
+    }
+    BindableProxy<?> proxy = proxies.get(rawOrProxy);
+    if (proxy == null) {
+      proxy = lookup(bindableType).proxyFactory.apply(rawOrProxy);
+      proxies.set(rawOrProxy, proxy);
+    }
+    return (BindableProxy<T>) proxy;
   }
 
   private static Registration lookup(Class<?> modelType) {
