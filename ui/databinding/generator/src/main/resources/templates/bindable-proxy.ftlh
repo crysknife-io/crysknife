@@ -97,7 +97,8 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         }
         ${prop.type?no_esc} raw = target.${prop.getterName}();
         if (raw == null) return null;
-        return (${prop.type?no_esc}) io.crysknife.ui.databinding.internal.BindableProxyRegistry.proxyFor(raw);
+        // the declared type's factory: the value may be a non-bindable subclass
+        return (${prop.type?no_esc}) io.crysknife.ui.databinding.internal.BindableProxyRegistry.proxyFor(raw, ${prop.typeLiteral?no_esc}.class);
     }
 
     @Override
@@ -129,7 +130,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         if (_observable_${prop.name} == null || _observable_${prop.name}.unwrap() != raw) {
             _observable_${prop.name} = new ${prop.observable}(
                 raw, "${prop.name}", (java.util.function.Consumer<String>) propName -> bindable$fireCollection(propName)<#if prop.elementBindable>,
-                (java.util.function.UnaryOperator<Object>) element -> io.crysknife.ui.databinding.internal.BindableProxyRegistry.proxyFor(element)</#if>);
+                (java.util.function.UnaryOperator<Object>) element -> io.crysknife.ui.databinding.internal.BindableProxyRegistry.proxyFor(element, ${prop.elementType?no_esc}.class)</#if>);
         }
         return _observable_${prop.name};
     }

@@ -248,6 +248,9 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
 
         String typeLiteral = erasedType.toString();
         boolean elementBindable = isCollection && isElementBindable(propType);
+        String elementType = elementBindable
+            ? types.erasure(MoreTypes.asDeclared(propType).getTypeArguments().get(0)).toString()
+            : null;
         String defaultConverter = null;
         if (isEnum) {
           defaultConverter = DEFAULT_CONVERTERS + ".forEnum(" + typeLiteral + ".values())";
@@ -259,7 +262,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         properties
             .add(new PropertyInfo(propName, typeStr, typeLiteral, proxyType, getterName,
                 capitalizedName, isBindable, isList, observable, isCollection, isMap,
-                defaultConverter, elementBindable));
+                defaultConverter, elementBindable, elementType));
       }
     }
 
@@ -377,11 +380,12 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     private final boolean map;
     private final String defaultConverter;
     private final boolean elementBindable;
+    private final String elementType;
 
     public PropertyInfo(String name, String type, String typeLiteral, String proxyType,
         String getterName, String capitalizedName, boolean bindable, boolean list,
         String observable, boolean collection, boolean map, String defaultConverter,
-        boolean elementBindable) {
+        boolean elementBindable, String elementType) {
       this.name = name;
       this.type = type;
       this.typeLiteral = typeLiteral;
@@ -395,6 +399,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
       this.map = map;
       this.defaultConverter = defaultConverter;
       this.elementBindable = elementBindable;
+      this.elementType = elementType;
     }
 
     public String getName() {
@@ -464,6 +469,11 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     /** Whether the elements of this collection property are {@code @Bindable}. */
     public boolean isElementBindable() {
       return elementBindable;
+    }
+
+    /** Erased element type of a collection of {@code @Bindable} elements, else {@code null}. */
+    public String getElementType() {
+      return elementType;
     }
   }
 }

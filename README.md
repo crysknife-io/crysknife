@@ -1846,6 +1846,9 @@ Contact model = binder.getModel();
 // setModel(null) and forModel(null) throw NullPointerException.
 // Every binder of the same object shares that object's proxy, so binders see
 // each other's changes; a proxy passed to setModel()/forModel() is used as is.
+// Because of that a binder stays subscribed to its model until it is unbound:
+// injected binders are unbound when their bean is destroyed, but call unbind()
+// on a binder you created with forModel()/forType() once you discard it.
 // forModel() needs the model's own class to be @Bindable; for an instance of a
 // non-bindable subclass, bind the superclass instead:
 DataBinder<Contact> b = DataBinder.forType(Contact.class);

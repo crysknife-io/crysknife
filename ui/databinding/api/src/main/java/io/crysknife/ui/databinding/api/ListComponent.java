@@ -188,6 +188,10 @@ public class ListComponent<M> implements IsElement<HTMLElement>, ListTarget<M> {
     if (BindableProxyRegistry.isBindable(raw)) {
       row.proxy = BindableProxyRegistry.proxyFor(raw);
       row.listener = (source, property, oldValue, newValue) -> {
+        if (row.listener == null) {
+          // removed by an earlier listener of the same change
+          return;
+        }
         HTMLElement fresh = render(row.item);
         replaceItemElement(row.element, fresh);
         row.element = fresh;

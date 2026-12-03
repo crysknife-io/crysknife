@@ -302,6 +302,10 @@ public class BindingAgent implements PropertyListener {
   @Override
   public void onPropertyChanged(BindableProxy<?> source, String property, Object oldValue,
       Object newValue) {
+    if (source != proxy) {
+      // published by a model this agent was switched away from during the same change
+      return;
+    }
     updateBindings(property, newValue);
     updateListComponent(property);
     fireHandlers(property, oldValue, newValue);
