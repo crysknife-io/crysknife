@@ -30,8 +30,6 @@ import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
 import com.google.common.base.Splitter;
 import com.google.common.base.Strings;
-import com.google.common.escape.Escaper;
-import com.google.common.escape.Escapers;
 import elemental2.dom.HTMLElement;
 import io.crysknife.client.IsElement;
 import io.crysknife.generator.context.IOCContext;
@@ -46,9 +44,6 @@ import org.jsoup.nodes.Attribute;
 import org.jsoup.nodes.Document;
 
 public class TemplateParser {
-
-    private static final Escaper JAVA_STRING_ESCAPER =
-            Escapers.builder().addEscape('"', "\\\"").addEscape('\n', "").addEscape('\r', "").build();
 
     private final IOCContext iocContext;
     private final TreeLogger logger;
@@ -145,7 +140,8 @@ public class TemplateParser {
                 .filter(attribute -> attribute.getKey().equals("data-field")).findFirst();
 
         ExpressionParser expressionParser = new ExpressionParser();
-        String html = root.children().isEmpty() ? null : JAVA_STRING_ESCAPER.escape(root.html());
+        String html = root.children().isEmpty() ? null
+                : TemplatedGeneratorUtils.escapeJavaString(root.html());
         Map<String, String> expressions = expressionParser.parse(html);
         expressions.putAll(expressionParser.parse(root.outerHtml()));
 

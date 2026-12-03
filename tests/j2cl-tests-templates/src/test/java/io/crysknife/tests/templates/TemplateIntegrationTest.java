@@ -28,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -127,6 +128,30 @@ public class TemplateIntegrationTest {
         String cls = driver.findElement(By.id("basic-page")).getAttribute("class");
         assertTrue(cls != null && cls.contains("basic-root-class"),
             "Root element should have class from template, got: " + cls);
+    }
+
+    @Test
+    void testMultiLineRootAttributesArePreserved() {
+        navigateToHash("MultiLineAttributes");
+        waitForElement("multi-line-page");
+        WebElement root = driver.findElement(By.id("multi-line-page"));
+
+        assertEquals(java.util.Arrays.asList("fixed", "left-0", "top-0", "z-20", "h-full", "w-60",
+                "-translate-x-full", "border-r", "border-gray-200", "bg-white/90", "backdrop-blur",
+                "shadow-xl", "transition-transform", "duration-300"),
+            java.util.Arrays.asList(root.getAttribute("class").trim().split("\\s+")));
+        assertEquals("say \"hi\" \\ back\\nslash", root.getAttribute("title"));
+    }
+
+    @Test
+    void testLineBreaksInTemplateContentArePreserved() {
+        navigateToHash("MultiLineAttributes");
+        waitForElement("multi-line-page");
+
+        assertEquals("first second", ((JavascriptExecutor) driver).executeScript(
+            "return Array.from(document.getElementById('multi-line-child').classList).join(' ')"));
+        assertEquals("line one\nline two", ((JavascriptExecutor) driver).executeScript(
+            "return document.getElementById('multi-line-pre').textContent"));
     }
 
     @Test

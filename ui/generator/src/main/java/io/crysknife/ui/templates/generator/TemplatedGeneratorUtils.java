@@ -89,6 +89,15 @@ public class TemplatedGeneratorUtils {
   }
 
   public String escape(String unescaped) {
+    return escapeJavaString(unescaped);
+  }
+
+  /**
+   * Escapes {@code unescaped} for use inside a double-quoted Java string literal of generated code:
+   * backslashes, double quotes, line breaks and NUL characters are escaped, so the literal holds
+   * exactly the original text.
+   */
+  public static String escapeJavaString(String unescaped) {
     int extra = 0;
     for (int in = 0, n = unescaped.length(); in < n; ++in) {
       switch (unescaped.charAt(in)) {

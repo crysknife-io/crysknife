@@ -206,7 +206,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
                                TemplateDefinition templateDefinition) {
         templateContext.getRoot().getAttributes().stream()
                 .map(attr -> new io.crysknife.ui.templates.generator.dto.Attribute(attr.getKey(),
-                        attr.getValue().replaceAll("\\s+", " ").trim()))
+                        TemplatedGeneratorUtils.escapeJavaString(attr.getValue())))
                 .forEach(a -> templateDefinition.getAttributes().add(a));
     }
 
