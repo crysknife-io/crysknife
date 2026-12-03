@@ -17,9 +17,11 @@ package io.crysknife.ui.templates.generator;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.charset.Charset;
-import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import javax.lang.model.element.TypeElement;
@@ -28,29 +30,28 @@ import javax.lang.model.type.TypeMirror;
 
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
-import com.google.common.base.Splitter;
 import com.google.common.base.Strings;
 import elemental2.dom.HTMLElement;
 import io.crysknife.client.IsElement;
 import io.crysknife.generator.context.IOCContext;
-import io.crysknife.logger.TreeLogger;
 import io.crysknife.ui.templates.client.annotation.Templated;
-import org.jboss.gwt.elemento.processor.AbortProcessingException;
 import org.jboss.gwt.elemento.processor.ExpressionParser;
 import org.jboss.gwt.elemento.processor.TemplateSelector;
 import org.jboss.gwt.elemento.processor.context.RootElementInfo;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Attribute;
 import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Node;
+import org.jsoup.parser.Parser;
 
 public class TemplateParser {
 
     private final IOCContext iocContext;
-    private final TreeLogger logger;
+    private final TemplateMessages messages;
 
-    TemplateParser(IOCContext iocContext, TreeLogger logger) {
+    TemplateParser(IOCContext iocContext, TemplateMessages messages) {
         this.iocContext = iocContext;
-        this.logger = logger;
+        this.messages = messages;
     }
 
     TemplateSelector getTemplateSelector(TypeElement type, Templated templated) {
@@ -58,7 +59,7 @@ public class TemplateParser {
         boolean hasInline = Strings.emptyToNull(templated.inline()) != null;
 
         if (hasValue && hasInline) {
-            abortWithError(type,
+            throw messages.abort(type,
                     "@Templated must not specify both value() and inline() at the same time");
         }
 
@@ -70,12 +71,19 @@ public class TemplateParser {
             return new TemplateSelector(type.getSimpleName().toString() + ".html");
         }
 
-        if (templated.value().contains("#")) {
-            Iterator<String> iterator = Splitter.on('#').limit(2).omitEmptyStrings().trimResults()
-                    .split(templated.value()).iterator();
-            return new TemplateSelector(iterator.next(), iterator.next());
+        String value = templated.value();
+        int hash = value.indexOf('#');
+        if (hash >= 0) {
+            // "file.html#fragment"; "#fragment" means a fragment of the default template file
+            String file = value.substring(0, hash).trim();
+            String selector = value.substring(hash + 1).trim();
+            if (selector.isEmpty()) {
+                throw messages.abort(type, "@Templated(\"%s\") names no fragment after '#'", value);
+            }
+            return new TemplateSelector(
+                    file.isEmpty() ? type.getSimpleName().toString() + ".html" : file, selector);
         }
-        return new TemplateSelector(templated.value());
+        return new TemplateSelector(value);
     }
 
     org.jsoup.nodes.Element parseTemplate(TypeElement type, TemplateSelector templateSelector) {
@@ -86,12 +94,62 @@ public class TemplateParser {
     }
 
     private org.jsoup.nodes.Element parseInlineTemplate(TypeElement type, String html) {
-        Document document = Jsoup.parse(html);
-        if (document.body() == null || document.body().children().isEmpty()) {
-            abortWithError(type, "No content found in inline template");
-            return null;
+        org.jsoup.nodes.Element root = firstElement(html);
+        if (root == null) {
+            throw messages.abort(type, "No content found in inline template");
         }
-        return document.body().children().first();
+        return root;
+    }
+
+    /**
+     * The first element of a template. Table parts ({@code <tr>}, {@code <td>}, ...) are parsed in
+     * a table context, since the HTML parser drops them anywhere else.
+     */
+    static org.jsoup.nodes.Element firstElement(String html) {
+        String context = tableContext(firstTagName(html));
+        if (context == null) {
+            Document document = Jsoup.parse(html);
+            return document.body() == null ? null : document.body().children().first();
+        }
+        Document holder = Jsoup.parse("<table><tbody><tr></tr></tbody></table>");
+        org.jsoup.nodes.Element contextElement = holder.selectFirst(context);
+        List<Node> nodes = Parser.parseFragment(html, contextElement, "");
+        for (Node node : nodes) {
+            if (node instanceof org.jsoup.nodes.Element) {
+                // detach from the parser's context so it has no unrelated parents
+                org.jsoup.nodes.Element element = (org.jsoup.nodes.Element) node;
+                element.remove();
+                return element;
+            }
+        }
+        return null;
+    }
+
+    private static final Pattern FIRST_TAG =
+            Pattern.compile("^\\s*(?:<!--.*?-->\\s*|<!DOCTYPE[^>]*>\\s*)*<([a-zA-Z][a-zA-Z0-9-]*)",
+                    Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+
+    private static String firstTagName(String html) {
+        Matcher matcher = FIRST_TAG.matcher(html);
+        return matcher.find() ? matcher.group(1).toLowerCase(Locale.ROOT) : "";
+    }
+
+    private static String tableContext(String tag) {
+        switch (tag) {
+            case "tr":
+                return "tbody";
+            case "td":
+            case "th":
+                return "tr";
+            case "tbody":
+            case "thead":
+            case "tfoot":
+            case "caption":
+            case "colgroup":
+                return "table";
+            default:
+                return null;
+        }
     }
 
     private org.jsoup.nodes.Element parseFileTemplate(TypeElement type,
@@ -105,29 +163,27 @@ public class TemplateParser {
             URL url = iocContext.getGenerationContext().getResourceOracle().findResource(type,
                     templateSelector.template);
             if (url == null) {
-                abortWithError(type, "Cannot find template \"%s\". Please make sure the template exists.",
-                        fqTemplate);
+                throw messages.abort(type,
+                        "Cannot find template \"%s\". Please make sure the template exists.", fqTemplate);
             }
             String html = new String(url.openStream().readAllBytes(), Charset.defaultCharset());
-            Document document = Jsoup.parse(html);
             if (templateSelector.hasSelector()) {
-                org.jsoup.nodes.Element rootElement = getRoot(document, templateSelector.selector);
-                if (rootElement == null) {
-                    abortWithError(type, "Unable to select HTML from \"%s\" using \"%s\"",
-                            templateSelector.template, "[data-field] || [id]");
-                } else {
-                    root = rootElement;
+                root = getRoot(Jsoup.parse(html), templateSelector.selector);
+                if (root == null) {
+                    throw messages.abort(type,
+                            "Unable to select HTML from \"%s\": no element with data-field or id \"%s\"",
+                            templateSelector.template, templateSelector.selector);
                 }
             } else {
-                if (document.body() == null || document.body().children().isEmpty()) {
-                    abortWithError(type, "No content found in the <body> of \"%s\"",
+                root = firstElement(html);
+                if (root == null) {
+                    throw messages.abort(type, "No content found in the <body> of \"%s\"",
                             templateSelector.template);
-                } else {
-                    root = document.body().children().first();
                 }
             }
         } catch (IOException e) {
-            abortWithError(type, "Unable to read template \"%s\": %s", fqTemplate, e.getMessage());
+            throw messages.abort(type, "Unable to read template \"%s\": %s", fqTemplate,
+                    e.getMessage());
         }
         return root;
     }
@@ -140,7 +196,8 @@ public class TemplateParser {
                 .filter(attribute -> attribute.getKey().equals("data-field")).findFirst();
 
         ExpressionParser expressionParser = new ExpressionParser();
-        String html = root.children().isEmpty() ? null
+        // text-only roots keep their text; an empty root has no content to set
+        String html = root.childNodeSize() == 0 ? null
                 : TemplatedGeneratorUtils.escapeJavaString(root.html());
         Map<String, String> expressions = expressionParser.parse(html);
         expressions.putAll(expressionParser.parse(root.outerHtml()));
@@ -172,10 +229,4 @@ public class TemplateParser {
         return visitor.result;
     }
 
-    private void abortWithError(javax.lang.model.element.Element element, String msg, Object... args) {
-        String message = "Error at " + element.getEnclosingElement() + "." + element.getSimpleName()
-                + " : " + String.format(msg, args);
-        logger.log(TreeLogger.Type.ERROR, message);
-        throw new AbortProcessingException();
-    }
 }

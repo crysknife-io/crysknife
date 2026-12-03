@@ -28,14 +28,10 @@ public class RootNodeVisitor implements NodeVisitor {
 
   @Override
   public void head(org.jsoup.nodes.Node node, int i) {
-    if (node.hasAttr("data-field")) {
-      if (node.attr("data-field").equals(selector)) {
-        result = (org.jsoup.nodes.Element) node;
-      }
-    } else if (node.hasAttr("id")) {
-      if (node.attr("id").equals(selector)) {
-        result = (org.jsoup.nodes.Element) node;
-      }
+    // the first element in document order whose data-field or id is the selector
+    if (result == null && node instanceof org.jsoup.nodes.Element
+        && (selector.equals(node.attr("data-field")) || selector.equals(node.attr("id")))) {
+      result = (org.jsoup.nodes.Element) node;
     }
   }
 

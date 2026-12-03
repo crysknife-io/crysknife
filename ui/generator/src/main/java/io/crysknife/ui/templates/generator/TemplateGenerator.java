@@ -69,6 +69,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
     private final DataFieldProcessor dataFieldProcessor;
     private final StylesheetProcessor stylesheetProcessor;
     private final EventHandlerTemplatedProcessor eventHandlerTemplatedProcessor;
+    private final TemplateMessages messages;
 
     private final FreemarkerTemplateGenerator freemarkerTemplateGenerator =
             new FreemarkerTemplateGenerator("ui.ftlh");
@@ -79,12 +80,15 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         TemplatedGeneratorUtils templatedGeneratorUtils = new TemplatedGeneratorUtils(iocContext);
 
         this.templateValidator = new TemplateValidator(iocContext);
-        this.templateParser = new TemplateParser(iocContext, treeLogger);
+        TemplateMessages messages = new TemplateMessages(iocContext, treeLogger);
+        this.messages = messages;
+        this.templateParser = new TemplateParser(iocContext, messages);
         this.dataFieldGenerator = new DataFieldGenerator(iocContext, j2CLUtils,
-                templatedGeneratorUtils, treeLogger);
+                templatedGeneratorUtils, messages);
         this.dataFieldProcessor = new DataFieldProcessor(iocContext, treeLogger);
         this.stylesheetProcessor = new StylesheetProcessor(iocContext, templatedGeneratorUtils);
-        this.eventHandlerTemplatedProcessor = new EventHandlerTemplatedProcessor(iocContext);
+        this.eventHandlerTemplatedProcessor =
+                new EventHandlerTemplatedProcessor(iocContext, messages);
         this.isElement = iocContext.getGenerationContext().getProcessingEnvironment().getElementUtils()
                 .getTypeElement(IsElement.class.getCanonicalName());
     }
@@ -149,6 +153,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
 
         org.jsoup.nodes.Element root = templateParser.parseTemplate(type, templateSelector);
         context.setRoot(templateParser.createRootElementInfo(root, type.toString()));
+        setRootTag(type, isElementTypeParameter, root, templateDefinition);
 
         List<DataElementInfo> dataElements =
                 dataFieldGenerator.discoverDataFields(type, templateSelector, root);
@@ -182,6 +187,24 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
                 templateDefinition);
         processI18nKeys(builder, root);
         processOnDestroy(builder);
+    }
+
+    /**
+     * A root created by the generator (the bean has no getElement()) gets the template root's tag,
+     * which must fit the element type of {@code IsElement<E>}.
+     */
+    private void setRootTag(TypeElement type, String isElementTypeParameter,
+                            org.jsoup.nodes.Element root, TemplateDefinition templateDefinition) {
+        String tag = root.tagName().toLowerCase(java.util.Locale.ROOT);
+        templateDefinition.setRootTag(tag);
+        if (templateDefinition.isInitRootElement()) {
+            Set<String> tags = Elemental2TagMapping.HTML_ELEMENTS.get(isElementTypeParameter);
+            if (!tags.isEmpty() && !tags.contains(tag)) {
+                throw messages.abort(type,
+                        "The template root <%s> does not match IsElement<%s>, expected one of %s",
+                        tag, isElementTypeParameter, tags);
+            }
+        }
     }
 
     private void addImports(ClassMetaInfo builder) {

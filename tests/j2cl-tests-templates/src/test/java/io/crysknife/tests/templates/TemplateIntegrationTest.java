@@ -507,7 +507,79 @@ public class TemplateIntegrationTest {
             "Expected @OnDetach in log after navigating away, got: " + log);
     }
 
+    // ==================== Template roots ====================
+
+    /** A bean without getElement() must get the template's root tag, not a {@code <div>}. */
+    @Test
+    void testFormRootKeepsItsTag() {
+        openPage("RootTags", "root-tags-page");
+        assertEquals("FORM", js("return document.getElementById('form-root-input')"
+            + ".parentElement.tagName"));
+    }
+
+    @Test
+    void testSelectRootKeepsItsOptions() {
+        openPage("RootTags", "root-tags-page");
+        assertEquals("SELECT", js("var o = document.querySelector('#root-tags-page option');"
+            + " return o ? o.parentElement.tagName : 'no option element'"));
+        assertEquals(2L, js("return document.querySelectorAll('#root-tags-page option').length"));
+    }
+
+    // ==================== Composition ====================
+
+    /** Placeholder content must not be appended to a component that has its own markup. */
+    @Test
+    void testPlaceholderContentNotAppendedToComponent() {
+        openPage("CompositionPage", "composition-page");
+        String text = (String) js("return document.getElementById('child-content')"
+            + ".parentElement.textContent");
+        assertTrue(text.contains("Child component rendered"), text);
+        assertTrue(!text.contains("Child placeholder"),
+            "placeholder text leaked into the child component: " + text);
+    }
+
+    /** An outer data-field must not resolve to an element inside a nested component. */
+    @Test
+    void testOuterDataFieldNotShadowedByNestedComponent() {
+        openPage("ShadowedField", "shadowed-page");
+        clickElement("outer-save");
+        assertEquals("outer-save", driver.findElement(By.id("shadowed-result")).getText());
+        assertEquals(1L, js("return document.querySelectorAll('#inner-save-component button')"
+            + ".length"));
+        assertEquals("inner-save", js("return document.querySelector("
+            + "'#inner-save-component button').id"));
+    }
+
+    // ==================== Data field names ====================
+
+    @Test
+    void testDataFieldNameStartingWithDigit() {
+        openPage("OddName", "odd-name-page");
+        assertEquals("first-resolved", driver.findElement(By.id("odd-first")).getText());
+    }
+
+    @Test
+    void testDataFieldNameWithDot() {
+        openPage("OddName", "odd-name-page");
+        assertEquals("dotted-resolved", driver.findElement(By.id("odd-dotted")).getText());
+    }
+
     // ==================== Helpers ====================
+
+    private Object js(String script) {
+        return ((JavascriptExecutor) driver).executeScript(script);
+    }
+
+    /** Navigates to a page and waits for its root, reporting JS errors if it never shows up. */
+    private void openPage(String hash, String rootId) {
+        navigateToHash(hash);
+        try {
+            waitForElement(rootId);
+        } catch (RuntimeException e) {
+            throw new AssertionError("page '" + hash + "' did not render; JS errors: "
+                + js("return window.__jsErrors ? window.__jsErrors.join('\\n') : ''"), e);
+        }
+    }
 
     private void clickElement(String id) {
         new WebDriverWait(driver, Duration.ofSeconds(10))

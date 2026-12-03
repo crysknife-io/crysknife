@@ -1050,7 +1050,7 @@ This fragment can be used with our previous @Templated LoginForm declaration as 
 
 ### 3.3.2. Select a fragment from a larger HTML template
 
-You can also use a full HTML document that is more easily previewed during design. When doing this you must specify the location of the component’s root DOM Element within the template file using a "data-field", id, or class attribute matching the value of the @Templated annotation. There is no limit to how many templated beans may share a single HTML template.
+You can also use a full HTML document that is more easily previewed during design. When doing this you must specify the location of the component’s root DOM Element within the template file using a "data-field" or id attribute matching the part of the @Templated value after `#`. The first matching element in the document is used. `@Templated("#login-form")`, without a file name, selects the fragment from the default template file (`LoginForm.html`). There is no limit to how many templated beans may share a single HTML template.
 
 ```java
 @Templated("my-template.html#login-form")
@@ -1086,7 +1086,7 @@ public class LoginForm implements IsElement {
 </html>
 ```
 
-The HTML id value of this form Element matches the #login-from part from the @Templated("my-template.html#login-from") declaration. That means that this element will be used as the root of the component defined by LoginForm.java. Note that we could also have used class="login-form" or data-field="login-form" to the same effect.
+The HTML id value of this form Element matches the #login-from part from the @Templated("my-template.html#login-from") declaration. That means that this element will be used as the root of the component defined by LoginForm.java. Note that we could also have used data-field="login-form" to the same effect.
 
 Multiple components may use the same template, specifying any elements as a their root elements. In particular, note that two or more components may declare the same DOM element of this template file as their root elements; there is no conflict because are each components instantiated with a unique copy of the template DOM rooted at the specified element at runtime (or from the root element if a fragment is not specified.)
 
@@ -1131,12 +1131,14 @@ Now that we know how to create a @Templated bean and an HTML template, we can st
 
 #### 3.3.4.1. Annotate Elements in the template with @DataField
 
-In order to substitute elements into the template DOM you must annotate fields in your templated bean with @DataField and mark the HTML template element with a correspondingly named data-field, id, or class attribute. All replacements happen while the component is being constructed; thus, fields annotated with @DataField must either be @Injected or manually initialized when the templated bean is instantiated.
+In order to substitute elements into the template DOM you must annotate fields in your templated bean with @DataField and mark the HTML template element with a correspondingly named data-field or id attribute. All replacements happen while the component is being constructed; thus, fields annotated with @DataField must either be @Injected or manually initialized when the templated bean is instantiated. A @DataField field that is `null` at that point receives the template element itself.
+
+Names are compared as plain strings, so any value works (`data-field="1st"`, `data-field="a.b"`). The first element with a matching data-field is used, then the first with a matching id; a name that matches several elements is reported as a warning, a name that matches none fails the build. All template elements are located before any of them is replaced, so a data field of the outer template is never taken from the markup of a nested component, even if that component uses the same data-field names.
 
 ```java
 /*
 * Here the template file is implicitly LoginForm.html.
-* The root element has id, class, or data-field "form".
+* The root element has id or data-field "form".
 */
 @Dependent
 @Templated("#form")
@@ -1174,6 +1176,21 @@ public class LoginForm implements IsElement {
 The following types are allowed for @DataField fields:
 * HTMLElement and its subtypes
 * IsElement and its subtypes
+* other elemental2 `Element` types, such as `SVGElement`
+
+A field of any other type fails the build.
+
+##### Replacing template elements
+
+The bean's element takes the place of the template element:
+
+* with `@DataField(strategy = ConflictStrategy.USE_TEMPLATE)` (the default) it gets every attribute of the template element, overwriting its own;
+* with `ConflictStrategy.USE_BEAN` it keeps its own attributes and only gets the ones it lacks;
+* in both cases the children of the template element are moved into the bean's element only if that element is empty. A nested component keeps its own markup; placeholder text in the outer template is dropped.
+
+##### The root element
+
+If the templated bean implements `getElement()`, its result is the root of the component, usually a `@DataField` bound to the template's root. Otherwise the root is created from the template's root tag (a `<form>` template gives an `HTMLFormElement`), and the tag must fit the type argument of `IsElement<E>`, or the build fails. Table parts (`<tr>`, `<td>`, `<tbody>`, ...) can be template roots too.
 
 #### 3.3.4.3. Event handlers
 
@@ -1203,6 +1220,11 @@ public class WidgetAndElementHandlerComponent implements IsElement<HTMLDivElemen
 ```
 
 Note: MouseEvent is a elemental2 class.
+
+An event handler method takes exactly one parameter, an `elemental2.dom.Event` (or a subtype)
+annotated with `@ForEvent`, and returns `void`. Each name in `@EventHandler` must be a
+`@DataField` of the bean; `@EventHandler` without a name binds to the root element. Violations are
+reported as compile errors on the method.
 
 ## 3.4. Crysknife UI Navigation
 Crysknfife offers a system for creating applications that have multiple bookmarkable pages.

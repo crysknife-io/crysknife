@@ -1,3 +1,5 @@
+<#ftl auto_esc=false>
+<#-- Values are printed into Java source, not HTML: no HTML escaping. Strings are Java-escaped by the generator. -->
 <#if initRootElement>
 @jsinterop.annotations.JsFunction
     private interface HTMLElementAccessor {
@@ -11,12 +13,12 @@
     private void setAndInitTemplate(${bean} instance, Interceptor interceptor) {
 <#if css??>
         if (!isInjected) {
-          StyleInjector.fromString("${css?no_esc}").inject();
+          StyleInjector.fromString("${css}").inject();
           isInjected = true;
         }
 </#if>
 <#if initRootElement>
-        elemental2.core.Reflect.set(instance, "__root_element__", elemental2.dom.DomGlobal.document.createElement("div"));
+        elemental2.core.Reflect.set(instance, "__root_element__", elemental2.dom.DomGlobal.document.createElement("${rootTag}"));
         interceptor.addGetMethodInterceptor(Reflect.objectProperty("${rootElementPropertyName}", instance), new java.util.function.BiFunction<Object, String, Object>() {
                 @Override
                 public Object apply(Object o, String s) {
@@ -30,33 +32,30 @@
         });
 </#if>
 <#list attributes as attribute>
-       instance.getElement().setAttribute("${attribute.name}", "${attribute.value?no_esc}");
+       instance.getElement().setAttribute("${attribute.name}", "${attribute.value}");
 </#list>
-       io.crysknife.ui.common.client.SafeHtmlUtils.setInnerHTML(instance.getElement(), "${html?no_esc}");
+<#if html??>
+       io.crysknife.ui.common.client.SafeHtmlUtils.setInnerHTML(instance.getElement(), "${html}");
+</#if>
+<#if elements?has_content>
+       // resolved before any replacement, so nested components cannot shadow outer data fields
+       elemental2.dom.Element[] _targets = TemplateUtil.resolveAll(instance.getElement()<#list elements as element>, "${element.name}"</#list>);
+</#if>
 <#list elements as element>
        if (Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance)) == null) {
-    <#if element.needCast>
-           Js.asPropertyMap(instance).set(Reflect.objectProperty("${element.mangledName}", instance), TemplateUtil.<${element.element}>resolveElementAs(instance.getElement(), "${element.name}"));
-    <#else>
-           Js.asPropertyMap(instance).set(Reflect.objectProperty("${element.mangledName}", instance), TemplateUtil.resolveElement(instance.getElement(), "${element.name}"));
-    </#if>
+           Js.asPropertyMap(instance).set(Reflect.objectProperty("${element.mangledName}", instance), _targets[${element?index}]);
        } else {
-<#if element.useBean>
-    <#if element.elementoIsElement>
-           TemplateUtil.replaceElementUseBean(instance.getElement(), "${element.name}", (elemental2.dom.HTMLElement) ((${element.element?no_esc}) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))).element());
-    <#elseif element.isElement>
-           TemplateUtil.replaceElementUseBean(instance.getElement(), "${element.name}", ((io.crysknife.client.IsElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))).getElement());
-    <#else>
-           TemplateUtil.replaceElementUseBean(instance.getElement(), "${element.name}", ((${element.element?no_esc}) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))));
-    </#if>
+<#if element.elementoIsElement>
+           elemental2.dom.Element _new = (elemental2.dom.HTMLElement) ((${element.element}) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))).element();
+<#elseif element.isElement>
+           elemental2.dom.Element _new = ((io.crysknife.client.IsElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))).getElement();
 <#else>
-    <#if element.elementoIsElement>
-           TemplateUtil.replaceElement(instance.getElement(), "${element.name}", (elemental2.dom.HTMLElement) ((${element.element?no_esc}) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))).element());
-    <#elseif element.isElement>
-           TemplateUtil.replaceElement(instance.getElement(), "${element.name}", ((io.crysknife.client.IsElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))).getElement());
-    <#else>
-           TemplateUtil.replaceElement(instance.getElement(), "${element.name}", ((${element.element?no_esc}) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))));
-    </#if>
+           elemental2.dom.Element _new = (${element.element}) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance));
+</#if>
+<#if element.useBean>
+           TemplateUtil.replaceElementUseBean(_targets[${element?index}], _new);
+<#else>
+           TemplateUtil.replaceElement(_targets[${element?index}], _new);
 </#if>
        }
 <#if element.roles?has_content>
@@ -85,7 +84,7 @@
     <#else>
        eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", ((elemental2.dom.HTMLElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${event.mangleName}", instance))), (e) -> {
     </#if>
-           ${event.call?no_esc}
+           ${event.call}
        }));
     </#list>
 </#list>
