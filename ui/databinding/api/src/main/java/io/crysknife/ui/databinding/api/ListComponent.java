@@ -19,6 +19,11 @@ import java.util.function.BiConsumer;
 import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLElement;
 import io.crysknife.client.IsElement;
+import io.crysknife.ui.databinding.internal.BindableProxy;
+import io.crysknife.ui.databinding.internal.BindableProxyRegistry;
+import io.crysknife.ui.databinding.internal.ListRows;
+import io.crysknife.ui.databinding.internal.ListTarget;
+import io.crysknife.ui.databinding.internal.PropertyListener;
 
 /**
  * A container component that automatically renders list items as child DOM elements.
@@ -41,14 +46,59 @@ import io.crysknife.client.IsElement;
  *     });
  * }</pre>
  *
+ * <p>Rows are kept by the identity of their item: when the list changes, only rows of new items are
+ * rendered and only rows of removed items are removed; rows of other items keep their element. The
+ * renderer receives the raw item, and the row of a {@code @Bindable} item is rendered again when
+ * the item changes.
+ *
  * @param <M> the list element type
  * @author Dmitrii Tikhomirov
  */
-public class ListComponent<M> implements IsElement<HTMLElement> {
+public class ListComponent<M> implements IsElement<HTMLElement>, ListTarget<M> {
 
   private final HTMLElement container;
   private final String itemTag;
   private BiConsumer<M, HTMLElement> renderer;
+  private final ListRows<M, Row> rows = new ListRows<>(new ListRows.RowFactory<M, Row>() {
+    @Override
+    public Row create(M item) {
+      return createRow(item);
+    }
+
+    @Override
+    public void destroy(Row row) {
+      row.stopListening();
+    }
+  }, new ListRows.Container<Row>() {
+    @Override
+    public void insertBefore(Row row, Row before) {
+      insertItemElement(row.element, before == null ? null : before.element);
+    }
+
+    @Override
+    public void remove(Row row) {
+      removeItemElement(row.element);
+    }
+  });
+
+  /** The element of one item, and its subscription to the item's proxy if it is bindable. */
+  private final class Row {
+    private final Object item;
+    private HTMLElement element;
+    private BindableProxy<?> proxy;
+    private PropertyListener listener;
+
+    private Row(Object item) {
+      this.item = item;
+    }
+
+    private void stopListening() {
+      if (listener != null) {
+        proxy.removePropertyListener(listener);
+        listener = null;
+      }
+    }
+  }
 
   private ListComponent(String containerTag, String itemTag, BiConsumer<M, HTMLElement> renderer) {
     this((HTMLElement) DomGlobal.document.createElement(containerTag), itemTag, renderer);
@@ -94,21 +144,58 @@ public class ListComponent<M> implements IsElement<HTMLElement> {
   }
 
   /**
-   * Replaces all items in the container. Called by the binding agent when
-   * the list property changes or the observable list is mutated.
+   * Shows {@code items}: rows of items already shown are kept, rows of new items are rendered and
+   * rows of removed items are removed. Called by the binding agent whenever the bound list changes.
    */
-  @SuppressWarnings("unchecked")
+  @Override
   public void setItems(List<M> items) {
-    while (container.firstChild != null) {
-      container.removeChild(container.firstChild);
+    rows.setItems(items);
+  }
+
+  /** Replaces the renderer; rows rendered before keep their content until rendered again. */
+  protected void setRenderer(BiConsumer<M, HTMLElement> renderer) {
+    this.renderer = renderer;
+  }
+
+  /** Creates an empty item element. */
+  protected HTMLElement createItemElement() {
+    return (HTMLElement) DomGlobal.document.createElement(itemTag);
+  }
+
+  /** Inserts or moves an item element before {@code before}, or at the end if it is null. */
+  protected void insertItemElement(HTMLElement element, HTMLElement before) {
+    container.insertBefore(element, before);
+  }
+
+  protected void removeItemElement(HTMLElement element) {
+    container.removeChild(element);
+  }
+
+  protected void replaceItemElement(HTMLElement oldElement, HTMLElement newElement) {
+    container.replaceChild(newElement, oldElement);
+  }
+
+  private Row createRow(M item) {
+    Object raw = item instanceof BindableProxy ? ((BindableProxy<?>) item).unwrap() : item;
+    Row row = new Row(raw);
+    row.element = render(raw);
+    if (BindableProxyRegistry.isBindable(raw)) {
+      row.proxy = BindableProxyRegistry.proxyFor(raw);
+      row.listener = (source, property, oldValue, newValue) -> {
+        HTMLElement fresh = render(row.item);
+        replaceItemElement(row.element, fresh);
+        row.element = fresh;
+      };
+      row.proxy.addPropertyListener(row.listener);
     }
-    if (items != null) {
-      for (M item : items) {
-        HTMLElement el = (HTMLElement) DomGlobal.document.createElement(itemTag);
-        renderer.accept(item, el);
-        container.appendChild(el);
-      }
-    }
+    return row;
+  }
+
+  @SuppressWarnings("unchecked")
+  private HTMLElement render(Object item) {
+    HTMLElement element = createItemElement();
+    renderer.accept((M) item, element);
+    return element;
   }
 
   @Override

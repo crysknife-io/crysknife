@@ -55,7 +55,7 @@ public class BindingAgent implements PropertyListener {
   private final List<HandlerRegistration> globalHandlers = new ArrayList<>();
   private final Map<String, List<HandlerRegistration>> propertyHandlers = new HashMap<>();
   private final Map<String, List<HandlerRegistration>> internalHandlers = new HashMap<>();
-  private final Map<String, ListComponent<?>> listBindings = new HashMap<>();
+  private final Map<String, ListTarget<?>> listBindings = new HashMap<>();
 
   /** The binding whose element is currently pushing its value into the model, if any. */
   private boolean paused;
@@ -162,7 +162,7 @@ public class BindingAgent implements PropertyListener {
    * supported; the component is re-rendered when the list is mutated or replaced, or when a bean
    * on the path is replaced, and is cleared while the path resolves to {@code null}.
    */
-  public void bindList(ListComponent<?> component, String property) {
+  public void bindList(ListTarget<?> component, String property) {
     ensureAttached();
     listBindings.put(property, component);
     watchPathIfNested(property);
@@ -383,7 +383,7 @@ public class BindingAgent implements PropertyListener {
     if (paused) {
       return;
     }
-    ListComponent component = listBindings.get(property);
+    ListTarget component = listBindings.get(property);
     if (component != null) {
       Object value = resolvePropertyValue(property);
       if (value instanceof List) {

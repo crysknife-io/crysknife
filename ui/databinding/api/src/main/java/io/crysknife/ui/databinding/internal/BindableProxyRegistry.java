@@ -44,6 +44,12 @@ public final class BindableProxyRegistry {
     factories.put(modelType, new Registration(modelFactory, proxyFactory));
   }
 
+  /** Whether {@code value} is a proxy or an instance of a class with a generated proxy. */
+  public static boolean isBindable(Object value) {
+    return value instanceof BindableProxy
+        || (value != null && factories.containsKey(value.getClass()));
+  }
+
   /** Creates a new model instance and returns its proxy. */
   public static BindableProxy<?> create(Class<?> modelType) {
     Registration registration = lookup(modelType);
