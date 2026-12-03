@@ -16,6 +16,7 @@ package io.crysknife.ui.databinding.internal;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * A wrapper around a {@link Collection} that notifies the owning {@link BindingAgent} whenever
@@ -29,12 +30,32 @@ public class ObservableCollection<E> implements Collection<E> {
   private final Collection<E> delegate;
   private final String propertyName;
   private final Consumer<String> changeNotifier;
+  /** Hands out elements as shared proxies; {@code null} for non-bindable elements. */
+  private final UnaryOperator<Object> elementProxies;
 
   public ObservableCollection(Collection<E> delegate, String propertyName,
       Consumer<String> changeNotifier) {
+    this(delegate, propertyName, changeNotifier, null);
+  }
+
+  /**
+   * @param elementProxies converts each element handed out (the shared proxy of a
+   *     {@code @Bindable} element), or {@code null}; proxies passed in are stored raw
+   */
+  public ObservableCollection(Collection<E> delegate, String propertyName,
+      Consumer<String> changeNotifier, UnaryOperator<Object> elementProxies) {
     this.delegate = delegate;
     this.propertyName = propertyName;
     this.changeNotifier = changeNotifier;
+    this.elementProxies = elementProxies;
+  }
+
+  private Object in(Object value) {
+    return elementProxies == null ? value : ElementProxies.in(value);
+  }
+
+  private <T> Collection<T> inAll(Collection<T> values) {
+    return elementProxies == null ? values : ElementProxies.inAll(values);
   }
 
   protected void fireChange() {
@@ -53,7 +74,7 @@ public class ObservableCollection<E> implements Collection<E> {
 
   @Override
   public boolean contains(Object o) {
-    return delegate.contains(o);
+    return delegate.contains(in(o));
   }
 
   @Override
@@ -67,7 +88,7 @@ public class ObservableCollection<E> implements Collection<E> {
 
       @Override
       public E next() {
-        return it.next();
+        return ElementProxies.out(elementProxies, it.next());
       }
 
       @Override
@@ -80,42 +101,44 @@ public class ObservableCollection<E> implements Collection<E> {
 
   @Override
   public Object[] toArray() {
-    return delegate.toArray();
+    return ElementProxies.outAll(elementProxies, delegate.toArray());
   }
 
   @Override
+  @SuppressWarnings("unchecked")
   public <T> T[] toArray(T[] a) {
-    return delegate.toArray(a);
+    return (T[]) ElementProxies.outAll(elementProxies, delegate.toArray(a));
   }
 
   @Override
+  @SuppressWarnings("unchecked")
   public boolean add(E e) {
-    return changed(delegate.add(e));
+    return changed(delegate.add((E) in(e)));
   }
 
   @Override
   public boolean remove(Object o) {
-    return changed(delegate.remove(o));
+    return changed(delegate.remove(in(o)));
   }
 
   @Override
   public boolean containsAll(Collection<?> c) {
-    return delegate.containsAll(c);
+    return delegate.containsAll(inAll(c));
   }
 
   @Override
   public boolean addAll(Collection<? extends E> c) {
-    return changed(delegate.addAll(c));
+    return changed(delegate.addAll(inAll(c)));
   }
 
   @Override
   public boolean removeAll(Collection<?> c) {
-    return changed(delegate.removeAll(c));
+    return changed(delegate.removeAll(inAll(c)));
   }
 
   @Override
   public boolean retainAll(Collection<?> c) {
-    return changed(delegate.retainAll(c));
+    return changed(delegate.retainAll(inAll(c)));
   }
 
   @Override

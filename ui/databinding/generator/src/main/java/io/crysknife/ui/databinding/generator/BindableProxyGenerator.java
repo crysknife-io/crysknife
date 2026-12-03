@@ -247,6 +247,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         }
 
         String typeLiteral = erasedType.toString();
+        boolean elementBindable = isCollection && isElementBindable(propType);
         String defaultConverter = null;
         if (isEnum) {
           defaultConverter = DEFAULT_CONVERTERS + ".forEnum(" + typeLiteral + ".values())";
@@ -258,7 +259,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         properties
             .add(new PropertyInfo(propName, typeStr, typeLiteral, proxyType, getterName,
                 capitalizedName, isBindable, isList, observable, isCollection, isMap,
-                defaultConverter));
+                defaultConverter, elementBindable));
       }
     }
 
@@ -295,6 +296,16 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
       return DEFAULT_CONVERTERS + ".forType(" + qualified + ".class)";
     }
     return "null";
+  }
+
+  /** Whether the single type argument of a collection type is a {@code @Bindable} class. */
+  private boolean isElementBindable(TypeMirror collectionType) {
+    if (collectionType.getKind() != TypeKind.DECLARED) {
+      return false;
+    }
+    List<? extends TypeMirror> args = MoreTypes.asDeclared(collectionType).getTypeArguments();
+    return args.size() == 1 && args.get(0).getKind() == TypeKind.DECLARED
+        && MoreTypes.asTypeElement(args.get(0)).getAnnotation(Bindable.class) != null;
   }
 
   private TypeMirror erasure(String qualifiedName) {
@@ -365,10 +376,12 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     private final boolean collection;
     private final boolean map;
     private final String defaultConverter;
+    private final boolean elementBindable;
 
     public PropertyInfo(String name, String type, String typeLiteral, String proxyType,
         String getterName, String capitalizedName, boolean bindable, boolean list,
-        String observable, boolean collection, boolean map, String defaultConverter) {
+        String observable, boolean collection, boolean map, String defaultConverter,
+        boolean elementBindable) {
       this.name = name;
       this.type = type;
       this.typeLiteral = typeLiteral;
@@ -381,6 +394,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
       this.collection = collection;
       this.map = map;
       this.defaultConverter = defaultConverter;
+      this.elementBindable = elementBindable;
     }
 
     public String getName() {
@@ -445,6 +459,11 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
      */
     public String getDefaultConverter() {
       return defaultConverter;
+    }
+
+    /** Whether the elements of this collection property are {@code @Bindable}. */
+    public boolean isElementBindable() {
+      return elementBindable;
     }
   }
 }

@@ -128,7 +128,8 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         if (raw == null) return null;
         if (_observable_${prop.name} == null || _observable_${prop.name}.unwrap() != raw) {
             _observable_${prop.name} = new ${prop.observable}(
-                raw, "${prop.name}", (java.util.function.Consumer<String>) propName -> bindable$fireCollection(propName));
+                raw, "${prop.name}", (java.util.function.Consumer<String>) propName -> bindable$fireCollection(propName)<#if prop.elementBindable>,
+                (java.util.function.UnaryOperator<Object>) element -> io.crysknife.ui.databinding.internal.BindableProxyRegistry.proxyFor(element)</#if>);
         }
         return _observable_${prop.name};
     }

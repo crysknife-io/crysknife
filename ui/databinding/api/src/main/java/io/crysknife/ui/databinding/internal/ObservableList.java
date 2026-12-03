@@ -18,6 +18,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * A wrapper around a {@link List} that fires property change notifications on the owning
@@ -31,11 +32,36 @@ public class ObservableList<E> implements List<E> {
   private final List<E> delegate;
   private final String propertyName;
   private final Consumer<String> changeNotifier;
+  /** Hands out elements as shared proxies; {@code null} for non-bindable elements. */
+  private final UnaryOperator<Object> elementProxies;
 
   public ObservableList(List<E> delegate, String propertyName, Consumer<String> changeNotifier) {
+    this(delegate, propertyName, changeNotifier, null);
+  }
+
+  /**
+   * @param elementProxies converts each element handed out (the shared proxy of a
+   *     {@code @Bindable} element), or {@code null}; proxies passed in are stored raw
+   */
+  public ObservableList(List<E> delegate, String propertyName, Consumer<String> changeNotifier,
+      UnaryOperator<Object> elementProxies) {
     this.delegate = delegate;
     this.propertyName = propertyName;
     this.changeNotifier = changeNotifier;
+    this.elementProxies = elementProxies;
+  }
+
+  @SuppressWarnings("unchecked")
+  private <T> T in(T value) {
+    return elementProxies == null ? value : (T) ElementProxies.in(value);
+  }
+
+  private <T> Collection<T> inAll(Collection<T> values) {
+    return elementProxies == null ? values : ElementProxies.inAll(values);
+  }
+
+  private E out(E element) {
+    return ElementProxies.out(elementProxies, element);
   }
 
   private void fireChange() {
@@ -54,7 +80,7 @@ public class ObservableList<E> implements List<E> {
 
   @Override
   public boolean contains(Object o) {
-    return delegate.contains(o);
+    return delegate.contains(in(o));
   }
 
   @Override
@@ -64,17 +90,18 @@ public class ObservableList<E> implements List<E> {
 
   @Override
   public Object[] toArray() {
-    return delegate.toArray();
+    return ElementProxies.outAll(elementProxies, delegate.toArray());
   }
 
   @Override
+  @SuppressWarnings("unchecked")
   public <T> T[] toArray(T[] a) {
-    return delegate.toArray(a);
+    return (T[]) ElementProxies.outAll(elementProxies, delegate.toArray(a));
   }
 
   @Override
   public boolean add(E e) {
-    boolean result = delegate.add(e);
+    boolean result = delegate.add(in(e));
     if (result) {
       fireChange();
     }
@@ -83,7 +110,7 @@ public class ObservableList<E> implements List<E> {
 
   @Override
   public boolean remove(Object o) {
-    boolean result = delegate.remove(o);
+    boolean result = delegate.remove(in(o));
     if (result) {
       fireChange();
     }
@@ -92,12 +119,12 @@ public class ObservableList<E> implements List<E> {
 
   @Override
   public boolean containsAll(Collection<?> c) {
-    return delegate.containsAll(c);
+    return delegate.containsAll(inAll(c));
   }
 
   @Override
   public boolean addAll(Collection<? extends E> c) {
-    boolean result = delegate.addAll(c);
+    boolean result = delegate.addAll(inAll(c));
     if (result) {
       fireChange();
     }
@@ -106,7 +133,7 @@ public class ObservableList<E> implements List<E> {
 
   @Override
   public boolean addAll(int index, Collection<? extends E> c) {
-    boolean result = delegate.addAll(index, c);
+    boolean result = delegate.addAll(index, inAll(c));
     if (result) {
       fireChange();
     }
@@ -115,7 +142,7 @@ public class ObservableList<E> implements List<E> {
 
   @Override
   public boolean removeAll(Collection<?> c) {
-    boolean result = delegate.removeAll(c);
+    boolean result = delegate.removeAll(inAll(c));
     if (result) {
       fireChange();
     }
@@ -124,7 +151,7 @@ public class ObservableList<E> implements List<E> {
 
   @Override
   public boolean retainAll(Collection<?> c) {
-    boolean result = delegate.retainAll(c);
+    boolean result = delegate.retainAll(inAll(c));
     if (result) {
       fireChange();
     }
@@ -141,19 +168,19 @@ public class ObservableList<E> implements List<E> {
 
   @Override
   public E get(int index) {
-    return delegate.get(index);
+    return out(delegate.get(index));
   }
 
   @Override
   public E set(int index, E element) {
-    E old = delegate.set(index, element);
+    E old = delegate.set(index, in(element));
     fireChange();
-    return old;
+    return out(old);
   }
 
   @Override
   public void add(int index, E element) {
-    delegate.add(index, element);
+    delegate.add(index, in(element));
     fireChange();
   }
 
@@ -161,17 +188,17 @@ public class ObservableList<E> implements List<E> {
   public E remove(int index) {
     E removed = delegate.remove(index);
     fireChange();
-    return removed;
+    return out(removed);
   }
 
   @Override
   public int indexOf(Object o) {
-    return delegate.indexOf(o);
+    return delegate.indexOf(in(o));
   }
 
   @Override
   public int lastIndexOf(Object o) {
-    return delegate.lastIndexOf(o);
+    return delegate.lastIndexOf(in(o));
   }
 
   @Override
@@ -190,7 +217,7 @@ public class ObservableList<E> implements List<E> {
 
       @Override
       public E next() {
-        return it.next();
+        return out(it.next());
       }
 
       @Override
@@ -200,7 +227,7 @@ public class ObservableList<E> implements List<E> {
 
       @Override
       public E previous() {
-        return it.previous();
+        return out(it.previous());
       }
 
       @Override
@@ -221,13 +248,13 @@ public class ObservableList<E> implements List<E> {
 
       @Override
       public void set(E e) {
-        it.set(e);
+        it.set(in(e));
         fireChange();
       }
 
       @Override
       public void add(E e) {
-        it.add(e);
+        it.add(in(e));
         fireChange();
       }
     };
@@ -235,7 +262,8 @@ public class ObservableList<E> implements List<E> {
 
   @Override
   public List<E> subList(int fromIndex, int toIndex) {
-    return new ObservableList<>(delegate.subList(fromIndex, toIndex), propertyName, changeNotifier);
+    return new ObservableList<>(delegate.subList(fromIndex, toIndex), propertyName, changeNotifier,
+        elementProxies);
   }
 
   public List<E> unwrap() {

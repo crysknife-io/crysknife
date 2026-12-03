@@ -15,6 +15,7 @@ package io.crysknife.ui.databinding.internal;
 
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * A wrapper around a {@link Set} that notifies the owning {@link BindingAgent} whenever the set is
@@ -27,6 +28,11 @@ public class ObservableSet<E> extends ObservableCollection<E> implements Set<E> 
 
   public ObservableSet(Set<E> delegate, String propertyName, Consumer<String> changeNotifier) {
     super(delegate, propertyName, changeNotifier);
+  }
+
+  public ObservableSet(Set<E> delegate, String propertyName, Consumer<String> changeNotifier,
+      UnaryOperator<Object> elementProxies) {
+    super(delegate, propertyName, changeNotifier, elementProxies);
   }
 
   @Override
