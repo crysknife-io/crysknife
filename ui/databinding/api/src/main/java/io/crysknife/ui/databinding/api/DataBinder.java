@@ -48,7 +48,7 @@ public class DataBinder<T> {
 
   private DataBinder(BindableProxy<T> proxy) {
     this.proxy = proxy;
-    this.agent = proxy.getBindingAgent();
+    this.agent = new BindingAgent(proxy);
   }
 
   @SuppressWarnings("unchecked")
@@ -186,6 +186,14 @@ public class DataBinder<T> {
 
   public boolean isPaused() {
     return agent.isPaused();
+  }
+
+  /**
+   * The agent that keeps this binder's elements and handlers in sync with the model. Internal API,
+   * used by the framework and its tests.
+   */
+  public BindingAgent getAgent() {
+    return agent;
   }
 
   public Set<String> getBoundProperties() {

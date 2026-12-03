@@ -170,7 +170,7 @@ public class DataBinderRobustnessTest extends AbstractTest {
     FakeInputAccessor accessor = new FakeInputAccessor();
     HTMLInputElement input = new HTMLInputElement();
 
-    ((BindableProxy<?>) app.holderBinder.getModel()).getBindingAgent()
+    app.holderBinder.getAgent()
         .bind(input, "inner.value", null, accessor);
     assertEquals("v", input.value);
 

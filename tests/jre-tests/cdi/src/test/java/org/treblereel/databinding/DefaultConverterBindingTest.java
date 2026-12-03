@@ -16,7 +16,6 @@ package org.treblereel.databinding;
 import java.math.BigDecimal;
 
 import elemental2.dom.HTMLInputElement;
-import io.crysknife.ui.databinding.internal.BindableProxy;
 import org.junit.Test;
 import org.treblereel.AbstractTest;
 
@@ -33,7 +32,7 @@ public class DefaultConverterBindingTest extends AbstractTest {
 
   private HTMLInputElement bindInput(String property) {
     HTMLInputElement input = new HTMLInputElement();
-    ((BindableProxy<?>) model()).getBindingAgent().bind(input, property, null, accessor);
+    app.accountBinder.getAgent().bind(input, property, null, accessor);
     return input;
   }
 

@@ -21,7 +21,6 @@ import io.crysknife.ui.databinding.api.DataBinder;
 import io.crysknife.ui.databinding.api.PropertyChangeEvent;
 import io.crysknife.ui.databinding.api.PropertyChangeUnsubscribeHandle;
 import io.crysknife.ui.databinding.api.StateSync;
-import io.crysknife.ui.databinding.internal.BindableProxy;
 import io.crysknife.ui.databinding.internal.BindingAgent;
 import org.junit.Test;
 import org.treblereel.AbstractTest;
@@ -34,7 +33,7 @@ public class DataBinderDomTest extends AbstractTest {
   private final FakeInputAccessor accessor = new FakeInputAccessor();
 
   private static BindingAgent agent(DataBinder<?> binder) {
-    return ((BindableProxy<?>) binder.getModel()).getBindingAgent();
+    return binder.getAgent();
   }
 
   private HTMLInputElement bindInput(DataBinder<?> binder, String property) {

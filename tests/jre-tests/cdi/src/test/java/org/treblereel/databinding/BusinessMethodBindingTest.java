@@ -18,7 +18,6 @@ import java.util.List;
 
 import elemental2.dom.HTMLInputElement;
 import io.crysknife.ui.databinding.api.DataBinder;
-import io.crysknife.ui.databinding.internal.BindableProxy;
 import org.junit.Test;
 import org.treblereel.AbstractTest;
 
@@ -54,7 +53,7 @@ public class BusinessMethodBindingTest extends AbstractTest {
     DataBinder<Person> binder = DataBinder.forModel(raw);
     FakeInputAccessor accessor = new FakeInputAccessor();
     HTMLInputElement input = new HTMLInputElement();
-    ((BindableProxy<?>) binder.getModel()).getBindingAgent().bind(input, "first", null, accessor);
+    binder.getAgent().bind(input, "first", null, accessor);
     List<String> events = recordEvents(binder);
 
     binder.getModel().rename("Jane", "Roe");

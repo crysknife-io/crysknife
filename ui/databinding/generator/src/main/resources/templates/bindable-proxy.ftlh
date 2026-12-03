@@ -18,40 +18,38 @@
 <#if prop.bindable>
             if (bindable$old_${prop.name} != bindable$new_${prop.name}) {
                 _proxy_${prop.name} = null;
-                agent.onPropertyChanged(this, "${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
+                bindable$fire("${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
             }
 <#elseif prop.collection || prop.map>
             if (bindable$old_${prop.name} != bindable$new_${prop.name}) {
 <#if prop.observable??>
                 _observable_${prop.name} = null;
 </#if>
-                agent.onPropertyChanged(this, "${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
+                bindable$fire("${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
             } else if (bindable$new_${prop.name} != null && !java.util.Objects.equals(bindable$items_${prop.name},
 <#if prop.collection>
                     new java.util.ArrayList<>((java.util.Collection<?>) bindable$new_${prop.name}))) {
 <#else>
                     new java.util.HashMap<>((java.util.Map<?, ?>) bindable$new_${prop.name}))) {
 </#if>
-                agent.onCollectionChanged("${prop.name}");
+                bindable$fireCollection("${prop.name}");
             }
 <#else>
             if (!java.util.Objects.equals(bindable$old_${prop.name}, bindable$new_${prop.name})) {
-                agent.onPropertyChanged(this, "${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
+                bindable$fire("${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
             }
 </#if>
 </#list>
 </#macro>
 package ${package};
 
-import java.util.function.BiConsumer;
-
 import io.crysknife.ui.databinding.internal.BindableProxy;
-import io.crysknife.ui.databinding.internal.BindingAgent;
+import io.crysknife.ui.databinding.internal.PropertyListener;
 
 public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 
     private ${bean} target;
-    private final BindingAgent agent;
+    private final java.util.List<PropertyListener> bindable$listeners = new java.util.ArrayList<>();
 
 <#list properties as prop>
 <#if prop.bindable>
@@ -65,11 +63,33 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 
     public ${proxy}(${bean} target) {
         this.target = target;
-        this.agent = new BindingAgent(this, createPropertySetter());
     }
 
-    private BiConsumer<String, Object> createPropertySetter() {
-        return (property, value) -> setPropertyValue(property, value);
+    private void bindable$fire(String property, Object oldValue, Object newValue) {
+        // a copy: a listener may remove itself (or others) while the change is published
+        for (PropertyListener listener : new java.util.ArrayList<>(bindable$listeners)) {
+            listener.onPropertyChanged(this, property, oldValue, newValue);
+        }
+    }
+
+    private void bindable$fireCollection(String property) {
+        Object current = getPropertyValue(property);
+        bindable$fire(property, current, current);
+    }
+
+    @Override
+    public void addPropertyListener(PropertyListener listener) {
+        bindable$listeners.add(listener);
+    }
+
+    @Override
+    public void removePropertyListener(PropertyListener listener) {
+        bindable$listeners.remove(listener);
+    }
+
+    @Override
+    public int propertyListenerCount() {
+        return bindable$listeners.size();
     }
 
 <#list properties as prop>
@@ -101,7 +121,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         target.set${prop.capitalizedName}(value);
         if (oldValue != value) {
             _proxy_${prop.name} = null;
-            agent.onPropertyChanged(this, "${prop.name}", oldValue, value);
+            bindable$fire("${prop.name}", oldValue, value);
         }
     }
 
@@ -116,7 +136,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         if (raw == null) return null;
         if (_observable_${prop.name} == null || _observable_${prop.name}.unwrap() != raw) {
             _observable_${prop.name} = new ${prop.observable}(
-                raw, "${prop.name}", (java.util.function.Consumer<String>) propName -> agent.onCollectionChanged(propName));
+                raw, "${prop.name}", (java.util.function.Consumer<String>) propName -> bindable$fireCollection(propName));
         }
         return _observable_${prop.name};
     }
@@ -131,7 +151,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         target.set${prop.capitalizedName}(value);
         if (oldValue != value) {
             _observable_${prop.name} = null;
-            agent.onPropertyChanged(this, "${prop.name}", oldValue, value);
+            bindable$fire("${prop.name}", oldValue, value);
         }
     }
 
@@ -153,7 +173,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         ${prop.type?no_esc} oldValue = target.${prop.getterName}();
         target.set${prop.capitalizedName}(value);
         if (!java.util.Objects.equals(oldValue, value)) {
-            agent.onPropertyChanged(this, "${prop.name}", oldValue, value);
+            bindable$fire("${prop.name}", oldValue, value);
         }
     }
 
@@ -216,11 +236,6 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
     @Override
     public ${bean} unwrap() {
         return target;
-    }
-
-    @Override
-    public BindingAgent getBindingAgent() {
-        return agent;
     }
 
     @Override

@@ -20,7 +20,6 @@ import java.util.List;
 import elemental2.dom.HTMLInputElement;
 import io.crysknife.ui.databinding.api.DataBinder;
 import io.crysknife.ui.databinding.api.StateSync;
-import io.crysknife.ui.databinding.internal.BindableProxy;
 import io.crysknife.ui.databinding.internal.BindingAgent;
 import io.crysknife.ui.databinding.internal.CheckboxAccessor;
 import io.crysknife.ui.databinding.internal.ElementAccessors;
@@ -45,7 +44,7 @@ public class BindingControlTest extends AbstractTest {
   private final List<String> events = new ArrayList<>();
 
   private static BindingAgent agent(DataBinder<?> binder) {
-    return ((BindableProxy<?>) binder.getModel()).getBindingAgent();
+    return binder.getAgent();
   }
 
   private HTMLInputElement bindInput(DataBinder<?> binder, String property) {

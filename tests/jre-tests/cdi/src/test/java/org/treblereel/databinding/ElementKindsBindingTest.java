@@ -20,7 +20,6 @@ import java.util.Set;
 
 import elemental2.dom.HTMLElement;
 import elemental2.dom.HTMLInputElement;
-import io.crysknife.ui.databinding.internal.BindableProxy;
 import io.crysknife.ui.databinding.internal.BindingAgent;
 import org.junit.Test;
 import org.treblereel.AbstractTest;
@@ -40,7 +39,7 @@ public class ElementKindsBindingTest extends AbstractTest {
   private final FakeMultiValueAccessor multi = new FakeMultiValueAccessor();
 
   private BindingAgent accountAgent() {
-    return ((BindableProxy<?>) app.accountBinder.getModel()).getBindingAgent();
+    return app.accountBinder.getAgent();
   }
 
   private HTMLInputElement radio(String value) {

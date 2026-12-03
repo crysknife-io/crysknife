@@ -45,10 +45,11 @@ import io.crysknife.ui.databinding.api.StateSync;
  *
  * @author Dmitrii Tikhomirov
  */
-public class BindingAgent {
+public class BindingAgent implements PropertyListener {
 
-  private final BindableProxy<?> proxy;
-  private final BiConsumer<String, Object> propertySetter;
+  private BindableProxy<?> proxy;
+  /** Whether this agent is currently a listener of {@link #proxy}. */
+  private boolean attached;
   private final Map<String, List<Binding>> bindings = new HashMap<>();
   private final Map<String, PathWatcher> pathWatchers = new HashMap<>();
   private final List<HandlerRegistration> globalHandlers = new ArrayList<>();
@@ -63,13 +64,42 @@ public class BindingAgent {
   private Object activeSourceValue;
 
   /**
-   * @param proxy the bindable proxy this agent is attached to
-   * @param propertySetter a function that sets a property value on the proxy by name — generated
-   *     code provides a dispatch that calls the correct setter method
+   * Creates the agent of one {@code DataBinder} and attaches it to {@code proxy}: the agent listens
+   * to the property changes the proxy publishes.
    */
-  public BindingAgent(BindableProxy<?> proxy, BiConsumer<String, Object> propertySetter) {
+  public BindingAgent(BindableProxy<?> proxy) {
     this.proxy = proxy;
-    this.propertySetter = propertySetter;
+    ensureAttached();
+  }
+
+  /**
+   * Switches this agent to another proxy (the binder's new model). Nested path watchers follow the
+   * new proxy; elements are not updated here.
+   */
+  public void attach(BindableProxy<?> newProxy) {
+    detach();
+    proxy = newProxy;
+    ensureAttached();
+    refreshPathWatchers();
+  }
+
+  /** Stops listening to the proxy. Binding, or adding a handler, attaches again. */
+  public void detach() {
+    if (attached) {
+      proxy.removePropertyListener(this);
+      attached = false;
+    }
+  }
+
+  public BindableProxy<?> getProxy() {
+    return proxy;
+  }
+
+  private void ensureAttached() {
+    if (!attached) {
+      proxy.addPropertyListener(this);
+      attached = true;
+    }
   }
 
   public void bind(HTMLElement element, String property, Converter<?, ?> converter) {
@@ -114,6 +144,7 @@ public class BindingAgent {
 
   private void addBinding(HTMLElement element, String property, Converter<?, ?> effective,
       ElementAccessor accessor) {
+    ensureAttached();
     Binding binding = new Binding(element, property, accessor, effective);
     bindings.computeIfAbsent(property, k -> new ArrayList<>()).add(binding);
 
@@ -132,6 +163,7 @@ public class BindingAgent {
    * on the path is replaced, and is cleared while the path resolves to {@code null}.
    */
   public void bindList(ListComponent<?> component, String property) {
+    ensureAttached();
     listBindings.put(property, component);
     watchPathIfNested(property);
     updateListComponent(property);
@@ -173,6 +205,7 @@ public class BindingAgent {
 
     globalHandlers.clear();
     propertyHandlers.clear();
+    detach();
   }
 
   /**
@@ -260,7 +293,9 @@ public class BindingAgent {
     }
   }
 
-  public void onPropertyChanged(Object source, String property, Object oldValue, Object newValue) {
+  @Override
+  public void onPropertyChanged(BindableProxy<?> source, String property, Object oldValue,
+      Object newValue) {
     updateBindings(property, newValue);
     updateListComponent(property);
     fireHandlers(property, oldValue, newValue);
@@ -268,6 +303,7 @@ public class BindingAgent {
 
   public PropertyChangeUnsubscribeHandle addPropertyChangeHandler(
       PropertyChangeHandler<?> handler) {
+    ensureAttached();
     HandlerRegistration reg = new HandlerRegistration(handler);
     globalHandlers.add(reg);
     return () -> globalHandlers.remove(reg);
@@ -275,52 +311,18 @@ public class BindingAgent {
 
   public PropertyChangeUnsubscribeHandle addPropertyChangeHandler(String property,
       PropertyChangeHandler<?> handler) {
+    ensureAttached();
     return addHandler(propertyHandlers, property, handler);
   }
 
-  public void onCollectionChanged(String propertyName) {
-    Object currentValue = proxy.getPropertyValue(propertyName);
-    onPropertyChanged(proxy, propertyName, currentValue, currentValue);
-  }
 
-  /**
-   * Watches a (possibly dotted) property path. The callback receives the previous and the new value
-   * of the path whenever the leaf property or any intermediate bean on the path changes. Used by a
-   * parent agent to follow paths that go through this agent's model.
-   */
-  PropertyChangeUnsubscribeHandle watch(String path, BiConsumer<Object, Object> callback) {
-    if (path.indexOf('.') < 0) {
-      return addHandler(internalHandlers, path,
-          event -> callback.accept(event.getOldValue(), event.getNewValue()));
-    }
-    PathWatcher watcher = new PathWatcher(path, callback);
-    return watcher::dispose;
-  }
 
   Object resolvePropertyValue(String property) {
-    int dot = property.indexOf('.');
-    if (dot < 0) {
-      return proxy.getPropertyValue(property);
-    }
-    Object nested = proxy.getPropertyValue(property.substring(0, dot));
-    if (nested instanceof BindableProxy) {
-      return ((BindableProxy<?>) nested).getBindingAgent()
-          .resolvePropertyValue(property.substring(dot + 1));
-    }
-    return null;
+    return ProxyPaths.resolve(proxy, property);
   }
 
   void setModelProperty(String property, Object value) {
-    int dot = property.indexOf('.');
-    if (dot < 0) {
-      propertySetter.accept(property, value);
-      return;
-    }
-    Object nested = proxy.getPropertyValue(property.substring(0, dot));
-    if (nested instanceof BindableProxy) {
-      ((BindableProxy<?>) nested).getBindingAgent()
-          .setModelProperty(property.substring(dot + 1), value);
-    }
+    ProxyPaths.set(proxy, property, value);
   }
 
   private void watchPathIfNested(String path) {
@@ -491,8 +493,7 @@ public class BindingAgent {
       unsubscribeInner();
       Object nested = proxy.getPropertyValue(head);
       if (nested instanceof BindableProxy) {
-        innerHandle = ((BindableProxy<?>) nested).getBindingAgent()
-            .watch(tail, (oldValue, newValue) -> changed(newValue));
+        innerHandle = ProxyPaths.watch((BindableProxy<?>) nested, tail, this::changed);
       }
     }
 

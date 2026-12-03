@@ -27,7 +27,13 @@ public interface BindableProxy<T> {
 
   T unwrap();
 
-  BindingAgent getBindingAgent();
+  /** Adds a listener notified of every property change this proxy publishes. */
+  void addPropertyListener(PropertyListener listener);
+
+  void removePropertyListener(PropertyListener listener);
+
+  /** The number of listeners currently added; used to check that bindings leave none behind. */
+  int propertyListenerCount();
 
   Object getPropertyValue(String propertyName);
 
