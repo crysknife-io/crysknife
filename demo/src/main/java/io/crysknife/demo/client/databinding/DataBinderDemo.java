@@ -36,6 +36,7 @@ import io.crysknife.ui.databinding.annotation.Bound;
 import io.crysknife.ui.databinding.api.ComponentList;
 import io.crysknife.ui.databinding.api.DataBinder;
 import io.crysknife.ui.databinding.api.ListComponent;
+import io.crysknife.ui.databinding.api.StateSync;
 import io.crysknife.ui.navigation.client.annotation.Page;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.client.annotation.EventHandler;
@@ -84,6 +85,17 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
   @Bound(property = "notes")
   HTMLTextAreaElement notesArea;
 
+  @Inject
+  @DataField
+  @Bound(property = "nickname", onKeyUp = false)
+  HTMLInputElement nicknameInput;
+
+  @Inject
+  @DataField
+  @Named("span")
+  @Bound(property = "nickname")
+  HTMLElement nicknameLabel;
+
   // --- Conversion ---
 
   @Inject
@@ -96,6 +108,21 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
   @Bound(property = "age", converter = AgeLabelConverter.class)
   @Named("span")
   HTMLElement ageLabel;
+
+  @Inject
+  @DataField
+  @Bound(property = "birthday")
+  HTMLInputElement birthdayInput;
+
+  @Inject
+  @DataField
+  @Bound(property = "salary")
+  HTMLInputElement salaryInput;
+
+  @Inject
+  @DataField
+  @Bound(property = "initial")
+  HTMLInputElement initialInput;
 
   // --- Choices: radio group, select, select multiple ---
 
@@ -185,6 +212,50 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
   @DataField
   HTMLButtonElement renameFirstFriendBtn;
 
+  @DataField
+  @Bound(property = "friends")
+  ListComponent<Friend> friendsSummary =
+      ListComponent.create("ol", "li", (friend, el) -> el.textContent = friend.toString());
+
+  // --- Shared proxies: a second binder on the same model ---
+
+  @Inject
+  @DataField
+  ContactCard card;
+
+  @Inject
+  @DataField
+  HTMLButtonElement moveBtn;
+
+  // --- Pause / resume and StateSync.FROM_UI ---
+
+  @Inject
+  @DataField
+  HTMLButtonElement pauseBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement batchBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement resumeBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement resumeFromUiBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement keepFormBtn;
+
+  @Inject
+  @DataField
+  @Named("span")
+  HTMLElement pausedLabel;
+
+  private int batch;
+
   // --- Controls ---
 
   @Inject
@@ -225,6 +296,59 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
       updateModelState();
     });
     updateModelState();
+    card.show(binder.getModel());
+    updatePausedLabel();
+  }
+
+  @EventHandler("moveBtn")
+  private void onMove(@ForEvent("click") MouseEvent event) {
+    Address boston = new Address();
+    boston.setCity("Boston");
+    boston.setZip("02108");
+    binder.getModel().setAddress(boston);
+  }
+
+  @EventHandler("pauseBtn")
+  private void onPause(@ForEvent("click") MouseEvent event) {
+    binder.pause();
+    updatePausedLabel();
+  }
+
+  @EventHandler("batchBtn")
+  private void onBatch(@ForEvent("click") MouseEvent event) {
+    batch++;
+    Contact model = binder.getModel();
+    model.setName("Batch " + batch);
+    model.setEmail("batch" + batch + "@example.com");
+    model.setAge(20 + batch);
+    model.setLevel(Level.values()[batch % Level.values().length]);
+  }
+
+  @EventHandler("resumeBtn")
+  private void onResume(@ForEvent("click") MouseEvent event) {
+    binder.resume();
+    updatePausedLabel();
+    updateModelState();
+  }
+
+  @EventHandler("resumeFromUiBtn")
+  private void onResumeFromUi(@ForEvent("click") MouseEvent event) {
+    binder.resume(StateSync.FROM_UI);
+    updatePausedLabel();
+    updateModelState();
+  }
+
+  @EventHandler("keepFormBtn")
+  private void onKeepForm(@ForEvent("click") MouseEvent event) {
+    binder.setModel(new Contact(), StateSync.FROM_UI);
+    card.show(binder.getModel());
+    updateModelState();
+  }
+
+  private void updatePausedLabel() {
+    pausedLabel.textContent = binder.isPaused()
+        ? "paused: the form ignores model changes and the model ignores the form"
+        : "live";
   }
 
   @EventHandler("addFriendBtn")
@@ -256,6 +380,7 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
   }
 
   @EventHandler("loadBtn")
+  @SuppressWarnings("deprecation")
   private void onLoad(@ForEvent("click") MouseEvent event) {
     Contact sample = new Contact();
     sample.setName("John Doe");
@@ -275,13 +400,19 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
 
     sample.setTags(new ArrayList<>(Arrays.asList("crysknife", "j2cl", "databinding")));
 
+    sample.setNickname("Johnny");
+    sample.setBirthday(new java.util.Date(90, 4, 17));
+    sample.setSalary(new java.math.BigDecimal("72500.50"));
+    sample.setInitial('J');
     binder.setModel(sample);
+    card.show(binder.getModel());
     updateModelState();
   }
 
   @EventHandler("clearBtn")
   private void onClear(@ForEvent("click") MouseEvent event) {
     binder.setModel(new Contact());
+    card.show(binder.getModel());
     updateModelState();
   }
 
@@ -309,7 +440,11 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
         "Name: " + model.getName()
             + " | Email: " + model.getEmail()
             + " | Active: " + model.isActive()
+            + " | Nickname: " + model.getNickname()
             + " | Age: " + model.getAge()
+            + " | Birthday: " + model.getBirthday()
+            + " | Salary: " + model.getSalary()
+            + " | Initial: " + model.getInitial()
             + " | Level: " + model.getLevel()
             + " | Main topic: " + model.getMainTopic()
             + " | Topics: " + model.getTopics()

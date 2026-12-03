@@ -33,6 +33,14 @@
             <textarea class="pf-v6-c-form-control" style="width: 400px;" rows="2" data-field="notesArea"></textarea>
         </div>
 
+        <div class="pf-v6-c-form__group">
+            <label class="pf-v6-c-form__label">Nickname (updates on blur or Enter):</label>
+            <input class="pf-v6-c-form-control" style="width: 200px;" data-field="nicknameInput">
+            <span data-field="nicknameLabel" style="margin-left: 8px; font-weight: bold;"></span>
+            <p style="margin: 4px 0 0;"><code>@Bound(property = "nickname", onKeyUp = false)</code>: the label
+               changes only when you leave the field, not on every keystroke.</p>
+        </div>
+
         <!-- Conversion -->
         <h3>Conversion</h3>
         <p><code>int age</code> is parsed from the input automatically; invalid input such as
@@ -43,6 +51,25 @@
             <label class="pf-v6-c-form__label">Age:</label>
             <input class="pf-v6-c-form-control" style="width: 100px;" data-field="ageInput">
             <span data-field="ageLabel" style="margin-left: 8px;"></span>
+        </div>
+
+        <p><code>java.util.Date</code> is converted from and to <code>yyyy-MM-dd</code> (the value of
+           <code>&lt;input type="date"&gt;</code>; J2CL has no <code>java.time</code>),
+           <code>BigDecimal</code> is shown without exponent, and a <code>char</code> takes exactly one character.</p>
+
+        <div style="display: flex; gap: 24px;">
+            <div class="pf-v6-c-form__group">
+                <label class="pf-v6-c-form__label">Birthday (Date):</label>
+                <input class="pf-v6-c-form-control" style="width: 170px;" type="date" data-field="birthdayInput">
+            </div>
+            <div class="pf-v6-c-form__group">
+                <label class="pf-v6-c-form__label">Salary (BigDecimal):</label>
+                <input class="pf-v6-c-form-control" style="width: 140px;" data-field="salaryInput">
+            </div>
+            <div class="pf-v6-c-form__group">
+                <label class="pf-v6-c-form__label">Initial (char):</label>
+                <input class="pf-v6-c-form-control" style="width: 60px;" data-field="initialInput">
+            </div>
         </div>
 
         <!-- Choices -->
@@ -132,10 +159,43 @@
 
         <ul style="padding-left: 0; list-style: none; margin: 0;" data-field="friendsList"></ul>
 
+        <p style="margin: 8px 0 0;">The same list rendered by a <code>ListComponent&lt;Friend&gt;</code> with a renderer:
+           a summary row is drawn again as soon as its friend changes in the editable row above.</p>
+        <ol class="demo-result" style="padding-left: 28px; min-height: 24px; margin: 0;" data-field="friendsSummary"></ol>
+
         <div style="display: flex; gap: 8px; margin-top: 8px;">
             <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="addFriendBtn">Add Friend</button>
             <button class="pf-v6-c-button pf-m-warning pf-m-sm" data-field="removeFirstFriendBtn">Remove First</button>
             <button class="pf-v6-c-button pf-m-secondary pf-m-sm" data-field="renameFirstFriendBtn">Rename First</button>
+        </div>
+
+        <!-- Shared proxies -->
+        <h3>A second binder on the same model</h3>
+        <p><code>ContactCard</code> has its own <code>DataBinder&lt;Contact&gt;</code> and is shown with the page's
+           model. Every binder of an object shares that object's proxy, so the card follows every change made
+           here, including nested beans: <strong>Move to Boston</strong> replaces the whole address and the card
+           (bound to <code>address.city</code>) follows the new bean.</p>
+
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <div data-field="card"></div>
+            <button class="pf-v6-c-button pf-m-secondary pf-m-sm" data-field="moveBtn">Move to Boston</button>
+        </div>
+
+        <!-- Pause / resume -->
+        <h3>Pause, resume and keeping the form</h3>
+        <p><strong>Pause</strong> the page's binder, click <strong>Change from code</strong> a few times or type
+           into the form, then resume. <strong>Resume</strong> shows the model in the form (no events are replayed);
+           <strong>Resume from form</strong> copies the form into the model instead. Pausing affects this binder
+           only: the card above keeps following the model. <strong>New contact, keep form</strong> calls
+           <code>setModel(new Contact(), StateSync.FROM_UI)</code>, so what you typed moves into the new model.</p>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+            <button class="pf-v6-c-button pf-m-secondary pf-m-sm" data-field="pauseBtn">Pause</button>
+            <button class="pf-v6-c-button pf-m-secondary pf-m-sm" data-field="batchBtn">Change from code</button>
+            <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="resumeBtn">Resume</button>
+            <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="resumeFromUiBtn">Resume from form</button>
+            <button class="pf-v6-c-button pf-m-tertiary pf-m-sm" data-field="keepFormBtn">New contact, keep form</button>
+            <span>Binder: <span data-field="pausedLabel" style="font-weight: bold;"></span></span>
         </div>
 
         <!-- Controls -->

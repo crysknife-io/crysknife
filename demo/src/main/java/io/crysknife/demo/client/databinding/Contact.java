@@ -13,7 +13,9 @@
  */
 package io.crysknife.demo.client.databinding;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -35,6 +37,10 @@ public class Contact {
   private Set<Topic> topics = new LinkedHashSet<>();
   private int rating;
   private String notes = "";
+  private String nickname = "";
+  private Date birthday;
+  private BigDecimal salary;
+  private char initial;
   private Address address = new Address();
   private List<String> tags = new ArrayList<>();
   private List<Friend> friends = new ArrayList<>();
@@ -109,6 +115,38 @@ public class Contact {
 
   public void setNotes(String notes) {
     this.notes = notes;
+  }
+
+  public String getNickname() {
+    return nickname;
+  }
+
+  public void setNickname(String nickname) {
+    this.nickname = nickname;
+  }
+
+  public Date getBirthday() {
+    return birthday;
+  }
+
+  public void setBirthday(Date birthday) {
+    this.birthday = birthday;
+  }
+
+  public BigDecimal getSalary() {
+    return salary;
+  }
+
+  public void setSalary(BigDecimal salary) {
+    this.salary = salary;
+  }
+
+  public char getInitial() {
+    return initial;
+  }
+
+  public void setInitial(char initial) {
+    this.initial = initial;
   }
 
   public Address getAddress() {
