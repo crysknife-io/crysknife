@@ -15,15 +15,21 @@ package io.crysknife.demo.client.databinding;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 
 import elemental2.dom.HTMLButtonElement;
 import elemental2.dom.HTMLDivElement;
+import elemental2.dom.HTMLElement;
 import elemental2.dom.HTMLInputElement;
+import elemental2.dom.HTMLSelectElement;
+import elemental2.dom.HTMLTextAreaElement;
 import elemental2.dom.MouseEvent;
 import io.crysknife.client.IsElement;
 import io.crysknife.ui.databinding.annotation.Bound;
@@ -40,6 +46,8 @@ import io.crysknife.ui.templates.client.annotation.Templated;
 @Templated("databinderdemo.html")
 public class DataBinderDemo implements IsElement<HTMLDivElement> {
 
+  private static final int EVENT_LOG_SIZE = 8;
+
   @Inject
   @DataField
   HTMLDivElement root;
@@ -47,12 +55,18 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
   @Inject
   DataBinder<Contact> binder;
 
-  // --- Simple properties ---
+  // --- Text, checkbox and several elements bound to one property ---
 
   @Inject
   @DataField
   @Bound(property = "name")
   HTMLInputElement nameInput;
+
+  @Inject
+  @DataField
+  @Bound(property = "name")
+  @Named("span")
+  HTMLElement nameLabel;
 
   @Inject
   @DataField
@@ -63,6 +77,62 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
   @DataField
   @Bound
   HTMLInputElement active;
+
+  @Inject
+  @DataField
+  @Bound(property = "notes")
+  HTMLTextAreaElement notesArea;
+
+  // --- Conversion ---
+
+  @Inject
+  @DataField
+  @Bound(property = "age")
+  HTMLInputElement ageInput;
+
+  @Inject
+  @DataField
+  @Bound(property = "age", converter = AgeLabelConverter.class)
+  @Named("span")
+  HTMLElement ageLabel;
+
+  // --- Choices: radio group, select, select multiple ---
+
+  @Inject
+  @DataField
+  @Bound(property = "level")
+  HTMLInputElement levelJunior;
+
+  @Inject
+  @DataField
+  @Bound(property = "level")
+  HTMLInputElement levelMiddle;
+
+  @Inject
+  @DataField
+  @Bound(property = "level")
+  HTMLInputElement levelSenior;
+
+  @Inject
+  @DataField
+  @Bound(property = "mainTopic")
+  HTMLSelectElement mainTopicSelect;
+
+  @Inject
+  @DataField
+  @Bound(property = "topics")
+  HTMLSelectElement topicsSelect;
+
+  // --- Custom component (HasValue) ---
+
+  @DataField
+  @Bound(property = "rating")
+  StarRating rating = new StarRating();
+
+  @Inject
+  @DataField
+  @Bound(property = "rating")
+  HTMLInputElement ratingInput;
 
   // --- Nested bean properties (dot-notation) ---
 
@@ -98,7 +168,7 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
 
   @Inject
   @DataField
-  HTMLDivElement modelState;
+  HTMLButtonElement promoteBtn;
 
   @Inject
   @DataField
@@ -108,9 +178,37 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
   @DataField
   HTMLButtonElement clearBtn;
 
+  @Inject
+  @DataField
+  HTMLDivElement modelState;
+
+  @Inject
+  @DataField
+  @Named("pre")
+  HTMLElement eventLog;
+
+  private final List<String> events = new ArrayList<>();
+
   @PostConstruct
   public void init() {
-    binder.addPropertyChangeHandler(e -> updateModelState());
+    binder.addPropertyChangeHandler(e -> {
+      // a collection mutated in place is both the old and the new value
+      String change = Objects.equals(e.getOldValue(), e.getNewValue())
+          ? " changed: " + e.getNewValue()
+          : ": " + e.getOldValue() + " → " + e.getNewValue();
+      events.add(0, e.getPropertyName() + change);
+      if (events.size() > EVENT_LOG_SIZE) {
+        events.remove(events.size() - 1);
+      }
+      eventLog.textContent = String.join("\n", events);
+      updateModelState();
+    });
+    updateModelState();
+  }
+
+  @EventHandler("promoteBtn")
+  private void onPromote(@ForEvent("click") MouseEvent event) {
+    binder.getModel().promote();
   }
 
   @EventHandler("loadBtn")
@@ -119,6 +217,12 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
     sample.setName("John Doe");
     sample.setEmail("john@example.com");
     sample.setActive(true);
+    sample.setAge(34);
+    sample.setLevel(Level.MIDDLE);
+    sample.setMainTopic(Topic.J2CL);
+    sample.setTopics(new LinkedHashSet<>(Arrays.asList(Topic.JAVA, Topic.CDI)));
+    sample.setRating(3);
+    sample.setNotes("Likes compile-time dependency injection.");
 
     Address addr = new Address();
     addr.setCity("New York");
@@ -143,7 +247,6 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
     if (!tag.isEmpty()) {
       binder.getModel().getTags().add(tag);
       tagInput.value = "";
-      updateModelState();
     }
   }
 
@@ -152,7 +255,6 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
     List<String> tags = binder.getModel().getTags();
     if (!tags.isEmpty()) {
       tags.remove(tags.size() - 1);
-      updateModelState();
     }
   }
 
@@ -163,9 +265,15 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
         "Name: " + model.getName()
             + " | Email: " + model.getEmail()
             + " | Active: " + model.isActive()
+            + " | Age: " + model.getAge()
+            + " | Level: " + model.getLevel()
+            + " | Main topic: " + model.getMainTopic()
+            + " | Topics: " + model.getTopics()
+            + " | Rating: " + model.getRating()
             + " | City: " + addr.getCity()
             + ", " + addr.getZip()
-            + " | Tags: " + model.getTags().toString();
+            + " | Tags: " + model.getTags()
+            + " | Notes: " + model.getNotes();
   }
 
   @Override
