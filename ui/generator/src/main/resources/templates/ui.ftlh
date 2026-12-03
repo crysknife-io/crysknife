@@ -61,13 +61,21 @@
 <#if element.roles?has_content>
        {
            io.crysknife.ui.security.SecurityContext _secCtx = (io.crysknife.ui.security.SecurityContext) beanManager.lookupBean(io.crysknife.ui.security.SecurityContext.class).getInstance();
-           elemental2.dom.HTMLElement _el = (elemental2.dom.HTMLElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance));
+           Object _field = Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance));
+<#if element.elementoIsElement>
+           elemental2.dom.HTMLElement _el = _field == null ? null : Js.uncheckedCast(((${element.element}) _field).element());
+<#elseif element.isElement>
+           elemental2.dom.HTMLElement _el = _field == null ? null : Js.uncheckedCast(((io.crysknife.client.IsElement) _field).getElement());
+<#else>
+           elemental2.dom.HTMLElement _el = Js.uncheckedCast(_field);
+</#if>
            if (_el != null) {
                Runnable _guard = () -> {
                    _el.style.display = _secCtx.isUserInAllRoles(<#list element.roles as role>"${role}"<#if role?has_next>, </#if></#list>) ? "" : "none";
                };
                _guard.run();
                _secCtx.addChangeListener(_guard);
+               eventHandlerRegistration.onClear(instance, () -> _secCtx.removeChangeListener(_guard));
            }
        }
 </#if>

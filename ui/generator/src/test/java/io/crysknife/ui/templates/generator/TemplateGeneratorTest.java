@@ -18,6 +18,7 @@ import java.util.Map;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -239,6 +240,29 @@ public class TemplateGeneratorTest {
         BUTTON_FIELD + "@EventHandler(\"btn\") public void onClick(@ForEvent(\"click\") int e) {}"));
     assertFalse(result.toString(), result.success);
     assertTrue(result.toString(), result.hasError("must be an elemental2.dom.Event"));
+  }
+
+  /** An annotated override of an annotated superclass handler is registered once. */
+  @Test
+  public void overriddenEventHandlerIsRegisteredOnce() {
+    String base = IMPORTS + "public abstract class Base {\n"
+        + "  @EventHandler(\"btn\") protected void onClick(@ForEvent(\"click\") MouseEvent e) {}\n"
+        + "}\n";
+    String source = IMPORTS + "@Singleton " + inline(
+        "<div data-field='root'><button data-field='btn'>x</button></div>") + "\n"
+        + "public class Page extends Base implements IsElement<HTMLDivElement> {\n"
+        + "  @Inject @DataField HTMLDivElement root;\n" + BUTTON_FIELD
+        + "  @Override @EventHandler(\"btn\") protected void onClick("
+        + "@ForEvent(\"click\") MouseEvent e) {}\n"
+        + "  @Override public HTMLDivElement getElement() { return root; }\n"
+        + "}\n";
+    TemplateTestCompiler.Result result =
+        TemplateTestCompiler.compile(Map.of("App", APP, "Base", base, "Page", source));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    int first = generated.indexOf("new EventHandlerHolder(\"click\"");
+    assertTrue(generated, first >= 0);
+    assertEquals(generated, -1, generated.indexOf("new EventHandlerHolder(\"click\"", first + 1));
   }
 
   @Test

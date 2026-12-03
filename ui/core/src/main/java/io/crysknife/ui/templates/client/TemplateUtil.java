@@ -14,6 +14,9 @@
 
 package io.crysknife.ui.templates.client;
 
+import java.util.Collections;
+import java.util.List;
+
 import elemental2.core.JsArray;
 import elemental2.dom.Attr;
 import elemental2.dom.DomGlobal;
@@ -125,9 +128,9 @@ public final class TemplateUtil {
     moveChildrenIfEmpty(oldElement, newElement);
   }
 
-  private static java.util.List<String> attributeNames(Element element) {
+  private static List<String> attributeNames(Element element) {
     if (!element.hasAttributes()) {
-      return java.util.Collections.emptyList();
+      return Collections.emptyList();
     }
     return ((JsArray<String>) Js.uncheckedCast(element.getAttributeNames())).asList();
   }

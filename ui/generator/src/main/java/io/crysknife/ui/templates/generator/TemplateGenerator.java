@@ -56,7 +56,6 @@ import org.jboss.gwt.elemento.processor.context.EventHandlerInfo;
 import org.jboss.gwt.elemento.processor.context.TemplateContext;
 import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
-import static com.google.auto.common.MoreTypes.asElement;
 
 @Generator
 public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
@@ -318,11 +317,18 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         builder.addToOnDestroy((Supplier<String>) () -> "eventHandlerRegistration.clear(instance);");
     }
 
+    /** Whether the bean or one of its superclasses implements getElement(). */
     private boolean hasGetElement(BeanDefinition beanDefinition) {
-        return ElementFilter
-                .methodsIn(asElement(beanDefinition.getType()).getEnclosedElements()).stream()
-                .map(MoreElements::asExecutable)
-                .filter(method -> method.getSimpleName().toString().equals("getElement"))
-                .anyMatch(method -> method.getParameters().isEmpty());
+        for (TypeElement type = MoreTypes.asTypeElement(beanDefinition.getType()); type != null;
+             type = DataFieldGenerator.superclass(type)) {
+            boolean declared = ElementFilter.methodsIn(type.getEnclosedElements()).stream()
+                    .filter(method -> method.getSimpleName().contentEquals("getElement"))
+                    .anyMatch(method -> method.getParameters().isEmpty()
+                            && !method.getModifiers().contains(Modifier.ABSTRACT));
+            if (declared) {
+                return true;
+            }
+        }
+        return false;
     }
 }

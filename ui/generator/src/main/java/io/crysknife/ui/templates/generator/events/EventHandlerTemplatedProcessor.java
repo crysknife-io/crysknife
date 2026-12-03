@@ -22,7 +22,10 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
+import javax.lang.model.util.Elements;
 
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
@@ -68,10 +71,7 @@ public class EventHandlerTemplatedProcessor {
     List<EventHandlerInfo> eventHandlerElements = new ArrayList<>();
     boolean failed = false;
 
-    for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
-      if (!MoreElements.isAnnotationPresent(method, EventHandler.class)) {
-        continue;
-      }
+    for (ExecutableElement method : eventHandlerMethods(type)) {
       try {
         eventHandlerValidator.validate(method);
       } catch (UnableToCompleteException e) {
@@ -109,6 +109,38 @@ public class EventHandlerTemplatedProcessor {
       throw new AbortProcessingException();
     }
     return eventHandlerElements;
+  }
+
+  /**
+   * {@code @EventHandler} methods of the bean and its superclasses, private ones included. A
+   * superclass method is left out only if an annotated method of a subclass overrides it; an
+   * override without the annotation is still called, by virtual dispatch.
+   */
+  private List<ExecutableElement> eventHandlerMethods(TypeElement type) {
+    Elements elements = iocContext.getGenerationContext().getElements();
+    List<ExecutableElement> result = new ArrayList<>();
+    for (TypeElement current = type; current != null; current = superclass(current)) {
+      for (ExecutableElement method : ElementFilter.methodsIn(current.getEnclosedElements())) {
+        if (!MoreElements.isAnnotationPresent(method, EventHandler.class)) {
+          continue;
+        }
+        boolean overridden = result.stream()
+            .anyMatch(derived -> elements.overrides(derived, method, type));
+        if (!overridden) {
+          result.add(method);
+        }
+      }
+    }
+    return result;
+  }
+
+  private static TypeElement superclass(TypeElement type) {
+    TypeMirror superclass = type.getSuperclass();
+    if (superclass.getKind() != TypeKind.DECLARED) {
+      return null;
+    }
+    TypeElement element = MoreTypes.asTypeElement(superclass);
+    return element.getQualifiedName().contentEquals(Object.class.getName()) ? null : element;
   }
 
   public void generateEventCode(BeanDefinition beanDefinition, TemplateContext templateContext,

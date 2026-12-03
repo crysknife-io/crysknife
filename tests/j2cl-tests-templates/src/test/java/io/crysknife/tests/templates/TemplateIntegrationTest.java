@@ -564,6 +564,59 @@ public class TemplateIntegrationTest {
         assertEquals("dotted-resolved", driver.findElement(By.id("odd-dotted")).getText());
     }
 
+    // ==================== Inheritance ====================
+
+    @Test
+    void testEventHandlerDeclaredInSuperclass() {
+        openPage("InheritedHandler", "inherited-handler-page");
+        clickElement("inherited-btn");
+        new WebDriverWait(driver, Duration.ofSeconds(3)).until(
+            d -> d.findElement(By.id("log")).getText().contains("[Inheritance] base-click"));
+    }
+
+    @Test
+    void testPrivateDataFieldOfSuperclass() {
+        openPage("InheritedPrivateField", "inherited-private-page");
+        assertEquals("from-private-field",
+            driver.findElement(By.id("inherited-private-label")).getText());
+    }
+
+    /** An inherited getElement() must keep returning the bean's own root field. */
+    @Test
+    void testInheritedGetElementKeepsRootField() {
+        openPage("InheritedGetElement", "inherited-get-element-page");
+        assertEquals("yes", driver.findElement(By.id("inherited-get-element-page"))
+            .getAttribute("data-root-field"));
+    }
+
+    // ==================== Event handler bookkeeping ====================
+
+    /** Destroying one bean must not detach the handlers of another bean that is equal() to it. */
+    @Test
+    void testHandlersOfEqualBeansAreKeptApart() {
+        openPage("EqualHandlers", "equal-handlers-page");
+        clickElement("equal-second");
+        new WebDriverWait(driver, Duration.ofSeconds(3)).until(
+            d -> d.findElement(By.id("log")).getText().contains("[EqualComponent] click:second"));
+    }
+
+    // ==================== @IfRole ====================
+
+    @Test
+    void testIfRoleOnComponentDataField() {
+        openPage("IfRolePage", "if-role-page");
+        assertEquals("none", js("return document.getElementById('guarded-child').style.display"));
+    }
+
+    @Test
+    void testIfRoleGuardRemovedOnDestroy() {
+        openPage("IfRoleLeak", "if-role-leak-page");
+        WebElement root = driver.findElement(By.id("if-role-leak-page"));
+        assertEquals("none", root.getAttribute("data-before"));
+        assertEquals("none", root.getAttribute("data-after-destroy"),
+            "the guard of a destroyed bean still follows role changes");
+    }
+
     // ==================== Helpers ====================
 
     private Object js(String script) {

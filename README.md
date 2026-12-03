@@ -1180,6 +1180,8 @@ The following types are allowed for @DataField fields:
 
 A field of any other type fails the build.
 
+`@DataField` fields and `@EventHandler` methods may be declared in superclasses of the templated bean, private ones included, and `getElement()` may be inherited too. A superclass handler that a subclass overrides with another `@EventHandler` method is registered once.
+
 ##### Replacing template elements
 
 The bean's element takes the place of the template element:
@@ -1511,7 +1513,8 @@ public class HomePage implements IsElement<HTMLDivElement> {
 How it works:
 * At compile time, the annotation processor generates a `SecurityContext` role check for each `@IfRole`-annotated `@DataField`
 * The element's `style.display` is set to `"none"` when the user lacks the required roles, and restored to `""` when the user has them
-* A change listener is registered on `SecurityContext` so visibility updates reactively when the user logs in or out — no page reload required
+* A change listener is registered on `SecurityContext` so visibility updates reactively when the user logs in or out — no page reload required; it is removed when the bean is destroyed
+* The data field can be an element or a component (`IsElement`); for a component its root element is shown or hidden
 * Multiple roles use AND semantics (all roles must be present), consistent with `@RolesAllowed`
 
 The `@IfRole` annotation targets fields only:

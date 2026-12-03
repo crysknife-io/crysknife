@@ -33,11 +33,16 @@ public class SecurityContext {
 
   public void setUser(User user) {
     this.currentUser = user != null ? user : User.ANONYMOUS;
-    changeListeners.forEach(Runnable::run);
+    // a copy, so listeners may unsubscribe while being notified
+    new ArrayList<>(changeListeners).forEach(Runnable::run);
   }
 
   public void addChangeListener(Runnable listener) {
     changeListeners.add(listener);
+  }
+
+  public void removeChangeListener(Runnable listener) {
+    changeListeners.remove(listener);
   }
 
   public boolean isLoggedIn() {

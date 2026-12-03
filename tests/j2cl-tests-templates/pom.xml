@@ -59,6 +59,11 @@
             <version>${crysknife.version}</version>
         </dependency>
         <dependency>
+            <groupId>io.crysknife.ui</groupId>
+            <artifactId>crysknife-ui-security-api</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.treblereel.j2cl.processors</groupId>
             <artifactId>annotations</artifactId>
             <version>${org.treblereel.j2cl.processors.version}</version>

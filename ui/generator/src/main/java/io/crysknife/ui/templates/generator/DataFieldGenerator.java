@@ -30,6 +30,9 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.ElementFilter;
 
 import com.github.javaparser.ast.expr.BinaryExpr;
 import com.github.javaparser.ast.expr.CastExpr;
@@ -51,7 +54,6 @@ import io.crysknife.generator.context.IOCContext;
 import io.crysknife.ui.security.IfRole;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.generator.dto.TemplateDefinition;
-import io.crysknife.util.TypeUtils;
 import jsinterop.base.Js;
 import org.jboss.gwt.elemento.processor.TemplateSelector;
 import org.jboss.gwt.elemento.processor.context.DataElementInfo;
@@ -84,11 +86,7 @@ public class DataFieldGenerator {
                                               org.jsoup.nodes.Element root) {
         List<DataElementInfo> dataElements = new ArrayList<>();
 
-        TypeUtils
-                .getAnnotatedElements(iocContext.getGenerationContext().getElements(), type,
-                        DataField.class)
-                .stream().filter(e -> e.getKind().isField()).map(MoreElements::asVariable)
-                .forEach(field -> {
+        dataFieldsOf(type).forEach(field -> {
                     if (field.getModifiers().contains(Modifier.STATIC)) {
                         throw messages.abort(field, "@%s member must not be static",
                                 DataField.class.getSimpleName());
@@ -115,6 +113,26 @@ public class DataFieldGenerator {
                     dataElements.add(new DataElementInfo(field, selector, kind, strategy));
                 });
         return dataElements;
+    }
+
+    /** {@code @DataField} fields of the bean and its superclasses, private ones included. */
+    private List<VariableElement> dataFieldsOf(TypeElement type) {
+        List<VariableElement> fields = new ArrayList<>();
+        for (TypeElement current = type; current != null; current = superclass(current)) {
+            ElementFilter.fieldsIn(current.getEnclosedElements()).stream()
+                    .filter(field -> field.getAnnotation(DataField.class) != null)
+                    .forEach(fields::add);
+        }
+        return fields;
+    }
+
+    static TypeElement superclass(TypeElement type) {
+        TypeMirror superclass = type.getSuperclass();
+        if (superclass.getKind() != TypeKind.DECLARED) {
+            return null;
+        }
+        TypeElement element = MoreTypes.asTypeElement(superclass);
+        return element.getQualifiedName().contentEquals(Object.class.getName()) ? null : element;
     }
 
     void generateCode(TemplateContext templateContext, TemplateDefinition templateDefinition) {
