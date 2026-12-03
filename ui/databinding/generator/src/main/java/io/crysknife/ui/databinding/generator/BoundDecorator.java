@@ -43,6 +43,7 @@ import io.crysknife.logger.TreeLogger;
 import io.crysknife.ui.databinding.annotation.Bindable;
 import io.crysknife.ui.databinding.annotation.Bound;
 import io.crysknife.ui.databinding.api.Converter;
+import io.crysknife.ui.databinding.api.HasValue;
 
 @Generator(priority = 100)
 public class BoundDecorator extends IOCGenerator<VariableDefinition> {
@@ -71,8 +72,16 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     String binderFieldName = binderField.getVariableElement().getSimpleName().toString();
 
     TypeMirror erasedFieldType = types.erasure(element.asType());
-    boolean isListComponent = erasedFieldType.toString()
-        .equals("io.crysknife.ui.databinding.api.ListComponent");
+    boolean isListComponent =
+        isAssignableTo(erasedFieldType, "io.crysknife.ui.databinding.api.ListComponent");
+
+    if (!isListComponent && !isAssignableTo(erasedFieldType, "elemental2.dom.HTMLElement")
+        && !isAssignableTo(erasedFieldType, HasValue.class.getCanonicalName())) {
+      throw new GenerationException("@Bound field '" + fieldName + "' in "
+          + parentBean.getQualifiedName() + " has type " + element.asType()
+          + ": a bound field must be an elemental2 HTMLElement, a ListComponent or implement "
+          + HasValue.class.getCanonicalName());
+    }
 
     TypeElement modelType = extractModelType(binderField, parentBean);
     if (modelType != null) {
@@ -108,6 +117,11 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
       classMetaInfo.addToOnDestroy(() -> String.format(
           "instance.%s.unbind();", binderFieldName));
     }
+  }
+
+  private boolean isAssignableTo(TypeMirror type, String qualifiedName) {
+    TypeElement target = elements.getTypeElement(qualifiedName);
+    return target != null && types.isAssignable(type, types.erasure(target.asType()));
   }
 
   /**

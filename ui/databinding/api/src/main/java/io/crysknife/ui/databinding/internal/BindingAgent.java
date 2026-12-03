@@ -26,6 +26,7 @@ import java.util.function.BiConsumer;
 import elemental2.dom.EventListener;
 import elemental2.dom.HTMLElement;
 import io.crysknife.ui.databinding.api.Converter;
+import io.crysknife.ui.databinding.api.HasValue;
 import io.crysknife.ui.databinding.api.ListComponent;
 import io.crysknife.ui.databinding.api.PropertyChangeEvent;
 import io.crysknife.ui.databinding.api.PropertyChangeHandler;
@@ -86,6 +87,20 @@ public class BindingAgent {
     if (effective == null) {
       effective = DefaultConverters.forType(proxy.getPropertyType(property));
     }
+    addBinding(element, property, effective, accessor);
+  }
+
+  /**
+   * Binds a {@link HasValue} component. Unlike elements, components get no default converter: their
+   * value is typed, so it is passed to the model as is unless {@code converter} is given.
+   */
+  public void bind(HasValue<?> component, String property, Converter<?, ?> converter) {
+    Objects.requireNonNull(component, "component must not be null");
+    addBinding(null, property, converter, new HasValueAccessor(component));
+  }
+
+  private void addBinding(HTMLElement element, String property, Converter<?, ?> effective,
+      ElementAccessor accessor) {
     Binding binding = new Binding(element, property, accessor, effective);
     bindings.computeIfAbsent(property, k -> new ArrayList<>()).add(binding);
 

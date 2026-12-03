@@ -14,6 +14,7 @@
 package io.crysknife.ui.databinding.generator;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -246,14 +247,54 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         }
 
         String typeLiteral = erasedType.toString();
+        String defaultConverter = null;
+        if (isEnum) {
+          defaultConverter = DEFAULT_CONVERTERS + ".forEnum(" + typeLiteral + ".values())";
+        } else if (isCollection) {
+          defaultConverter = DEFAULT_CONVERTERS + ".forCollection("
+              + elementConverter(propType) + ", " + typeLiteral.equals("java.util.Set") + ")";
+        }
 
         properties
             .add(new PropertyInfo(propName, typeStr, typeLiteral, proxyType, getterName,
-                capitalizedName, isBindable, isList, observable, isCollection, isMap, isEnum));
+                capitalizedName, isBindable, isList, observable, isCollection, isMap,
+                defaultConverter));
       }
     }
 
     return properties;
+  }
+
+  private static final String DEFAULT_CONVERTERS =
+      "io.crysknife.ui.databinding.internal.DefaultConverters";
+
+  private static final Set<String> CONVERTIBLE_ELEMENT_TYPES = new HashSet<>(Arrays.asList(
+      "java.lang.Integer", "java.lang.Long", "java.lang.Short", "java.lang.Byte",
+      "java.lang.Double", "java.lang.Float", "java.lang.Boolean", "java.lang.Character",
+      "java.math.BigDecimal"));
+
+  /**
+   * Returns the Java expression of the default converter for the elements of a collection
+   * property, used when it is bound to an element with several values ({@code <select multiple>}),
+   * or {@code "null"} if the elements are passed through (strings, other types, type variables).
+   */
+  private String elementConverter(TypeMirror collectionType) {
+    if (collectionType.getKind() != TypeKind.DECLARED) {
+      return "null";
+    }
+    List<? extends TypeMirror> args = MoreTypes.asDeclared(collectionType).getTypeArguments();
+    if (args.size() != 1 || args.get(0).getKind() != TypeKind.DECLARED) {
+      return "null";
+    }
+    TypeElement element = MoreTypes.asTypeElement(args.get(0));
+    String qualified = element.getQualifiedName().toString();
+    if (element.getKind() == javax.lang.model.element.ElementKind.ENUM) {
+      return DEFAULT_CONVERTERS + ".forEnum(" + qualified + ".values())";
+    }
+    if (CONVERTIBLE_ELEMENT_TYPES.contains(qualified)) {
+      return DEFAULT_CONVERTERS + ".forType(" + qualified + ".class)";
+    }
+    return "null";
   }
 
   private TypeMirror erasure(String qualifiedName) {
@@ -323,11 +364,11 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     private final String observable;
     private final boolean collection;
     private final boolean map;
-    private final boolean enumType;
+    private final String defaultConverter;
 
     public PropertyInfo(String name, String type, String typeLiteral, String proxyType,
         String getterName, String capitalizedName, boolean bindable, boolean list,
-        String observable, boolean collection, boolean map, boolean enumType) {
+        String observable, boolean collection, boolean map, String defaultConverter) {
       this.name = name;
       this.type = type;
       this.typeLiteral = typeLiteral;
@@ -339,7 +380,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
       this.observable = observable;
       this.collection = collection;
       this.map = map;
-      this.enumType = enumType;
+      this.defaultConverter = defaultConverter;
     }
 
     public String getName() {
@@ -398,9 +439,12 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
       return map;
     }
 
-    /** Whether the property type is an enum. */
-    public boolean isEnumType() {
-      return enumType;
+    /**
+     * Java expression creating the property's default converter (enums, collections), or
+     * {@code null} if {@code DefaultConverters.forType} decides at runtime.
+     */
+    public String getDefaultConverter() {
+      return defaultConverter;
     }
   }
 }

@@ -16,6 +16,7 @@ package io.crysknife.tests.databinding;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,6 +38,7 @@ public class Profile {
   private List<String> tags = new ArrayList<>();
   private Set<String> labels = new HashSet<>();
   private Map<String, Integer> scores = new HashMap<>();
+  private Set<Role> permissions = new LinkedHashSet<>();
 
   public String getName() {
     return name;
@@ -120,6 +122,14 @@ public class Profile {
 
   public String summary() {
     return name + "|" + age + "|" + active + "|" + role + "|" + bio + "|" + address.getCity()
-        + "|" + tags + "|" + labels.size() + "|" + scores;
+        + "|" + tags + "|" + labels.size() + "|" + scores + "|" + permissions;
+  }
+
+  public Set<Role> getPermissions() {
+    return permissions;
+  }
+
+  public void setPermissions(Set<Role> permissions) {
+    this.permissions = permissions;
   }
 }

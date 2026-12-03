@@ -14,6 +14,9 @@
 package io.crysknife.ui.databinding.internal;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.function.Function;
 
 import io.crysknife.ui.databinding.api.Converter;
@@ -94,6 +97,17 @@ public final class DefaultConverters {
     return new EnumConverter(constants);
   }
 
+  /**
+   * Returns the converter for a {@code List}, {@code Set} or {@code Collection} property bound to an
+   * element with several values, such as a {@code <select multiple>}. Each element is converted with
+   * {@code elementConverter} (if not {@code null}), and the model gets a new {@code LinkedHashSet}
+   * for a {@code Set} property, else an {@code ArrayList}. Values that are not collections are
+   * passed through.
+   */
+  public static Converter<?, ?> forCollection(Converter<?, ?> elementConverter, boolean set) {
+    return new CollectionConverter(elementConverter, set);
+  }
+
   private static class ParsingConverter implements Converter<Object, Object> {
 
     private final Function<String, Object> parser;
@@ -138,6 +152,42 @@ public final class DefaultConverters {
     @Override
     public Object toWidgetValue(Object modelValue) {
       return modelValue instanceof Enum ? ((Enum<?>) modelValue).name() : modelValue;
+    }
+  }
+
+  private static final class CollectionConverter implements Converter<Object, Object> {
+
+    private final Converter<Object, Object> elementConverter;
+    private final boolean set;
+
+    @SuppressWarnings("unchecked")
+    CollectionConverter(Converter<?, ?> elementConverter, boolean set) {
+      this.elementConverter = (Converter<Object, Object>) elementConverter;
+      this.set = set;
+    }
+
+    @Override
+    public Object toModelValue(Object widgetValue) {
+      if (!(widgetValue instanceof Collection)) {
+        return widgetValue;
+      }
+      Collection<Object> result = set ? new LinkedHashSet<>() : new ArrayList<>();
+      for (Object item : (Collection<?>) widgetValue) {
+        result.add(elementConverter == null ? item : elementConverter.toModelValue(item));
+      }
+      return result;
+    }
+
+    @Override
+    public Object toWidgetValue(Object modelValue) {
+      if (!(modelValue instanceof Collection)) {
+        return modelValue;
+      }
+      Collection<Object> result = new ArrayList<>();
+      for (Object item : (Collection<?>) modelValue) {
+        result.add(elementConverter == null ? item : elementConverter.toWidgetValue(item));
+      }
+      return result;
     }
   }
 

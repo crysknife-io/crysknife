@@ -20,6 +20,15 @@
     <textarea data-field="bioArea" id="bio-area"></textarea>
     <input data-field="cityInput" id="city-input" type="text">
   </div>
+  <div>
+    <input data-field="roleAdmin" id="role-admin" type="radio" name="role" value="ADMIN">
+    <input data-field="roleUser" id="role-user" type="radio" name="role" value="USER">
+    <select data-field="permissionsSelect" id="permissions-select" multiple>
+      <option value="ADMIN">Admin</option>
+      <option value="USER">User</option>
+    </select>
+    <div data-field="ageStepper" id="age-stepper"></div>
+  </div>
   <ul data-field="tagsList" id="tags-list"></ul>
   <div>
     <button data-field="renameBtn" id="rename-btn">rename()</button>

@@ -47,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class DataBindingIntegrationTest {
 
-  // Field order of Profile.summary(): name|age|active|role|bio|city|tags|labels|scores
+  // Field order of Profile.summary(): name|age|active|role|bio|city|tags|labels|scores|permissions
   private static final int NAME = 0;
   private static final int AGE = 1;
   private static final int ACTIVE = 2;
@@ -57,6 +57,7 @@ public class DataBindingIntegrationTest {
   private static final int TAGS = 6;
   private static final int LABELS = 7;
   private static final int SCORES = 8;
+  private static final int PERMISSIONS = 9;
 
   private static ChromeDriver driver;
   private static HttpServer server;
@@ -164,6 +165,54 @@ public class DataBindingIntegrationTest {
 
     new Select(el("role-select")).selectByValue("");
     assertEquals("null", state(ROLE));
+  }
+
+  @Test
+  void testRadioGroupBoundToEnum() {
+    el("role-user").click();
+    assertEquals("USER", state(ROLE));
+    assertEquals("USER", new Select(el("role-select")).getFirstSelectedOption().getAttribute("value"));
+
+    new Select(el("role-select")).selectByValue("ADMIN");
+    assertTrue(el("role-admin").isSelected());
+    assertFalse(el("role-user").isSelected());
+
+    new Select(el("role-select")).selectByValue("");
+    assertFalse(el("role-admin").isSelected());
+    assertFalse(el("role-user").isSelected());
+  }
+
+  @Test
+  void testMultiSelectBoundToEnumSet() {
+    Select permissions = new Select(el("permissions-select"));
+    permissions.selectByValue("ADMIN");
+    assertEquals("[ADMIN]", state(PERMISSIONS));
+
+    permissions.selectByValue("USER");
+    assertEquals("[ADMIN, USER]", state(PERMISSIONS));
+
+    permissions.deselectByValue("ADMIN");
+    assertEquals("[USER]", state(PERMISSIONS));
+
+    el("load-btn").click();
+    List<String> selected = permissions.getAllSelectedOptions().stream()
+        .map(o -> o.getAttribute("value")).collect(Collectors.toList());
+    assertEquals(List.of("USER"), selected);
+  }
+
+  @Test
+  void testHasValueComponentBinding() {
+    assertEquals("0", el("stepper-value").getText());
+
+    el("stepper-inc").click();
+    el("stepper-inc").click();
+    assertEquals("2", state(AGE));
+    assertEquals("2", value("age-input"));
+
+    WebElement age = el("age-input");
+    age.clear();
+    age.sendKeys("7");
+    assertEquals("7", el("stepper-value").getText());
   }
 
   @Test

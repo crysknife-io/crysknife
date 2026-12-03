@@ -1724,6 +1724,64 @@ public class ContactForm implements IsElement<HTMLDivElement> {
 
 When `property` is not specified in `@Bound`, the field name is used as the property name.
 
+A `@Bound` field must be an elemental2 `HTMLElement`, a `ListComponent` (see below) or a component implementing `HasValue` (checked at compile time). Elements are read and written according to their kind:
+
+| Element | Value | Updates the model on |
+|---|---|---|
+| `<input>` (text, email, number, ...) | `value` | every keystroke (`input`) |
+| `<input type="checkbox">` | `checked` (`boolean`) | `change` |
+| `<input type="radio" value="...">` | the `value` of the checked button of the group | `change` |
+| `<input type="radio">` without `value` | `checked` (`boolean`) | `change` |
+| `<select>` | `value` of the selected option | `change` |
+| `<select multiple>` | values of the selected options, for a `List`, `Set` or `Collection` property | `change` |
+| `<textarea>` | `value` | every keystroke (`input`) |
+| any other element | `textContent`, model to UI only | — |
+
+To bind a radio group, bind each button to the same property. A button is checked when the property's value equals its `value` attribute, and checking it sets the property:
+
+```java
+@Inject @DataField @Bound(property = "role")
+HTMLInputElement roleAdmin;   // <input type="radio" name="role" value="ADMIN">
+
+@Inject @DataField @Bound(property = "role")
+HTMLInputElement roleUser;    // <input type="radio" name="role" value="USER">
+
+@Inject @DataField @Bound(property = "permissions")
+HTMLSelectElement permissions; // <select multiple>, bound to a Set<Role>
+```
+
+#### Binding components with HasValue
+
+Any component can be bound like an element by implementing `HasValue<T>`. It reports user changes to the listeners added with `addValueChangeListener`, and `setValue` shows a model value without notifying them. A component that also implements `IsElement` can be a `@DataField`:
+
+```java
+public class Stepper implements HasValue<Integer>, IsElement<HTMLDivElement> {
+    private final List<Consumer<Integer>> listeners = new ArrayList<>();
+    private int value;
+
+    public Integer getValue() { return value; }
+    public void setValue(Integer value) { this.value = value == null ? 0 : value; render(); }
+
+    public Registration addValueChangeListener(Consumer<Integer> listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
+    }
+
+    private void onIncrement() {   // called on user input
+        value++;
+        render();
+        listeners.forEach(l -> l.accept(value));
+    }
+    // getElement(), render() ...
+}
+
+@DataField
+@Bound(property = "age")
+Stepper ageStepper = new Stepper();   // or binder.bind(ageStepper, "age")
+```
+
+A component's value is typed, so it is passed to the model as is: the default conversions (see [Converters](#367-converters)) do not apply, and the component's value type should match the property type unless a `Converter` is given. As with elements, the component the user changed keeps its value; other elements and components of the property are updated.
+
 ### 3.6.3. Nested Bean Properties (Dot-Notation)
 
 Bind to properties of nested beans using dot-notation, at any depth (`address.street.name`). Every bean on the path must be annotated with `@Bindable`:
@@ -1860,7 +1918,8 @@ Properties of the following types bound to text-like elements (`<input>`, `<sele
 * input is trimmed, except for `char`/`Character`, where whitespace is a valid value and the input must be exactly one character;
 * enums are parsed and displayed by `name()`, not `toString()`, so the `value` of `<option>` elements in a `<select>` should be the constant names. The constants come from the enum's `values()` in the generated proxy, so this also works in J2CL, which does not support `Enum.valueOf(Class, String)`;
 * `BigDecimal` is displayed with `toPlainString()` (`1000`, not `1E+3`);
-* an unparsable input (e.g. `"abc"` for an `int`, an unknown enum constant) leaves the model unchanged until the input becomes valid.
+* an unparsable input (e.g. `"abc"` for an `int`, an unknown enum constant) leaves the model unchanged until the input becomes valid;
+* `List`, `Set` and `Collection` properties bound to a `<select multiple>` convert each element the same way (a `Set<Role>` from option values `ADMIN`, `USER`); the model gets a new `ArrayList`, or `LinkedHashSet` for a `Set`.
 
 For any other conversion, use a `Converter` to transform values between the model and the UI widget. For example, converting between an integer model property and the string value of an input element:
 

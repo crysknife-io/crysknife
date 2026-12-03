@@ -14,6 +14,10 @@
 package org.treblereel.databinding;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 import jakarta.enterprise.context.Dependent;
 
@@ -27,6 +31,9 @@ public class Account {
   private Character grade;
   private Role role;
   private BigDecimal balance;
+  private Set<Role> roles = new LinkedHashSet<>();
+  private List<Integer> codes = new ArrayList<>();
+  private List<String> names = new ArrayList<>();
 
   public char getInitial() {
     return initial;
@@ -58,5 +65,29 @@ public class Account {
 
   public void setBalance(BigDecimal balance) {
     this.balance = balance;
+  }
+
+  public Set<Role> getRoles() {
+    return roles;
+  }
+
+  public void setRoles(Set<Role> roles) {
+    this.roles = roles;
+  }
+
+  public List<Integer> getCodes() {
+    return codes;
+  }
+
+  public void setCodes(List<Integer> codes) {
+    this.codes = codes;
+  }
+
+  public List<String> getNames() {
+    return names;
+  }
+
+  public void setNames(List<String> names) {
+    this.names = names;
   }
 }

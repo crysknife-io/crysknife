@@ -270,9 +270,9 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 <#if prop.bindable>
             case "${prop.name}":
                 return dot < 0 ? null : ${prop.proxyType?no_esc}.bindableDefaultConverter(propertyPath.substring(dot + 1));
-<#elseif prop.enumType>
+<#elseif prop.defaultConverter??>
             case "${prop.name}":
-                return dot < 0 ? io.crysknife.ui.databinding.internal.DefaultConverters.forEnum(${prop.typeLiteral?no_esc}.values()) : null;
+                return dot < 0 ? ${prop.defaultConverter?no_esc} : null;
 </#if>
 </#list>
             default:

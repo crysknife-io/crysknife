@@ -111,6 +111,20 @@ public class DataBinder<T> {
     return this;
   }
 
+  /**
+   * Binds a component that holds a typed value. The component's value is passed to the model as is,
+   * without the default conversions applied to DOM elements.
+   */
+  public DataBinder<T> bind(HasValue<?> component, String property) {
+    agent.bind(component, property, null);
+    return this;
+  }
+
+  public DataBinder<T> bind(HasValue<?> component, String property, Converter<?, ?> converter) {
+    agent.bind(component, property, converter);
+    return this;
+  }
+
   @SuppressWarnings({"unchecked", "rawtypes"})
   public DataBinder<T> bindList(ListComponent<?> component, String property) {
     agent.bindList((ListComponent) component, property);

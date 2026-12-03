@@ -95,6 +95,25 @@ public class DataBindingPage implements IsElement<HTMLDivElement> {
   @Bound(property = "address.city")
   HTMLInputElement cityInput;
 
+  @Inject
+  @DataField
+  @Bound(property = "role")
+  HTMLInputElement roleAdmin;
+
+  @Inject
+  @DataField
+  @Bound(property = "role")
+  HTMLInputElement roleUser;
+
+  @Inject
+  @DataField
+  @Bound(property = "permissions")
+  HTMLSelectElement permissionsSelect;
+
+  @DataField
+  @Bound(property = "age")
+  StepperComponent ageStepper = new StepperComponent();
+
   @DataField
   @Bound(property = "tags")
   ListComponent<String> tagsList = ListComponent.simple("ul", "li");
@@ -192,6 +211,7 @@ public class DataBindingPage implements IsElement<HTMLDivElement> {
     profile.getAddress().setCity("Loaded City");
     profile.getTags().add("a");
     profile.getTags().add("b");
+    profile.getPermissions().add(Role.USER);
     binder.setModel(profile);
     render();
   }

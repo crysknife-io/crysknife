@@ -18,7 +18,8 @@ import elemental2.dom.HTMLInputElement;
 import jsinterop.base.Js;
 
 /**
- * Accessor for {@link HTMLInputElement} with type {@code checkbox} or {@code radio}.
+ * Accessor for {@link HTMLInputElement} with type {@code checkbox}, or {@code radio} without a
+ * {@code value} attribute (see {@link RadioAccessor}): the value is the {@code checked} state.
  *
  * @author Dmitrii Tikhomirov
  */

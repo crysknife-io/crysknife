@@ -31,6 +31,9 @@ public final class ElementAccessors {
     switch (tagName) {
       case "INPUT":
         String type = element.getAttribute("type");
+        if ("radio".equalsIgnoreCase(type) && element.hasAttribute("value")) {
+          return RadioAccessor.INSTANCE;
+        }
         if ("checkbox".equalsIgnoreCase(type) || "radio".equalsIgnoreCase(type)) {
           return CheckboxAccessor.INSTANCE;
         }
