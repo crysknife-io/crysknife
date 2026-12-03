@@ -123,6 +123,21 @@
             <button class="pf-v6-c-button pf-m-warning pf-m-sm" data-field="removeTagBtn">Remove Last</button>
         </div>
 
+        <!-- Row components -->
+        <h3>Row components (ComponentList)</h3>
+        <p>Each friend is a <code>FriendRow</code>: a <code>@Templated</code> component with its own
+           <code>DataBinder&lt;Friend&gt;</code>. Rows are kept by item identity: type into a row, then add or
+           remove another friend &mdash; the row keeps its text and focus. <strong>Rename first</strong>
+           changes the item from code and the row follows.</p>
+
+        <ul style="padding-left: 0; list-style: none; margin: 0;" data-field="friendsList"></ul>
+
+        <div style="display: flex; gap: 8px; margin-top: 8px;">
+            <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="addFriendBtn">Add Friend</button>
+            <button class="pf-v6-c-button pf-m-warning pf-m-sm" data-field="removeFirstFriendBtn">Remove First</button>
+            <button class="pf-v6-c-button pf-m-secondary pf-m-sm" data-field="renameFirstFriendBtn">Rename First</button>
+        </div>
+
         <!-- Controls -->
         <h3>Changing the model from code</h3>
         <p><strong>promote()</strong> is a business method of <code>Contact</code>: it raises the level and

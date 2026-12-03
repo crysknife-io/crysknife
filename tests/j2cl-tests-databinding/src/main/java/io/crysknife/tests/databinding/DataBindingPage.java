@@ -30,6 +30,7 @@ import elemental2.dom.HTMLTextAreaElement;
 import elemental2.dom.MouseEvent;
 import io.crysknife.client.IsElement;
 import io.crysknife.ui.databinding.annotation.Bound;
+import io.crysknife.ui.databinding.api.ComponentList;
 import io.crysknife.ui.databinding.api.DataBinder;
 import io.crysknife.ui.databinding.api.ListComponent;
 import io.crysknife.ui.databinding.api.StateSync;
@@ -143,6 +144,24 @@ public class DataBindingPage implements IsElement<HTMLDivElement> {
   @Bound(property = "age")
   StepperComponent ageStepper = new StepperComponent();
 
+  @Inject
+  @DataField
+  @Named("ul")
+  @Bound(property = "members")
+  ComponentList<Member, MemberRow> membersList;
+
+  @Inject
+  @DataField
+  HTMLButtonElement addMemberBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement removeFirstMemberBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement renameSecondMemberBtn;
+
   @DataField
   @Bound(property = "tags")
   ListComponent<String> tagsList = ListComponent.simple("ul", "li");
@@ -243,6 +262,23 @@ public class DataBindingPage implements IsElement<HTMLDivElement> {
     profile.getPermissions().add(Role.USER);
     binder.setModel(profile);
     render();
+  }
+
+  @EventHandler("addMemberBtn")
+  void onAddMember(@ForEvent("click") MouseEvent e) {
+    Member member = new Member();
+    member.setName("m" + (++counter));
+    binder.getModel().getMembers().add(member);
+  }
+
+  @EventHandler("removeFirstMemberBtn")
+  void onRemoveFirstMember(@ForEvent("click") MouseEvent e) {
+    binder.getModel().getMembers().remove(0);
+  }
+
+  @EventHandler("renameSecondMemberBtn")
+  void onRenameSecondMember(@ForEvent("click") MouseEvent e) {
+    binder.getModel().getMembers().get(1).setName("Renamed member");
   }
 
   @EventHandler("pauseBtn")

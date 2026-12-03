@@ -1673,7 +1673,7 @@ The generated proxy is a subclass of the model that forwards every call to the w
 
 This is why fields must be private and methods non-final: a field read or a final method called on the proxy would see the proxy's own, unused copy of the state. The model's constructor also runs once for the proxy itself (Java requires the `super()` call), so keep it free of side effects.
 
-Methods called on a nested bean or list obtained through a non-getter method (e.g. `Address primary()`) are not tracked: use getters to reach nested beans.
+Methods called on a nested bean or list obtained through a non-getter method (e.g. `Address primary()`) are not tracked: use getters to reach nested beans. Getters return the shared proxy of a nested bean, and lists, sets and collections of `@Bindable` beans hand out the shared proxies of their elements (they still store the raw objects).
 
 Collection and map properties:
 * must be declared as `List`, `Set`, `Collection` or `Map`. Their getter wraps the value, so mutations through it (`getModel().getRoles().add("admin")`, `getScores().merge(...)`, removals from a map's `keySet()`/`values()`/`entrySet()`, `Map.Entry.setValue`) are published as a change of the property. Mutations that leave the content unchanged publish nothing;
@@ -1838,11 +1838,14 @@ Key `DataBinder` methods:
 // Set or replace the model — all bound UI elements update immediately
 binder.setModel(contact);
 
-// Get the current (proxied) model — reflects latest UI input values
+// Get the current (proxied) model — reflects latest UI input values.
+// After setModel() it is the proxy of the new model: call getModel() again
+// instead of keeping an earlier result.
 Contact model = binder.getModel();
 
 // setModel(null) and forModel(null) throw NullPointerException.
-// A proxy from another binder is unwrapped, so its raw model is used.
+// Every binder of the same object shares that object's proxy, so binders see
+// each other's changes; a proxy passed to setModel()/forModel() is used as is.
 // forModel() needs the model's own class to be @Bindable; for an instance of a
 // non-bindable subclass, bind the superclass instead:
 DataBinder<Contact> b = DataBinder.forType(Contact.class);
@@ -1925,7 +1928,47 @@ binder.getModel().getTags().remove(0);
 
 The bound property must be declared as `java.util.List` (checked at compile time); `Set`, `Collection` and `Map` properties publish change events but cannot be bound to a `ListComponent`. Lists of nested beans can be bound with dot-notation, e.g. `@Bound(property = "address.tags")`: the component follows mutations of the nested list as well as replacement of the list or of any bean on the path, and is cleared while the path resolves to `null`.
 
+Rows are kept by the identity of their item: when the list changes, only rows of new items are rendered and only rows of removed items are removed, so the other rows keep their element. The renderer receives the raw item; the row of a `@Bindable` item is rendered again when the item changes (`getTags()`-style access to bean lists returns the items' proxies, see below).
+
 To render into an existing container element (for example one from a template), subclass `ListComponent` and use its protected `ListComponent(HTMLElement container, String itemTag, BiConsumer<M, HTMLElement> renderer)` constructor.
+
+#### Row components with ComponentList
+
+For lists whose rows are components with their own fields and bindings, for example editable rows, use `ComponentList<M, C>`. Each item gets a row component `C`: a `@Dependent` bean (typically `@Templated`) that implements `IsElement` and `TakesValue<M>`:
+
+```java
+@Dependent
+@Templated
+public class PersonRow implements TakesValue<Person>, IsElement<HTMLElement> {
+
+    @Inject @DataField @Named("li")
+    HTMLElement root;
+
+    @Inject
+    DataBinder<Person> binder;
+
+    @Inject @DataField @Bound(property = "name")
+    HTMLInputElement nameInput;
+
+    public Person getValue() { return binder.getModel(); }
+    public void setValue(Person person) { binder.setModel(person); }
+    public HTMLElement getElement() { return root; }
+}
+```
+
+```java
+@Inject
+@DataField
+@Named("ul")                  // the container's tag, "div" by default
+@Bound(property = "people")
+ComponentList<Person, PersonRow> people;
+```
+
+* Rows are kept by the identity of their item. Adding, removing or reordering items creates rows only for new items, destroys only the rows of removed items (their `@PreDestroy` runs and their binder is unbound) and moves only rows that are out of place, so a row keeps its element, focus and input while its item stays in the list. The same object listed twice gets two rows. Unbinding the list destroys every row.
+* `setValue` receives the item's proxy. Proxies are shared: every binder of an object, and every list that contains it, uses the same proxy. So typing into a row updates the item in the outer model, and `binder.getModel().getPeople().get(0).setName("x")` updates the row.
+* A change of an item's property is not a change of the list property: handlers of `people` on the outer binder are not notified.
+* The row type must be `@Dependent` (checked at compile time): a singleton row would be one instance shared by all rows.
+* `ComponentList(HTMLElement container, Supplier<C> rowFactory, Consumer<C> rowDestroyer)` creates one programmatically; bind it with `binder.bindList(list, "people")`.
 
 ### 3.6.7. Converters
 
@@ -1975,7 +2018,7 @@ binder.bind(ageInput, "age", new IntegerConverter());
 
 * `@Bindable` classes must not be `final`, `abstract` or generic; methods callable from outside must not be `final`; instance fields must be `private`
 * Array-typed properties are not supported — use `List` instead; collection and map properties must be declared as `List`, `Set`, `Collection` or `Map`
-* `ListComponent` re-renders the full list on each mutation (no fine-grained DOM diffing)
+* List rows are keyed by item identity only: replacing the list with fresh copies of the same data (for example reloaded from a server) re-creates every row
 * Circular references in `@Bindable` models are not supported
 
 ## 3.7. REST Client

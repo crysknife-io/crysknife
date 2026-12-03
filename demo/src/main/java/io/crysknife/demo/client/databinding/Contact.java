@@ -37,6 +37,7 @@ public class Contact {
   private String notes = "";
   private Address address = new Address();
   private List<String> tags = new ArrayList<>();
+  private List<Friend> friends = new ArrayList<>();
 
   public String getName() {
     return name;
@@ -116,6 +117,14 @@ public class Contact {
 
   public void setAddress(Address address) {
     this.address = address;
+  }
+
+  public List<Friend> getFriends() {
+    return friends;
+  }
+
+  public void setFriends(List<Friend> friends) {
+    this.friends = friends;
   }
 
   public List<String> getTags() {

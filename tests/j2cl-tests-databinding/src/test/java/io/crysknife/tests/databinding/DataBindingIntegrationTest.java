@@ -48,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class DataBindingIntegrationTest {
 
-  // Field order of Profile.summary(): name|age|active|role|bio|city|tags|labels|scores|permissions
+  // Field order of Profile.summary(): name|age|active|role|bio|city|tags|labels|scores|permissions|members
   private static final int NAME = 0;
   private static final int AGE = 1;
   private static final int ACTIVE = 2;
@@ -59,6 +59,7 @@ public class DataBindingIntegrationTest {
   private static final int LABELS = 7;
   private static final int SCORES = 8;
   private static final int PERMISSIONS = 9;
+  private static final int MEMBERS = 10;
 
   private static ChromeDriver driver;
   private static HttpServer server;
@@ -261,6 +262,85 @@ public class DataBindingIntegrationTest {
     el("resume-from-ui-btn").click();
     assertEquals("Offline", state(NAME));
     assertEquals("Offline", value("name-input-2"));
+  }
+
+  // ==================== ComponentList ====================
+
+  private List<WebElement> memberInputs() {
+    return el("members-list").findElements(By.className("member-name"));
+  }
+
+  private void clickWithoutFocus(String id) {
+    ((JavascriptExecutor) driver).executeScript("document.getElementById(arguments[0]).click()", id);
+  }
+
+  @Test
+  void testComponentListRendersRowPerItem() {
+    el("add-member-btn").click();
+    el("add-member-btn").click();
+
+    List<WebElement> inputs = memberInputs();
+    assertEquals(2, inputs.size());
+    assertEquals("m1", inputs.get(0).getAttribute("value"));
+    assertEquals("[m1, m2]", state(MEMBERS));
+  }
+
+  @Test
+  void testRowEditUpdatesModel() {
+    el("add-member-btn").click();
+    el("add-member-btn").click();
+
+    WebElement second = memberInputs().get(1);
+    second.clear();
+    second.sendKeys("Edited");
+    // an item property change is not an event of the outer "members" property: re-render the state
+    el("reset-events-btn").click();
+
+    assertEquals("[m1, Edited]", state(MEMBERS));
+  }
+
+  @Test
+  void testCodeChangeUpdatesRow() {
+    el("add-member-btn").click();
+    el("add-member-btn").click();
+
+    el("rename-second-member-btn").click();
+
+    assertEquals("Renamed member", memberInputs().get(1).getAttribute("value"));
+  }
+
+  @Test
+  void testFocusSurvivesRemovalOfAnotherRow() {
+    el("add-member-btn").click();
+    el("add-member-btn").click();
+    WebElement second = memberInputs().get(1);
+    second.click();
+    second.sendKeys("x");
+    ((JavascriptExecutor) driver).executeScript("window.__focused = document.activeElement;");
+
+    clickWithoutFocus("remove-first-member-btn");
+
+    assertEquals(1, memberInputs().size());
+    assertEquals(Boolean.TRUE, ((JavascriptExecutor) driver).executeScript(
+        "return document.activeElement === window.__focused"));
+    assertEquals("m2x", memberInputs().get(0).getAttribute("value"));
+  }
+
+  @Test
+  void testAddKeepsTypedValueInOtherRows() {
+    el("add-member-btn").click();
+    WebElement first = memberInputs().get(0);
+    first.clear();
+    first.sendKeys("typed");
+    ((JavascriptExecutor) driver).executeScript(
+        "window.__row = document.querySelector('#members-list .member-name');");
+
+    el("add-member-btn").click();
+
+    assertEquals(2, memberInputs().size());
+    assertEquals("typed", memberInputs().get(0).getAttribute("value"));
+    assertEquals(Boolean.TRUE, ((JavascriptExecutor) driver).executeScript(
+        "return document.querySelector('#members-list .member-name') === window.__row"));
   }
 
   @Test

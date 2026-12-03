@@ -33,6 +33,7 @@ import elemental2.dom.HTMLTextAreaElement;
 import elemental2.dom.MouseEvent;
 import io.crysknife.client.IsElement;
 import io.crysknife.ui.databinding.annotation.Bound;
+import io.crysknife.ui.databinding.api.ComponentList;
 import io.crysknife.ui.databinding.api.DataBinder;
 import io.crysknife.ui.databinding.api.ListComponent;
 import io.crysknife.ui.navigation.client.annotation.Page;
@@ -164,6 +165,26 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
   @DataField
   HTMLButtonElement removeTagBtn;
 
+  // --- Row components (ComponentList) ---
+
+  @Inject
+  @DataField
+  @Named("ul")
+  @Bound(property = "friends")
+  ComponentList<Friend, FriendRow> friendsList;
+
+  @Inject
+  @DataField
+  HTMLButtonElement addFriendBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement removeFirstFriendBtn;
+
+  @Inject
+  @DataField
+  HTMLButtonElement renameFirstFriendBtn;
+
   // --- Controls ---
 
   @Inject
@@ -204,6 +225,29 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
       updateModelState();
     });
     updateModelState();
+  }
+
+  @EventHandler("addFriendBtn")
+  private void onAddFriend(@ForEvent("click") MouseEvent event) {
+    Friend friend = new Friend();
+    friend.setName("Friend " + (binder.getModel().getFriends().size() + 1));
+    binder.getModel().getFriends().add(friend);
+  }
+
+  @EventHandler("removeFirstFriendBtn")
+  private void onRemoveFirstFriend(@ForEvent("click") MouseEvent event) {
+    List<Friend> friends = binder.getModel().getFriends();
+    if (!friends.isEmpty()) {
+      friends.remove(0);
+    }
+  }
+
+  @EventHandler("renameFirstFriendBtn")
+  private void onRenameFirstFriend(@ForEvent("click") MouseEvent event) {
+    List<Friend> friends = binder.getModel().getFriends();
+    if (!friends.isEmpty()) {
+      friends.get(0).setName(friends.get(0).getName().toUpperCase());
+    }
   }
 
   @EventHandler("promoteBtn")
@@ -273,6 +317,7 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
             + " | City: " + addr.getCity()
             + ", " + addr.getZip()
             + " | Tags: " + model.getTags()
+            + " | Friends: " + model.getFriends()
             + " | Notes: " + model.getNotes();
   }
 
