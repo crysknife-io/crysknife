@@ -21,12 +21,15 @@ import static org.junit.Assert.assertNotSame;
 
 import com.google.j2cl.junit.apt.J2clTestInput;
 import elemental2.dom.DomGlobal;
+import elemental2.dom.Element;
 import elemental2.dom.HTMLDivElement;
 import elemental2.dom.HTMLElement;
 import elemental2.dom.HTMLScriptElement;
 import elemental2.dom.HTMLTableRowElement;
 import io.crysknife.ui.common.client.CompiledTemplate;
 import io.crysknife.ui.common.client.SafeHtmlUtils;
+import io.crysknife.ui.common.client.injectors.ScriptInjector;
+import jsinterop.base.Js;
 import org.junit.Test;
 
 @J2clTestInput(CompiledTemplateTest.class)
@@ -78,6 +81,28 @@ public class CompiledTemplateTest {
     assertEquals(DomGlobal.document, div.firstElementChild.ownerDocument);
   }
 
+  /**
+   * A custom element in the template is upgraded while the root is still detached, as it was with
+   * innerHTML: factories wire @DataField and handlers before the component is attached. A copy made
+   * with template.content.cloneNode(true) would stay a plain HTMLElement until attached.
+   */
+  @Test
+  public void testCustomElementIsUpgradedInDetachedRoot() {
+    // inline script runs synchronously on insertion; the template document has no registry
+    ScriptInjector.fromString("if (!customElements.get('ck-upgrade-probe')) {"
+        + " customElements.define('ck-upgrade-probe',"
+        + " class extends HTMLElement { probe() { return 'upgraded'; } }); }").inject();
+
+    HTMLDivElement detached = div();
+    CompiledTemplate.compile("<ck-upgrade-probe id=\"probe\"></ck-upgrade-probe>")
+        .renderInto(detached);
+
+    Element probe = detached.querySelector("#probe");
+    assertNotNull(probe);
+    assertFalse("the root must still be detached", probe.isConnected);
+    assertEquals("function", Js.typeof(Js.asPropertyMap(probe).get("probe")));
+  }
+
   /** Table parts parse in a template, which has no table context of its own. */
   @Test
   public void testTableRowContent() {
@@ -94,8 +119,8 @@ public class CompiledTemplateTest {
     try {
       CompiledTemplate.compile("<script>window.__crysknifeTemplateScript = true;</script>")
           .renderInto(div);
-      assertFalse(jsinterop.base.Js.isTruthy(
-          jsinterop.base.Js.asPropertyMap(DomGlobal.window).get("__crysknifeTemplateScript")));
+      assertFalse(Js.isTruthy(
+          Js.asPropertyMap(DomGlobal.window).get("__crysknifeTemplateScript")));
     } finally {
       div.remove();
     }
