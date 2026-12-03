@@ -15,6 +15,8 @@ package io.crysknife.ui.databinding.generator;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,7 +44,9 @@ import io.crysknife.ui.databinding.internal.BindableProxyRegistry;
 /**
  * Generates {@code *_BindableProxy} subclasses for each {@code @Bindable} model class. The proxy
  * overrides setter methods to intercept property changes and notify the
- * {@link io.crysknife.ui.databinding.internal.BindingAgent}.
+ * {@link io.crysknife.ui.databinding.internal.BindingAgent}, and delegates every other method
+ * callable on it to the wrapped model, publishing the property changes the method made (see
+ * {@link ModelMethods}).
  *
  * <p>Also registers each proxy with {@link BindableProxyRegistry} in the bean factory constructor
  * so that {@link io.crysknife.ui.databinding.api.DataBinder#forType(Class)} can find them.
@@ -54,6 +58,17 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
 
   private final FreemarkerTemplateGenerator templateGenerator =
       new FreemarkerTemplateGenerator("bindable-proxy.ftlh");
+
+  /**
+   * Observable wrappers for properties declared with these interface types. Mutations through the
+   * getter of such a property are published; for other collection and map types only the changes
+   * made by delegated model methods are.
+   */
+  private static final Map<String, String> OBSERVABLE_WRAPPERS = Map.of(
+      "java.util.List", "io.crysknife.ui.databinding.internal.ObservableList",
+      "java.util.Set", "io.crysknife.ui.databinding.internal.ObservableSet",
+      "java.util.Collection", "io.crysknife.ui.databinding.internal.ObservableCollection",
+      "java.util.Map", "io.crysknife.ui.databinding.internal.ObservableMap");
 
   private final Set<String> processedTypes = new java.util.HashSet<>();
 
@@ -77,16 +92,20 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     processedTypes.add(qualifiedName);
 
     validate(typeElement);
+    ModelMethods modelMethods = new ModelMethods(elements, types, typeElement);
+    modelMethods.validate();
 
-    List<PropertyInfo> properties = extractProperties(typeElement);
-    generateProxyClass(typeElement, properties);
+    Set<ExecutableElement> accessors = new HashSet<>();
+    List<PropertyInfo> properties = extractProperties(typeElement, accessors);
+    generateProxyClass(typeElement, properties, modelMethods, accessors);
 
     String proxyFqn = proxyName(typeElement);
     classMetaInfo.addImport(BindableProxyRegistry.class);
     classMetaInfo.addImport(proxyFqn);
     classMetaInfo.addToFactoryConstructor(() -> String.format(
-        "io.crysknife.ui.databinding.internal.BindableProxyRegistry.register(%s.class, %s::new);",
-        qualifiedName, proxyFqn));
+        "io.crysknife.ui.databinding.internal.BindableProxyRegistry.register(%s.class, "
+            + "%s::new, model -> new %s((%s) model));",
+        qualifiedName, qualifiedName, proxyFqn, qualifiedName));
   }
 
   /**
@@ -148,7 +167,8 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     }
   }
 
-  private void generateProxyClass(TypeElement typeElement, List<PropertyInfo> properties) {
+  private void generateProxyClass(TypeElement typeElement, List<PropertyInfo> properties,
+      ModelMethods modelMethods, Set<ExecutableElement> accessors) {
     String packageName = MoreElements.getPackage(typeElement).getQualifiedName().toString();
     String proxyFqn = proxyName(typeElement);
     String proxySimpleName = proxyFqn.substring(proxyFqn.lastIndexOf('.') + 1);
@@ -158,15 +178,20 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     root.put("bean", typeElement.getQualifiedName().toString());
     root.put("proxy", proxySimpleName);
     root.put("properties", properties);
+    root.put("delegates", modelMethods.delegates(accessors));
+    root.put("overridesEquals", modelMethods.overridesEquals());
+    root.put("overridesHashCode", modelMethods.overridesHashCode());
 
     String source = templateGenerator.toSource(root);
     writeJavaFile(proxyFqn, source);
   }
 
-  private List<PropertyInfo> extractProperties(TypeElement typeElement) {
+  private List<PropertyInfo> extractProperties(TypeElement typeElement,
+      Set<ExecutableElement> accessors) {
     List<PropertyInfo> properties = new ArrayList<>();
-    Map<String, ExecutableElement> getters = new HashMap<>();
-    Map<String, ExecutableElement> setters = new HashMap<>();
+    // Declaration order keeps the generated code and the order of change events deterministic.
+    Map<String, ExecutableElement> getters = new LinkedHashMap<>();
+    Map<String, ExecutableElement> setters = new LinkedHashMap<>();
 
     for (ExecutableElement method : getAllMethods(typeElement)) {
       String name = method.getSimpleName().toString();
@@ -184,6 +209,8 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
       ExecutableElement setter = entry.getValue();
       ExecutableElement getter = getters.get(propName);
       if (getter != null) {
+        accessors.add(getter);
+        accessors.add(setter);
         TypeMirror propType = setter.getParameters().get(0).asType();
         String typeStr = propType.toString();
         String getterName = getter.getSimpleName().toString();
@@ -193,6 +220,9 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         boolean isBindable = false;
         boolean isList = false;
         String proxyType = null;
+        String observable = null;
+        boolean isCollection = false;
+        boolean isMap = false;
         TypeMirror erasedType = types.erasure(propType);
         if (erasedType.getKind() == TypeKind.DECLARED) {
           TypeElement propTypeElement = MoreTypes.asTypeElement(erasedType);
@@ -200,18 +230,32 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
           if (isBindable) {
             proxyType = proxyName(propTypeElement);
           }
-          isList = propTypeElement.getQualifiedName().toString().equals("java.util.List");
+          String qualified = propTypeElement.getQualifiedName().toString();
+          isList = qualified.equals("java.util.List");
+          observable = OBSERVABLE_WRAPPERS.get(qualified);
+          isCollection = types.isAssignable(erasedType, erasure("java.util.Collection"));
+          isMap = types.isAssignable(erasedType, erasure("java.util.Map"));
+          if ((isCollection || isMap) && observable == null) {
+            throw new io.crysknife.exception.GenerationException("@Bindable property "
+                + typeElement.getQualifiedName() + "." + propName + " has type " + propType
+                + ", whose mutations cannot be tracked: declare it as java.util."
+                + (isMap ? "Map" : "List, java.util.Set or java.util.Collection"));
+          }
         }
 
         String typeLiteral = erasedType.toString();
 
         properties
             .add(new PropertyInfo(propName, typeStr, typeLiteral, proxyType, getterName,
-                capitalizedName, isBindable, isList));
+                capitalizedName, isBindable, isList, observable, isCollection, isMap));
       }
     }
 
     return properties;
+  }
+
+  private TypeMirror erasure(String qualifiedName) {
+    return types.erasure(elements.getTypeElement(qualifiedName).asType());
   }
 
   private List<ExecutableElement> getAllMethods(TypeElement typeElement) {
@@ -274,9 +318,13 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     private final String capitalizedName;
     private final boolean bindable;
     private final boolean list;
+    private final String observable;
+    private final boolean collection;
+    private final boolean map;
 
     public PropertyInfo(String name, String type, String typeLiteral, String proxyType,
-        String getterName, String capitalizedName, boolean bindable, boolean list) {
+        String getterName, String capitalizedName, boolean bindable, boolean list,
+        String observable, boolean collection, boolean map) {
       this.name = name;
       this.type = type;
       this.typeLiteral = typeLiteral;
@@ -285,6 +333,9 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
       this.capitalizedName = capitalizedName;
       this.bindable = bindable;
       this.list = list;
+      this.observable = observable;
+      this.collection = collection;
+      this.map = map;
     }
 
     public String getName() {
@@ -323,6 +374,24 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
 
     public boolean isList() {
       return list;
+    }
+
+    /**
+     * Observable wrapper class returned by the getter, or {@code null} if the property is not
+     * wrapped.
+     */
+    public String getObservable() {
+      return observable;
+    }
+
+    /** Whether the property type is a {@code java.util.Collection}. */
+    public boolean isCollection() {
+      return collection;
+    }
+
+    /** Whether the property type is a {@code java.util.Map}. */
+    public boolean isMap() {
+      return map;
     }
   }
 }

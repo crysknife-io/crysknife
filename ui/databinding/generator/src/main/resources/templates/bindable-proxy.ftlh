@@ -1,3 +1,46 @@
+<#-- Snapshot of every property of the target, taken before a delegated method runs. -->
+<#macro snapshot>
+<#list properties as prop>
+        Object bindable$old_${prop.name} = target.${prop.getterName}();
+<#if prop.collection>
+        Object bindable$items_${prop.name} = bindable$old_${prop.name} == null ? null
+            : new java.util.ArrayList<>((java.util.Collection<?>) bindable$old_${prop.name});
+<#elseif prop.map>
+        Object bindable$items_${prop.name} = bindable$old_${prop.name} == null ? null
+            : new java.util.HashMap<>((java.util.Map<?, ?>) bindable$old_${prop.name});
+</#if>
+</#list>
+</#macro>
+<#-- Publishes the properties a delegated method changed. -->
+<#macro publish>
+<#list properties as prop>
+            Object bindable$new_${prop.name} = target.${prop.getterName}();
+<#if prop.bindable>
+            if (bindable$old_${prop.name} != bindable$new_${prop.name}) {
+                _proxy_${prop.name} = null;
+                agent.onPropertyChanged(this, "${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
+            }
+<#elseif prop.collection || prop.map>
+            if (bindable$old_${prop.name} != bindable$new_${prop.name}) {
+<#if prop.observable??>
+                _observable_${prop.name} = null;
+</#if>
+                agent.onPropertyChanged(this, "${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
+            } else if (bindable$new_${prop.name} != null && !java.util.Objects.equals(bindable$items_${prop.name},
+<#if prop.collection>
+                    new java.util.ArrayList<>((java.util.Collection<?>) bindable$new_${prop.name}))) {
+<#else>
+                    new java.util.HashMap<>((java.util.Map<?, ?>) bindable$new_${prop.name}))) {
+</#if>
+                agent.onCollectionChanged("${prop.name}");
+            }
+<#else>
+            if (!java.util.Objects.equals(bindable$old_${prop.name}, bindable$new_${prop.name})) {
+                agent.onPropertyChanged(this, "${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
+            }
+</#if>
+</#list>
+</#macro>
 package ${package};
 
 import java.util.function.BiConsumer;
@@ -14,16 +57,11 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 <#if prop.bindable>
     private ${prop.proxyType?no_esc} _proxy_${prop.name};
 </#if>
-<#if prop.list>
+<#if prop.observable??>
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private io.crysknife.ui.databinding.internal.ObservableList _observable_${prop.name};
+    private ${prop.observable} _observable_${prop.name};
 </#if>
 </#list>
-
-    public ${proxy}() {
-        this.target = new ${bean}();
-        this.agent = new BindingAgent(this, createPropertySetter());
-    }
 
     public ${proxy}(${bean} target) {
         this.target = target;
@@ -38,6 +76,9 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 <#if prop.bindable>
     @Override
     public ${prop.type?no_esc} ${prop.getterName}() {
+        if (target == null) {
+            return super.${prop.getterName}();
+        }
         ${prop.type?no_esc} raw = target.${prop.getterName}();
         if (raw == null) return null;
         if (_proxy_${prop.name} == null || _proxy_${prop.name}.unwrap() != raw) {
@@ -49,6 +90,10 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
     @Override
     @SuppressWarnings("unchecked")
     public void set${prop.capitalizedName}(${prop.type?no_esc} value) {
+        if (target == null) {
+            super.set${prop.capitalizedName}(value);
+            return;
+        }
         if (value instanceof BindableProxy) {
             value = (${prop.type?no_esc}) ((BindableProxy<?>) value).unwrap();
         }
@@ -60,14 +105,17 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         }
     }
 
-<#elseif prop.list>
+<#elseif prop.observable??>
     @Override
     @SuppressWarnings({"unchecked", "rawtypes"})
     public ${prop.type?no_esc} ${prop.getterName}() {
+        if (target == null) {
+            return super.${prop.getterName}();
+        }
         ${prop.type?no_esc} raw = target.${prop.getterName}();
         if (raw == null) return null;
-        if (_observable_${prop.name} == null) {
-            _observable_${prop.name} = new io.crysknife.ui.databinding.internal.ObservableList(
+        if (_observable_${prop.name} == null || _observable_${prop.name}.unwrap() != raw) {
+            _observable_${prop.name} = new ${prop.observable}(
                 raw, "${prop.name}", (java.util.function.Consumer<String>) propName -> agent.onCollectionChanged(propName));
         }
         return _observable_${prop.name};
@@ -75,6 +123,10 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 
     @Override
     public void set${prop.capitalizedName}(${prop.type?no_esc} value) {
+        if (target == null) {
+            super.set${prop.capitalizedName}(value);
+            return;
+        }
         ${prop.type?no_esc} oldValue = target.${prop.getterName}();
         target.set${prop.capitalizedName}(value);
         if (oldValue != value) {
@@ -86,11 +138,18 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 <#else>
     @Override
     public ${prop.type?no_esc} ${prop.getterName}() {
+        if (target == null) {
+            return super.${prop.getterName}();
+        }
         return target.${prop.getterName}();
     }
 
     @Override
     public void set${prop.capitalizedName}(${prop.type?no_esc} value) {
+        if (target == null) {
+            super.set${prop.capitalizedName}(value);
+            return;
+        }
         ${prop.type?no_esc} oldValue = target.${prop.getterName}();
         target.set${prop.capitalizedName}(value);
         if (!java.util.Objects.equals(oldValue, value)) {
@@ -101,6 +160,46 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 </#if>
 </#list>
 
+<#list delegates as method>
+    @Override
+    ${method.signature?no_esc} {
+        if (target == null) {
+            <#if !method.returnsVoid>return </#if>super.${method.call?no_esc};
+<#if method.returnsVoid>
+            return;
+</#if>
+        }
+<@snapshot/>
+        try {
+            <#if !method.returnsVoid>return </#if>target.${method.call?no_esc};
+        } finally {
+<@publish/>
+        }
+    }
+
+</#list>
+    @Override
+    public String toString() {
+        return target == null ? super.toString() : target.toString();
+    }
+
+<#if overridesEquals>
+    @Override
+    public boolean equals(Object other) {
+        if (target == null) {
+            return super.equals(other);
+        }
+        return target.equals(other instanceof BindableProxy ? ((BindableProxy<?>) other).unwrap() : other);
+    }
+
+</#if>
+<#if overridesHashCode>
+    @Override
+    public int hashCode() {
+        return target == null ? super.hashCode() : target.hashCode();
+    }
+
+</#if>
     @Override
     public void setTarget(${bean} target) {
         this.target = target;
@@ -108,7 +207,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 <#if prop.bindable>
         _proxy_${prop.name} = null;
 </#if>
-<#if prop.list>
+<#if prop.observable??>
         _observable_${prop.name} = null;
 </#if>
 </#list>
@@ -129,7 +228,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         switch (propertyName) {
 <#list properties as prop>
             case "${prop.name}":
-<#if prop.bindable || prop.list>
+<#if prop.bindable || prop.observable??>
                 return ${prop.getterName}();
 <#else>
                 return target.${prop.getterName}();

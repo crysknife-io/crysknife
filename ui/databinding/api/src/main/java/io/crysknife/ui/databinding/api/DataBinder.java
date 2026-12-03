@@ -69,9 +69,7 @@ public class DataBinder<T> {
   @SuppressWarnings("unchecked")
   public static <T> DataBinder<T> forModel(T model) {
     T raw = unwrap(Objects.requireNonNull(model, "model must not be null"));
-    BindableProxy<T> proxy = (BindableProxy<T>) BindableProxyRegistry.create(raw.getClass());
-    proxy.setTarget(raw);
-    return new DataBinder<>(proxy);
+    return new DataBinder<>((BindableProxy<T>) BindableProxyRegistry.wrap(raw));
   }
 
   @SuppressWarnings("unchecked")

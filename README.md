@@ -1650,13 +1650,27 @@ public class Contact {
 }
 ```
 
-Requirements for `@Bindable` classes:
-* Must not be `final`
+Requirements for `@Bindable` classes (checked at compile time unless noted):
+* Must not be `final`, `abstract` or generic
 * Must have a non-private no-arg constructor
 * A nested class must be `static` and not `private`
-* Must be a CDI bean (e.g. `@Dependent`): the proxy is registered by the bean's factory, so `DataBinder.forType()` fails for a class the container does not know
-* Setters must not be `final` or `private`
+* Instance fields must be `private`, and methods callable from outside must not be `final` (see below)
+* Must be a CDI bean (e.g. `@Dependent`): the proxy is registered by the bean's factory, so `DataBinder.forType()` fails for a class the container does not know (runtime error)
 * Properties follow JavaBean convention (getter/setter pairs)
+
+The generated proxy is a subclass of the model that forwards every call to the wrapped model instance:
+* setters publish the change to bound elements and handlers;
+* other methods (business methods such as `rename(...)` or `addTag(...)`) run on the real model, and the property changes they make are published when they return, also when they throw. Changes are detected by comparing every property before and after the call (`equals()` for values, reference and content for lists);
+* `toString()` always runs on the model; `equals()` and `hashCode()` too if the model overrides them (the argument of `equals()` is unwrapped if it is a proxy).
+
+This is why fields must be private and methods non-final: a field read or a final method called on the proxy would see the proxy's own, unused copy of the state. The model's constructor also runs once for the proxy itself (Java requires the `super()` call), so keep it free of side effects.
+
+Methods called on a nested bean or list obtained through a non-getter method (e.g. `Address primary()`) are not tracked: use getters to reach nested beans.
+
+Collection and map properties:
+* must be declared as `List`, `Set`, `Collection` or `Map`. Their getter wraps the value, so mutations through it (`getModel().getRoles().add("admin")`, `getScores().merge(...)`, removals from a map's `keySet()`/`values()`/`entrySet()`, `Map.Entry.setValue`) are published as a change of the property. Mutations that leave the content unchanged publish nothing;
+* any other collection or map type (`ArrayList`, `TreeMap`, `SortedSet`, `Deque`, ...) fails the build, since mutations through its getter could not be tracked;
+* array-typed properties fail the build too (use a `List`); arrays as parameters or results of model methods are fine.
 
 ### 3.6.2. @Bound Fields
 
@@ -1827,7 +1841,7 @@ binder.getModel().getTags().add("new-tag");
 binder.getModel().getTags().remove(0);
 ```
 
-The bound property must be declared as `java.util.List` (checked at compile time). Lists of nested beans can be bound with dot-notation, e.g. `@Bound(property = "address.tags")`: the component follows mutations of the nested list as well as replacement of the list or of any bean on the path, and is cleared while the path resolves to `null`.
+The bound property must be declared as `java.util.List` (checked at compile time); `Set`, `Collection` and `Map` properties publish change events but cannot be bound to a `ListComponent`. Lists of nested beans can be bound with dot-notation, e.g. `@Bound(property = "address.tags")`: the component follows mutations of the nested list as well as replacement of the list or of any bean on the path, and is cleared while the path resolves to `null`.
 
 To render into an existing container element (for example one from a template), subclass `ListComponent` and use its protected `ListComponent(HTMLElement container, String itemTag, BiConsumer<M, HTMLElement> renderer)` constructor.
 
@@ -1875,9 +1889,8 @@ binder.bind(ageInput, "age", new IntegerConverter());
 
 ### 3.6.8. Limitations
 
-* `@Bindable` classes must not be `final`
-* Setters must not be `final` or `private`
-* Array-typed properties are not supported — use `List` instead
+* `@Bindable` classes must not be `final`, `abstract` or generic; methods callable from outside must not be `final`; instance fields must be `private`
+* Array-typed properties are not supported — use `List` instead; collection and map properties must be declared as `List`, `Set`, `Collection` or `Map`
 * `ListComponent` re-renders the full list on each mutation (no fine-grained DOM diffing)
 * Circular references in `@Bindable` models are not supported
 

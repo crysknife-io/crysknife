@@ -15,6 +15,7 @@ package io.crysknife.ui.databinding.internal;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -25,17 +26,33 @@ import java.util.function.Supplier;
  */
 public final class BindableProxyRegistry {
 
-  private static final Map<Class<?>, Supplier<BindableProxy<?>>> factories = new HashMap<>();
+  private static final Map<Class<?>, Registration> factories = new HashMap<>();
 
   private BindableProxyRegistry() {
   }
 
-  public static void register(Class<?> modelType, Supplier<BindableProxy<?>> factory) {
-    factories.put(modelType, factory);
+  /**
+   * @param modelFactory creates a new model instance (for {@code DataBinder.forType})
+   * @param proxyFactory wraps an existing model instance in a new proxy
+   */
+  public static void register(Class<?> modelType, Supplier<?> modelFactory,
+      Function<Object, BindableProxy<?>> proxyFactory) {
+    factories.put(modelType, new Registration(modelFactory, proxyFactory));
   }
 
+  /** Creates a proxy around a new model instance. */
   public static BindableProxy<?> create(Class<?> modelType) {
-    Supplier<BindableProxy<?>> factory = factories.get(modelType);
+    Registration registration = lookup(modelType);
+    return registration.proxyFactory.apply(registration.modelFactory.get());
+  }
+
+  /** Creates a proxy around an existing model instance, without constructing another model. */
+  public static BindableProxy<?> wrap(Object model) {
+    return lookup(model.getClass()).proxyFactory.apply(model);
+  }
+
+  private static Registration lookup(Class<?> modelType) {
+    Registration factory = factories.get(modelType);
     if (factory == null) {
       for (Class<?> parent = modelType.getSuperclass(); parent != null;
           parent = parent.getSuperclass()) {
@@ -50,6 +67,16 @@ public final class BindableProxyRegistry {
           "No @Bindable proxy registered for " + modelType.getName()
               + ". Annotate the class with @Bindable and make it a bean (e.g. @Dependent).");
     }
-    return factory.get();
+    return factory;
+  }
+
+  private static final class Registration {
+    final Supplier<?> modelFactory;
+    final Function<Object, BindableProxy<?>> proxyFactory;
+
+    Registration(Supplier<?> modelFactory, Function<Object, BindableProxy<?>> proxyFactory) {
+      this.modelFactory = modelFactory;
+      this.proxyFactory = proxyFactory;
+    }
   }
 }
