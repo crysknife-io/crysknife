@@ -85,7 +85,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         this.dataFieldGenerator = new DataFieldGenerator(iocContext, j2CLUtils,
                 templatedGeneratorUtils, messages);
         this.dataFieldProcessor = new DataFieldProcessor(iocContext, treeLogger);
-        this.stylesheetProcessor = new StylesheetProcessor(iocContext, templatedGeneratorUtils);
+        this.stylesheetProcessor = new StylesheetProcessor(iocContext, templatedGeneratorUtils, messages);
         this.eventHandlerTemplatedProcessor =
                 new EventHandlerTemplatedProcessor(iocContext, messages);
         this.isElement = iocContext.getGenerationContext().getProcessingEnvironment().getElementUtils()

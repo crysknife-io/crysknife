@@ -52,10 +52,6 @@
       <artifactId>jsoup</artifactId>
     </dependency>
     <dependency>
-      <groupId>de.inetsoftware</groupId>
-      <artifactId>jlessc</artifactId>
-    </dependency>
-    <dependency>
       <groupId>com.google.guava</groupId>
       <artifactId>guava</artifactId>
     </dependency>

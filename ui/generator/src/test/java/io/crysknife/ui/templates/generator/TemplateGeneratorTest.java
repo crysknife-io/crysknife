@@ -178,6 +178,45 @@ public class TemplateGeneratorTest {
     assertTrue(result.generatedSources().contains("cell text"));
   }
 
+  // ------------------------------------------------------------------ stylesheets
+
+  @Test
+  public void cssStylesheetIsInjected() {
+    TemplateTestCompiler.Result result = compile(page(
+        "@Templated(inline = \"<div data-field='root'></div>\", stylesheet = \"Styled.css\")", ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("#styled { color: red; }"));
+    assertTrue(generated, generated.contains("StyleInjector"));
+  }
+
+  /** LESS support was dropped: a .less stylesheet must fail the build, not be skipped silently. */
+  @Test
+  public void lessStylesheetIsReported() {
+    TemplateTestCompiler.Result result = compile(page(
+        "@Templated(inline = \"<div data-field='root'></div>\", stylesheet = \"Styled.less\")", ""));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("LESS stylesheets are no longer supported"));
+  }
+
+  /** A {@code <Class>.less} next to the bean used to be picked up implicitly; now it is an error. */
+  @Test
+  public void implicitLessStylesheetIsReported() {
+    String app = "package test.q;\n"
+        + "import jakarta.inject.Inject;\n"
+        + "import io.crysknife.annotation.Application;\n"
+        + "@Application public class App { @Inject public Legacy legacy; }\n";
+    String legacy = IMPORTS + "@Singleton " + inline("<div data-field='root'></div>") + "\n"
+        + "public class Legacy implements IsElement<HTMLDivElement> {\n"
+        + "  @Inject @DataField HTMLDivElement root;\n"
+        + "  @Override public HTMLDivElement getElement() { return root; }\n"
+        + "}\n";
+    TemplateTestCompiler.Result result =
+        TemplateTestCompiler.compile(Map.of("App", app, "Legacy", legacy));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("Legacy.less"));
+  }
+
   // ------------------------------------------------------------------ data fields
 
   /**

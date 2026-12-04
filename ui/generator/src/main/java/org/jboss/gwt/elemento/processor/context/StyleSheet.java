@@ -38,13 +38,8 @@ public class StyleSheet {
     return file;
   }
 
-  public boolean isLess() {
-    return style.endsWith(".less");
-  }
-
   @Override
   public String toString() {
-    return "StyleSheet{" + "style='" + style + '\'' + ", file=" + file + ", isLess=" + isLess()
-        + '}';
+    return "StyleSheet{" + "style='" + style + '\'' + ", file=" + file + '}';
   }
 }
