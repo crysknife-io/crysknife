@@ -34,6 +34,6 @@ public class EventContextualTypeProvider implements ContextualTypeProvider<Event
   @Override
   public Event provide(Class<?>[] typeargs, Annotation[] qualifiers) {
     Class clazz = typeargs[0];
-    return eventManager.get(clazz);
+    return eventManager.get(clazz, qualifiers);
   }
 }

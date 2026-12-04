@@ -28,6 +28,7 @@ public class TemplateDefinition {
   private String rootElementPropertyName;
   private boolean initRootElement;
   private String css;
+  private String rootTag = "div";
 
   public TemplateDefinition(String bean) {
     this.bean = bean;
@@ -82,4 +83,13 @@ public class TemplateDefinition {
     return bean;
   }
 
+
+  /** Tag of the template's root element, used when the generator creates the root. */
+  public String getRootTag() {
+    return rootTag;
+  }
+
+  public void setRootTag(String rootTag) {
+    this.rootTag = rootTag;
+  }
 }

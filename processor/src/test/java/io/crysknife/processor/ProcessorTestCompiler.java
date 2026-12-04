@@ -1,0 +1,103 @@
+/*
+ * Copyright © 2026 Treblereel
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
+
+package io.crysknife.processor;
+
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import javax.tools.Diagnostic;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.SimpleJavaFileObject;
+import javax.tools.ToolProvider;
+
+import io.crysknife.ApplicationProcessor;
+
+/**
+ * Runs {@link ApplicationProcessor} over in-memory sources of package {@code test.q}
+ * ({@code -proc:only}) and collects the reported errors.
+ */
+final class ProcessorTestCompiler {
+
+  private ProcessorTestCompiler() {}
+
+  static Result compile(Map<String, String> sources) throws IOException {
+    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+    DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+    Path out = Files.createTempDirectory("crysknife-processor-test");
+
+    List<JavaFileObject> units = sources.entrySet().stream()
+        .map(e -> new Source("test/q/" + e.getKey() + ".java", e.getValue()))
+        .collect(Collectors.toList());
+    List<String> options = new ArrayList<>(Arrays.asList("-proc:only", "-s", out.toString(), "-d",
+        out.toString(), "-classpath", System.getProperty("java.class.path")));
+
+    JavaCompiler.CompilationTask task =
+        compiler.getTask(null, null, diagnostics, options, null, units);
+    task.setProcessors(List.of(new ApplicationProcessor()));
+
+    boolean success;
+    String failure = "";
+    try {
+      success = task.call();
+    } catch (RuntimeException e) {
+      // the processor aborts generation by throwing once it has reported its errors
+      success = false;
+      failure = String.valueOf(e.getCause() != null ? e.getCause() : e);
+    }
+    List<String> errors = diagnostics.getDiagnostics().stream()
+        .filter(d -> d.getKind() == Diagnostic.Kind.ERROR).map(d -> d.getMessage(null))
+        .collect(Collectors.toList());
+    return new Result(success, errors, failure);
+  }
+
+  static final class Result {
+    final boolean success;
+    final List<String> errors;
+    final String failure;
+
+    private Result(boolean success, List<String> errors, String failure) {
+      this.success = success;
+      this.errors = errors;
+      this.failure = failure;
+    }
+
+    boolean hasError(String fragment) {
+      return errors.stream().anyMatch(e -> e.contains(fragment));
+    }
+  }
+
+  private static final class Source extends SimpleJavaFileObject {
+    private final String code;
+
+    private Source(String path, String code) {
+      super(URI.create("string:///" + path), Kind.SOURCE);
+      this.code = code;
+    }
+
+    @Override
+    public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+      return code;
+    }
+  }
+}

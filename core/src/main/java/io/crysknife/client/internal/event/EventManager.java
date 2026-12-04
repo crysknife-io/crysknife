@@ -14,6 +14,7 @@
 
 package io.crysknife.client.internal.event;
 
+import java.lang.annotation.Annotation;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -45,6 +46,17 @@ public class EventManager {
   @SuppressWarnings("unchecked")
   public <T> Event<T> get(Class<?> type) {
     return (Event<T>) events.computeIfAbsent(type, t -> new EventImpl<>(t, registry));
+  }
+
+  /**
+   * @return an {@code Event} firing events with the given qualifiers
+   */
+  @SuppressWarnings("unchecked")
+  public <T> Event<T> get(Class<?> type, Annotation[] qualifiers) {
+    if (qualifiers == null || qualifiers.length == 0) {
+      return get(type);
+    }
+    return new EventImpl<>(type, registry, qualifiers);
   }
 
   public static class EventManagerFactory extends BeanFactory<EventManager> {

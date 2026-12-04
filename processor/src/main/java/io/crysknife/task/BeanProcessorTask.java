@@ -29,7 +29,9 @@ import java.util.stream.Stream;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
+import jakarta.inject.Qualifier;
 import javax.annotation.processing.RoundEnvironment;
+import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
@@ -40,6 +42,7 @@ import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
+import javax.tools.Diagnostic;
 
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
@@ -235,6 +238,7 @@ public class BeanProcessorTask implements Task {
   }
 
   private void processTypes() {
+    List<String> errors = new ArrayList<>();
     iocContext.getBeans().forEach((type, definition) -> {
       Set<InjectableVariableDefinition> dependencies = new HashSet<>();
       dependencies.addAll(definition.getFields());
@@ -249,19 +253,117 @@ public class BeanProcessorTask implements Task {
         Optional<IOCGenerator> candidate = iocContext.getGenerator(Inject.class.getCanonicalName(),
             beanTypeElement, WiringElementType.FIELD_TYPE);
 
-        BeanDefinition implementation = oracle.guess(type, point);
-        // Case 1: buildin type
+        // Case 1: buildin type, annotations such as @Named are generator arguments, not qualifiers
         if (candidate.isPresent()) {
           point.setGenerator(candidate.get());
-          point.setImplementation(implementation);
-        } else if (!(iocContext.getBeans().get(beanTypeMirror) instanceof ProducesBeanDefinition)) {
-          if (implementation != null) {
-            point.setImplementation(implementation);
-            definition.getDependencies().add(implementation);
+          BeanDefinition provided = oracle.guess(type, point);
+          if (provided != null) {
+            point.setImplementation(provided);
           }
+          continue;
+        }
+
+        if (iocContext.getBeans().get(beanTypeMirror) instanceof ProducesBeanDefinition) {
+          continue;
+        }
+
+        // Case 1b: a type provided by a ContextualTypeProvider. Its qualifiers are passed to the
+        // provider as arguments (ContextualTypeProvider.provide), so they select nothing among
+        // beans. A plain Provider<T> receives no qualifiers and keeps the resolution below.
+        BeanDefinition provided = iocContext.getBeans().get(beanTypeMirror);
+        if (provided != null && provided.getIocGenerator()
+            .filter(IOCProviderTask.ProviderStatelessIOCGenerator.class::isInstance)
+            .map(IOCProviderTask.ProviderStatelessIOCGenerator.class::cast)
+            .filter(IOCProviderTask.ProviderStatelessIOCGenerator::receivesQualifiers)
+            .isPresent()) {
+          point.setImplementation(provided);
+          definition.getDependencies().add(provided);
+          continue;
+        }
+
+        // Case 2: qualified concrete type, qualifiers must match (CDI typesafe resolution)
+        if (oracle.isQualifiedConcreteInjectionPoint(point)) {
+          Set<BeanDefinition> candidates = oracle.resolveQualifiedConcrete(point);
+          if (candidates.size() == 1) {
+            BeanDefinition bean = candidates.iterator().next();
+            point.setImplementation(bean);
+            definition.getDependencies().add(bean);
+          } else {
+            TypeMirror erased = types.erasure(point.getVariableElement().asType());
+            errors.add(reportResolutionError(point, erased, candidates));
+          }
+          continue;
+        }
+
+        // Case 3: parameterized type, beans must be assignable to it (CDI typesafe resolution)
+        Optional<TypeMirror> parameterized = oracle.getParameterizedPointType(type, point);
+        if (parameterized.isPresent()) {
+          Set<BeanDefinition> candidates = oracle.resolveParameterized(parameterized.get());
+          if (candidates.size() == 1) {
+            BeanDefinition bean = candidates.iterator().next();
+            point.setImplementation(bean);
+            definition.getDependencies().add(bean);
+          } else {
+            errors.add(reportResolutionError(point, parameterized.get(), candidates));
+          }
+          continue;
+        }
+
+        // Case 4: qualified interface or abstract type, qualifiers must match (CDI typesafe
+        // resolution)
+        Optional<TypeMirror> qualified = oracle.getQualifiedAbstractPointType(type, point);
+        if (qualified.isPresent()) {
+          Set<BeanDefinition> candidates = oracle.resolveQualified(qualified.get(), point);
+          if (candidates.size() == 1) {
+            BeanDefinition bean = candidates.iterator().next();
+            point.setImplementation(bean);
+            definition.getDependencies().add(bean);
+          } else {
+            errors.add(reportResolutionError(point, qualified.get(), candidates));
+          }
+          continue;
+        }
+
+        BeanDefinition implementation = oracle.guess(type, point);
+        if (implementation != null) {
+          point.setImplementation(implementation);
+          definition.getDependencies().add(implementation);
         }
       }
     });
+
+    if (!errors.isEmpty()) {
+      errors.forEach(error -> logger.log(TreeLogger.Type.ERROR, error));
+      throw new GenerationException(String.join("\n", errors));
+    }
+  }
+
+  private String reportResolutionError(InjectableVariableDefinition point, TypeMirror type,
+      Set<BeanDefinition> candidates) {
+    VariableElement element = point.getVariableElement();
+    String qualifiers = element.getAnnotationMirrors().stream()
+        .filter(a -> a.getAnnotationType().asElement()
+            .getAnnotation(Qualifier.class) != null)
+        .map(AnnotationMirror::toString).collect(Collectors.joining(" "));
+    String target = qualifiers.isEmpty() ? type.toString()
+        : String.format("%s with qualifiers %s", type, qualifiers);
+    String message;
+    if (candidates.isEmpty()) {
+      message = String.format("Unsatisfied dependency for type %s", target);
+    } else {
+      message = String.format("Ambiguous dependency for type %s: %s", target,
+          candidates.stream().map(bean -> bean.getType().toString()).sorted()
+              .collect(Collectors.joining(", ")));
+    }
+    Element enclosing = element.getEnclosingElement();
+    String location = enclosing.getKind() == ElementKind.CONSTRUCTOR
+        ? String.format("parameter %s of constructor %s", element.getSimpleName(),
+            enclosing.getEnclosingElement())
+        : String.format("%s.%s", enclosing, element.getSimpleName());
+    message = String.format("%s at injection point %s", message, location);
+    iocContext.getGenerationContext().getProcessingEnvironment().getMessager()
+        .printMessage(Diagnostic.Kind.ERROR, message, element);
+    return message;
   }
 
   private void checkIfGeneric(VariableElement variableElement) {}

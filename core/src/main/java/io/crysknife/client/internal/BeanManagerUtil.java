@@ -75,6 +75,11 @@ public class BeanManagerUtil {
     if (qualifier instanceof Named) {
       Named named = (Named) qualifier;
       builder.append("(\"").append(named.value()).append("\")");
+    } else {
+      String members = QualifierUtil.membersToString(qualifier);
+      if (members != null) {
+        builder.append("(").append(members).append(")");
+      }
     }
 
     return builder.toString();

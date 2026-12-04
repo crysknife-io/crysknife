@@ -47,18 +47,17 @@ public class DataFieldProcessor {
     NodeTraversor.traverse(new NodeVisitor() {
       @Override
       public void head(Node node, int i) {
-        if (node.hasAttr("data-field")) {
-          String selector = node.attr("data-field");
-          if (!dataElementInfoMap.containsKey(selector)) {
-            treeLogger.log(TreeLogger.INFO, String.format("Unknown [data-field=%s] at %s, ignoring",
-                templateContext.getDataElementType(), selector));
-          } else {
-            DataElementInfo temp = dataElementInfoMap.get(node.attr("data-field"));
-            result.remove(temp);
-            result.addLast(temp);
-          }
+        String key = null;
+        if (node.hasAttr("data-field") && dataElementInfoMap.containsKey(node.attr("data-field"))) {
+          key = node.attr("data-field");
         } else if (node.hasAttr("id") && dataElementInfoMap.containsKey(node.attr("id"))) {
-          DataElementInfo temp = dataElementInfoMap.get(node.attr("id"));
+          key = node.attr("id");
+        } else if (node.hasAttr("data-field")) {
+          treeLogger.log(TreeLogger.INFO, String.format("Unknown [data-field=%s] in %s, ignoring",
+              node.attr("data-field"), templateContext.getDataElementType()));
+        }
+        if (key != null) {
+          DataElementInfo temp = dataElementInfoMap.get(key);
           result.remove(temp);
           result.addLast(temp);
         }

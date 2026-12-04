@@ -24,6 +24,9 @@ public enum StateSync {
   /** The UI element receives the current model value. */
   FROM_MODEL,
 
-  /** The model receives the current UI element value. */
+  /**
+   * The model receives the current value of every two-way element, as if the user had just entered
+   * it; unchecked radio buttons and invalid input are skipped.
+   */
   FROM_UI
 }

@@ -16,26 +16,27 @@ package io.crysknife.ui.templates.generator.events;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
-import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
+import javax.lang.model.util.Elements;
 
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
 import io.crysknife.definition.BeanDefinition;
-import io.crysknife.exception.GenerationException;
 import io.crysknife.exception.UnableToCompleteException;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.generator.helpers.MethodCallGenerator;
 import io.crysknife.ui.templates.client.annotation.EventHandler;
 import io.crysknife.ui.templates.client.annotation.ForEvent;
+import io.crysknife.ui.templates.generator.TemplateMessages;
+import io.crysknife.ui.templates.generator.TemplatedGeneratorUtils;
 import io.crysknife.ui.templates.generator.dto.Event;
 import io.crysknife.ui.templates.generator.dto.TemplateDefinition;
 import org.jboss.gwt.elemento.processor.AbortProcessingException;
@@ -48,109 +49,118 @@ import org.treblereel.j2cl.processors.utils.J2CLUtils;
 public class EventHandlerTemplatedProcessor {
 
   private final IOCContext iocContext;
+  private final TemplateMessages messages;
   private final EventHandlerValidator eventHandlerValidator;
   private final J2CLUtils j2CLUtils;
   private final MethodCallGenerator methodCallGenerator;
 
-  public EventHandlerTemplatedProcessor(IOCContext context) {
+  public EventHandlerTemplatedProcessor(IOCContext context, TemplateMessages messages) {
     this.iocContext = context;
+    this.messages = messages;
     this.eventHandlerValidator = new EventHandlerValidator(iocContext);
     this.j2CLUtils = new J2CLUtils(context.getGenerationContext().getProcessingEnvironment());
     this.methodCallGenerator = new MethodCallGenerator(context);
   }
 
+  /**
+   * Collects the {@code @EventHandler} methods of the bean. Every invalid method is reported to
+   * the compiler before processing of the bean is aborted.
+   */
   public List<EventHandlerInfo> processEventHandlers(TypeElement type,
       TemplateContext templateContext) {
     List<EventHandlerInfo> eventHandlerElements = new ArrayList<>();
-    Set<UnableToCompleteException> errors = new HashSet<>();
+    boolean failed = false;
 
-    for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
-      if (MoreElements.isAnnotationPresent(method, EventHandler.class)) {
-        try {
-          eventHandlerValidator.validate(method);
-        } catch (UnableToCompleteException e) {
-          errors.add(e);
-        }
+    for (ExecutableElement method : eventHandlerMethods(type)) {
+      try {
+        eventHandlerValidator.validate(method);
+      } catch (UnableToCompleteException e) {
+        // already reported by the check
+        failed = true;
+        continue;
+      }
 
-        VariableElement parameter = method.getParameters().get(0);
-        DeclaredType declaredType = MoreTypes.asDeclared(parameter.asType());
+      VariableElement parameter = method.getParameters().get(0);
+      DeclaredType declaredType = MoreTypes.asDeclared(parameter.asType());
+      String[] events = parameter.getAnnotation(ForEvent.class).value();
+      String[] dataElements = method.getAnnotation(EventHandler.class).value();
 
-        String[] events = getEvents(parameter);
-        String[] dataElements = method.getAnnotation(EventHandler.class).value();
-
-        if (dataElements.length > 0) {
-          Arrays.stream(dataElements).forEach(data -> {
-            java.util.Optional<DataElementInfo> result = templateContext.getDataElements().stream()
-                .filter(elm -> elm.getSelector().equals(data)).findFirst();
-            if (result.isPresent()) {
-              DataElementInfo info = result.get();
-              eventHandlerElements
-                  .add(new EventHandlerInfo(info, events, method, declaredType.toString()));
-            } else {
-              abortWithError(method,
-                  "Unable to find DataField element with name or alias " + data + " from ");
-            }
-          });
-          // Handle events, that binds to the root of the template
-        } else {
+      if (dataElements.length == 0) {
+        // bound to the root of the template
+        eventHandlerElements
+            .add(new EventHandlerInfo(null, events, method, declaredType.toString()));
+        continue;
+      }
+      for (String data : dataElements) {
+        java.util.Optional<DataElementInfo> result = templateContext.getDataElements().stream()
+            .filter(elm -> elm.getSelector().equals(data)).findFirst();
+        if (result.isPresent()) {
           eventHandlerElements
-              .add(new EventHandlerInfo(null, events, method, declaredType.toString()));
+              .add(new EventHandlerInfo(result.get(), events, method, declaredType.toString()));
+        } else {
+          messages.error(method, "@%s refers to \"%s\", which is not a @DataField of %s",
+              EventHandler.class.getSimpleName(), data, type.getSimpleName());
+          failed = true;
         }
       }
     }
 
-    if (!errors.isEmpty()) {
-      throw new GenerationException(new UnableToCompleteException(errors));
+    if (failed) {
+      throw new AbortProcessingException();
     }
     return eventHandlerElements;
+  }
+
+  /**
+   * {@code @EventHandler} methods of the bean and its superclasses, private ones included. A
+   * superclass method is left out only if an annotated method of a subclass overrides it; an
+   * override without the annotation is still called, by virtual dispatch.
+   */
+  private List<ExecutableElement> eventHandlerMethods(TypeElement type) {
+    Elements elements = iocContext.getGenerationContext().getElements();
+    List<ExecutableElement> result = new ArrayList<>();
+    for (TypeElement current = type; current != null; current = superclass(current)) {
+      for (ExecutableElement method : ElementFilter.methodsIn(current.getEnclosedElements())) {
+        if (!MoreElements.isAnnotationPresent(method, EventHandler.class)) {
+          continue;
+        }
+        boolean overridden = result.stream()
+            .anyMatch(derived -> elements.overrides(derived, method, type));
+        if (!overridden) {
+          result.add(method);
+        }
+      }
+    }
+    return result;
+  }
+
+  private static TypeElement superclass(TypeElement type) {
+    TypeMirror superclass = type.getSuperclass();
+    if (superclass.getKind() != TypeKind.DECLARED) {
+      return null;
+    }
+    TypeElement element = MoreTypes.asTypeElement(superclass);
+    return element.getQualifiedName().contentEquals(Object.class.getName()) ? null : element;
   }
 
   public void generateEventCode(BeanDefinition beanDefinition, TemplateContext templateContext,
                                 TemplateDefinition templateDefinition) {
     for (EventHandlerInfo eventHandlerInfo : templateContext.getEvents()) {
-      try {
-        eventHandlerValidator.validate(eventHandlerInfo.getMethod());
-        String[] eventTypes = eventHandlerInfo.getMethod().getParameters().get(0)
-                .getAnnotation(ForEvent.class).value();
-        String clazz = iocContext.getGenerationContext().getTypes()
-                .erasure(eventHandlerInfo.getMethod().getParameters().get(0).asType()).toString();
-        String call = methodCallGenerator.generate(beanDefinition.getType(),
-                eventHandlerInfo.getMethod(), List.of("e"));
-        DataElementInfo info = eventHandlerInfo.getInfo();
-        boolean rootBound = info == null;
-        String mangleName = rootBound ? null
-                : j2CLUtils.getVariableMangledName(info.getField());
-        boolean isElement = !rootBound && info.getKind() == Kind.IsElement;
-        boolean elementoIsElement = !rootBound && info.getKind() == Kind.ElementoIsElement;
-        Event event = new Event(eventTypes, mangleName, clazz, call,
-                isElement, elementoIsElement, rootBound);
-        templateDefinition.getEvents().add(event);
-      } catch (UnableToCompleteException e) {
-        throw new GenerationException(e);
-      }
+      ExecutableElement method = eventHandlerInfo.getMethod();
+      // event types are printed into Java string literals by ui.ftlh
+      String[] eventTypes = Arrays.stream(method.getParameters().get(0)
+          .getAnnotation(ForEvent.class).value()).map(TemplatedGeneratorUtils::escapeJavaString)
+          .toArray(String[]::new);
+      String clazz = iocContext.getGenerationContext().getTypes()
+          .erasure(method.getParameters().get(0).asType()).toString();
+      String call = methodCallGenerator.generate(beanDefinition.getType(), method, List.of("e"));
+      DataElementInfo info = eventHandlerInfo.getInfo();
+      boolean rootBound = info == null;
+      String mangleName = rootBound ? null : j2CLUtils.getVariableMangledName(info.getField());
+      boolean isElement = !rootBound && info.getKind() == Kind.IsElement;
+      boolean elementoIsElement = !rootBound && info.getKind() == Kind.ElementoIsElement;
+      templateDefinition.getEvents()
+          .add(new Event(eventTypes, mangleName, clazz, call, isElement, elementoIsElement, rootBound));
     }
-  }
-
-  private String[] getEvents(VariableElement parameter) {
-    if (parameter.getAnnotation(ForEvent.class) != null) {
-      return parameter.getAnnotation(ForEvent.class).value();
-    }
-    throw new GenerationException("Parameter " + parameter
-        + " must be annotated with @ForEvent annotation at " + parameter.getEnclosingElement() + "."
-        + parameter.getEnclosingElement().getEnclosingElement() + "." + parameter);
-  }
-
-  private void abortWithError(Element element, String msg, Object... args) {
-    error(element, msg, args);
-    throw new AbortProcessingException();
-  }
-
-
-  // todo
-  public void error(Element element, String msg, Object... args) {
-    System.out.println(
-        "ERROR: " + String.format(msg, args) + " " + element.getEnclosingElement() + "." + element);
-    // this.iocContext.getGenerationContext().getProcessingEnvironment().getMessager()
-    // .printMessage(Kind.ERROR, String.format(msg, args), element);
   }
 }

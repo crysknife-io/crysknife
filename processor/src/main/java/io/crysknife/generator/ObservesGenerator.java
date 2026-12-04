@@ -15,18 +15,25 @@
 package io.crysknife.generator;
 
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.annotation.Priority;
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Default;
+import jakarta.inject.Named;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeMirror;
 
 import com.google.auto.common.MoreElements;
+import io.crysknife.client.internal.QualifierUtil;
 import io.crysknife.client.internal.event.EventManager;
+import io.crysknife.client.internal.event.ObserverRegistry;
 import io.crysknife.definition.MethodDefinition;
 import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.api.ClassMetaInfo;
@@ -78,8 +85,14 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
 
         VariableElement parameter = methodDefinition.getExecutableElement().getParameters().get(0);
         String consumer = getConsumer(methodDefinition.getExecutableElement(), parameter);
-        String target =
-                iocContext.getGenerationContext().getTypes().erasure(parameter.asType()).toString();
+        TypeMirror targetType =
+                iocContext.getGenerationContext().getTypes().erasure(parameter.asType());
+        String target = targetType.toString();
+        // the instanceof check of the subscription also matches interfaces, without reflection
+        String instanceOf = targetType.getKind().isPrimitive()
+                ? iocContext.getGenerationContext().getTypes()
+                        .boxedClass((PrimitiveType) targetType).getQualifiedName().toString()
+                : target;
 
         String call = methodCallGenerator.generate(methodDefinition.getBeanDefinition().getType(),
                 methodDefinition.getExecutableElement(), List.of("(" + target + ") _event_"));
@@ -88,7 +101,11 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
             addConsumerField(classMetaInfo, target, consumer, call);
         }
         addToOnDestroy(classMetaInfo, target, isDependent);
-        doInitInstance(classMetaInfo, target, consumer, isDependent, call);
+        String qualifiers = getQualifiers(parameter);
+        Priority priority = parameter.getAnnotation(Priority.class);
+        int order = priority != null ? priority.value() : ObserverRegistry.DEFAULT_PRIORITY;
+        doInitInstance(classMetaInfo, target, instanceOf, qualifiers, order, consumer, isDependent,
+                call);
 
     }
 
@@ -137,10 +154,33 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
         classMetaInfo.addToOnDestroy(() -> source);
     }
 
-    private void doInitInstance(ClassMetaInfo classMetaInfo, String target, String consumer,
+    /**
+     * @return the source of the array of the observer qualifiers declared on the event parameter
+     */
+    private String getQualifiers(VariableElement parameter) {
+        List<String> qualifiers = new ArrayList<>();
+        TypeUtils.getAllElementQualifierAnnotations(iocContext, parameter)
+                .forEach(qualifier -> qualifiers
+                        .add(generationUtils.createQualifierExpression(qualifier).toString()));
+        Named named = parameter.getAnnotation(Named.class);
+        if (named != null) {
+            qualifiers.add(QualifierUtil.class.getCanonicalName() + ".createNamed(\""
+                    + named.value() + "\")");
+        }
+        if (parameter.getAnnotation(Default.class) != null) {
+            qualifiers.add(QualifierUtil.class.getCanonicalName() + ".DEFAULT_ANNOTATION");
+        }
+        return "new java.lang.annotation.Annotation[] {" + String.join(", ", qualifiers) + "}";
+    }
+
+    private void doInitInstance(ClassMetaInfo classMetaInfo, String target, String instanceOf,
+                                String qualifiers, int priority, String consumer,
                                 boolean isDependent, String call) {
         Map<String, Object> root = new HashMap<>();
         root.put("target", target);
+        root.put("instanceOf", instanceOf);
+        root.put("qualifiers", qualifiers);
+        root.put("priority", String.valueOf(priority));
         root.put("consumer", consumer);
         root.put("isDependent", isDependent);
         root.put("call", call);

@@ -56,7 +56,6 @@ import org.jboss.gwt.elemento.processor.context.EventHandlerInfo;
 import org.jboss.gwt.elemento.processor.context.TemplateContext;
 import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
-import static com.google.auto.common.MoreTypes.asElement;
 
 @Generator
 public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
@@ -69,6 +68,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
     private final DataFieldProcessor dataFieldProcessor;
     private final StylesheetProcessor stylesheetProcessor;
     private final EventHandlerTemplatedProcessor eventHandlerTemplatedProcessor;
+    private final TemplateMessages messages;
 
     private final FreemarkerTemplateGenerator freemarkerTemplateGenerator =
             new FreemarkerTemplateGenerator("ui.ftlh");
@@ -79,12 +79,15 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         TemplatedGeneratorUtils templatedGeneratorUtils = new TemplatedGeneratorUtils(iocContext);
 
         this.templateValidator = new TemplateValidator(iocContext);
-        this.templateParser = new TemplateParser(iocContext, treeLogger);
+        TemplateMessages messages = new TemplateMessages(iocContext, treeLogger);
+        this.messages = messages;
+        this.templateParser = new TemplateParser(iocContext, messages);
         this.dataFieldGenerator = new DataFieldGenerator(iocContext, j2CLUtils,
-                templatedGeneratorUtils, treeLogger);
+                templatedGeneratorUtils, messages);
         this.dataFieldProcessor = new DataFieldProcessor(iocContext, treeLogger);
         this.stylesheetProcessor = new StylesheetProcessor(iocContext, templatedGeneratorUtils);
-        this.eventHandlerTemplatedProcessor = new EventHandlerTemplatedProcessor(iocContext);
+        this.eventHandlerTemplatedProcessor =
+                new EventHandlerTemplatedProcessor(iocContext, messages);
         this.isElement = iocContext.getGenerationContext().getProcessingEnvironment().getElementUtils()
                 .getTypeElement(IsElement.class.getCanonicalName());
     }
@@ -149,6 +152,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
 
         org.jsoup.nodes.Element root = templateParser.parseTemplate(type, templateSelector);
         context.setRoot(templateParser.createRootElementInfo(root, type.toString()));
+        setRootTag(type, isElementTypeParameter, root, templateDefinition);
 
         List<DataElementInfo> dataElements =
                 dataFieldGenerator.discoverDataFields(type, templateSelector, root);
@@ -175,13 +179,31 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         stylesheetProcessor.processStylesheet(builder, templateContext, templateDefinition);
 
         setAttributes(templateContext, templateDefinition);
-        setInnerHTML(templateContext, templateDefinition);
+        setTemplateHtml(templateContext, templateDefinition);
 
         dataFieldGenerator.generateCode(templateContext, templateDefinition);
         eventHandlerTemplatedProcessor.generateEventCode(beanDefinition, templateContext,
                 templateDefinition);
         processI18nKeys(builder, root);
         processOnDestroy(builder);
+    }
+
+    /**
+     * A root created by the generator (the bean has no getElement()) gets the template root's tag,
+     * which must fit the element type of {@code IsElement<E>}.
+     */
+    private void setRootTag(TypeElement type, String isElementTypeParameter,
+                            org.jsoup.nodes.Element root, TemplateDefinition templateDefinition) {
+        String tag = root.tagName().toLowerCase(java.util.Locale.ROOT);
+        templateDefinition.setRootTag(tag);
+        if (templateDefinition.isInitRootElement()) {
+            Set<String> tags = Elemental2TagMapping.HTML_ELEMENTS.get(isElementTypeParameter);
+            if (!tags.isEmpty() && !tags.contains(tag)) {
+                throw messages.abort(type,
+                        "The template root <%s> does not match IsElement<%s>, expected one of %s",
+                        tag, isElementTypeParameter, tags);
+            }
+        }
     }
 
     private void addImports(ClassMetaInfo builder) {
@@ -194,7 +216,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         builder.addImport(EventHandlerRegistration.class);
     }
 
-    private void setInnerHTML(TemplateContext templateContext,
+    private void setTemplateHtml(TemplateContext templateContext,
                               TemplateDefinition templateDefinition) {
         if (templateContext.getRoot().getInnerHtml() != null
                 && !templateContext.getRoot().getInnerHtml().isEmpty()) {
@@ -206,7 +228,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
                                TemplateDefinition templateDefinition) {
         templateContext.getRoot().getAttributes().stream()
                 .map(attr -> new io.crysknife.ui.templates.generator.dto.Attribute(attr.getKey(),
-                        attr.getValue().replaceAll("\\s+", " ").trim()))
+                        TemplatedGeneratorUtils.escapeJavaString(attr.getValue())))
                 .forEach(a -> templateDefinition.getAttributes().add(a));
     }
 
@@ -295,11 +317,18 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         builder.addToOnDestroy((Supplier<String>) () -> "eventHandlerRegistration.clear(instance);");
     }
 
+    /** Whether the bean or one of its superclasses implements getElement(). */
     private boolean hasGetElement(BeanDefinition beanDefinition) {
-        return ElementFilter
-                .methodsIn(asElement(beanDefinition.getType()).getEnclosedElements()).stream()
-                .map(MoreElements::asExecutable)
-                .filter(method -> method.getSimpleName().toString().equals("getElement"))
-                .anyMatch(method -> method.getParameters().isEmpty());
+        for (TypeElement type = MoreTypes.asTypeElement(beanDefinition.getType()); type != null;
+             type = DataFieldGenerator.superclass(type)) {
+            boolean declared = ElementFilter.methodsIn(type.getEnclosedElements()).stream()
+                    .filter(method -> method.getSimpleName().contentEquals("getElement"))
+                    .anyMatch(method -> method.getParameters().isEmpty()
+                            && !method.getModifiers().contains(Modifier.ABSTRACT));
+            if (declared) {
+                return true;
+            }
+        }
+        return false;
     }
 }

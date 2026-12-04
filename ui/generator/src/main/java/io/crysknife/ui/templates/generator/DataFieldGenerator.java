@@ -16,7 +16,6 @@ package io.crysknife.ui.templates.generator;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,6 +30,9 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.ElementFilter;
 
 import com.github.javaparser.ast.expr.BinaryExpr;
 import com.github.javaparser.ast.expr.CastExpr;
@@ -49,13 +51,10 @@ import com.google.common.base.Strings;
 import elemental2.dom.HTMLElement;
 import io.crysknife.client.Reflect;
 import io.crysknife.generator.context.IOCContext;
-import io.crysknife.logger.TreeLogger;
 import io.crysknife.ui.security.IfRole;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.generator.dto.TemplateDefinition;
-import io.crysknife.util.TypeUtils;
 import jsinterop.base.Js;
-import org.jboss.gwt.elemento.processor.AbortProcessingException;
 import org.jboss.gwt.elemento.processor.TemplateSelector;
 import org.jboss.gwt.elemento.processor.context.DataElementInfo;
 import org.jboss.gwt.elemento.processor.context.TemplateContext;
@@ -72,34 +71,34 @@ public class DataFieldGenerator {
     private final J2CLUtils j2CLUtils;
     private final ProcessingEnvironment processingEnvironment;
     private final TemplatedGeneratorUtils templatedGeneratorUtils;
-    private final TreeLogger logger;
+    private final TemplateMessages messages;
 
     DataFieldGenerator(IOCContext iocContext, J2CLUtils j2CLUtils,
-                       TemplatedGeneratorUtils templatedGeneratorUtils, TreeLogger logger) {
+                       TemplatedGeneratorUtils templatedGeneratorUtils, TemplateMessages messages) {
         this.iocContext = iocContext;
         this.j2CLUtils = j2CLUtils;
         this.processingEnvironment = iocContext.getGenerationContext().getProcessingEnvironment();
         this.templatedGeneratorUtils = templatedGeneratorUtils;
-        this.logger = logger;
+        this.messages = messages;
     }
 
     List<DataElementInfo> discoverDataFields(TypeElement type, TemplateSelector templateSelector,
                                               org.jsoup.nodes.Element root) {
         List<DataElementInfo> dataElements = new ArrayList<>();
 
-        TypeUtils
-                .getAnnotatedElements(iocContext.getGenerationContext().getElements(), type,
-                        DataField.class)
-                .stream().filter(e -> e.getKind().isField()).map(MoreElements::asVariable)
-                .forEach(field -> {
+        dataFieldsOf(type).forEach(field -> {
                     if (field.getModifiers().contains(Modifier.STATIC)) {
-                        abortWithError(field, "@%s member must not be static", DataField.class.getSimpleName());
+                        throw messages.abort(field, "@%s member must not be static",
+                                DataField.class.getSimpleName());
                     }
                     DataElementInfo.Kind kind =
                             templatedGeneratorUtils.getDataElementInfoKind(field.asType());
-                    if (kind == DataElementInfo.Kind.Custom) {
-                        warning(field, "Unknown type %s. Consider using one of %s.", field.asType(),
-                                EnumSet.complementOf(EnumSet.of(DataElementInfo.Kind.Custom)));
+                    if (kind == DataElementInfo.Kind.Custom
+                            && !templatedGeneratorUtils.isAssignable(field.asType(),
+                                    elemental2.dom.Element.class)) {
+                        throw messages.abort(field,
+                                "@%s field of type %s must be an elemental2 Element or an IsElement",
+                                DataField.class.getSimpleName(), field.asType());
                     }
 
                     String selector = getSelector(field);
@@ -114,6 +113,26 @@ public class DataFieldGenerator {
                     dataElements.add(new DataElementInfo(field, selector, kind, strategy));
                 });
         return dataElements;
+    }
+
+    /** {@code @DataField} fields of the bean and its superclasses, private ones included. */
+    private List<VariableElement> dataFieldsOf(TypeElement type) {
+        List<VariableElement> fields = new ArrayList<>();
+        for (TypeElement current = type; current != null; current = superclass(current)) {
+            ElementFilter.fieldsIn(current.getEnclosedElements()).stream()
+                    .filter(field -> field.getAnnotation(DataField.class) != null)
+                    .forEach(fields::add);
+        }
+        return fields;
+    }
+
+    static TypeElement superclass(TypeElement type) {
+        TypeMirror superclass = type.getSuperclass();
+        if (superclass.getKind() != TypeKind.DECLARED) {
+            return null;
+        }
+        TypeElement element = MoreTypes.asTypeElement(superclass);
+        return element.getQualifiedName().contentEquals(Object.class.getName()) ? null : element;
     }
 
     void generateCode(TemplateContext templateContext, TemplateDefinition templateDefinition) {
@@ -161,9 +180,12 @@ public class DataFieldGenerator {
             boolean isCrysknifeIsElement =
                     element.getKind() == DataElementInfo.Kind.IsElement;
             boolean useBean = "USE_BEAN".equals(element.getStrategy());
-            List<String> roles = getIfRoleValues(element.getField());
+            // values printed into Java string literals by ui.ftlh
+            List<String> roles = getIfRoleValues(element.getField()).stream()
+                    .map(TemplatedGeneratorUtils::escapeJavaString).collect(Collectors.toList());
             io.crysknife.ui.templates.generator.dto.Element elementDto =
-                    new io.crysknife.ui.templates.generator.dto.Element(element.getSelector(), mangleName,
+                    new io.crysknife.ui.templates.generator.dto.Element(
+                            TemplatedGeneratorUtils.escapeJavaString(element.getSelector()), mangleName,
                             element.getType().toString(), element.needsCast(), isElemento,
                             isCrysknifeIsElement, useBean, roles);
 
@@ -209,7 +231,7 @@ public class DataFieldGenerator {
                     String fieldOrMethod = element instanceof VariableElement ? "field" : "method";
                     String expected = tags.size() == 1 ? QUOTE + tags.iterator().next() + QUOTE
                             : "one of " + tags.stream().map(t -> QUOTE + t + QUOTE).collect(joining(", "));
-                    abortWithError(element,
+                    throw messages.abort(element,
                             "The %s maps to the wrong HTML element: Expected %s, but found \"%s\" in %s using \"[data-field=%s]\" as selector.",
                             fieldOrMethod, expected, tagName, templateSelector, selector);
                 }
@@ -219,20 +241,15 @@ public class DataFieldGenerator {
 
     private void verifySelector(String selector, Element element, TemplateSelector templateSelector,
                                 org.jsoup.nodes.Element root) {
-        if (root.getElementById(selector) != null) {
-            return;
-        }
-
         Elements elements = root.getElementsByAttributeValue("data-field", selector);
-        long matchCount = elements.stream()
-                .filter(elem -> elem.attributes().getIgnoreCase("data-element").equals(selector)).count();
-
-        if (elements.isEmpty() && matchCount == 0) {
-            abortWithError(element,
-                    "Cannot find a matching element in %s using \"[data-field=%s]\" as selector",
-                    templateSelector, selector);
-        } else if (matchCount > 1) {
-            warning(element,
+        if (elements.isEmpty()) {
+            if (root.getElementById(selector) == null) {
+                throw messages.abort(element,
+                        "Cannot find a matching element in %s using \"[data-field=%s]\" as selector",
+                        templateSelector, selector);
+            }
+        } else if (elements.size() > 1) {
+            messages.warning(element,
                     "Found %d matching elements in %s using \"[data-field=%s]\" as selector. Only the first will be used.",
                     elements.size(), templateSelector, selector);
         }
@@ -281,17 +298,5 @@ public class DataFieldGenerator {
             }
         }
         return Collections.emptyList();
-    }
-
-    private void abortWithError(Element element, String msg, Object... args) {
-        String message = "Error at " + element.getEnclosingElement() + "." + element.getSimpleName()
-                + " : " + String.format(msg, args);
-        logger.log(TreeLogger.Type.ERROR, message);
-        throw new AbortProcessingException();
-    }
-
-    private void warning(Element element, String msg, Object... args) {
-        logger.log(TreeLogger.Type.WARN, "Warning at " + element.getEnclosingElement() + "."
-                + element.getSimpleName() + " : " + String.format(msg, args));
     }
 }

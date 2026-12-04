@@ -57,7 +57,7 @@ public class SafeHtmlCustomPolicyTest {
   @Test
   public void testCustomPolicyNoCSPViolation() {
     // If the policy name didn't match the CSP header, createPolicy() would throw
-    // and setInnerHTML would fail — the element wouldn't exist in the DOM
+    // and the template would not render — the element wouldn't exist in the DOM
     WebElement result = driver.findElement(By.id("trusted-types-result"));
     assertEquals("policy-ok", result.getText());
   }

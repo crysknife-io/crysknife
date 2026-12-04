@@ -1,0 +1,292 @@
+/*
+ * Copyright © 2026 Treblereel
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
+
+package io.crysknife.ui.templates.generator;
+
+import java.util.Map;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Compile-time behaviour of the {@code @Templated} generator: templates and beans that are legal
+ * must generate code that compiles, and misuse must be reported against the offending element.
+ */
+public class TemplateGeneratorTest {
+
+  private static final String APP = "package test.q;\n"
+      + "import jakarta.inject.Inject;\n"
+      + "import io.crysknife.annotation.Application;\n"
+      + "@Application public class App { @Inject public Page page; }\n";
+
+  private static final String IMPORTS = "package test.q;\n"
+      + "import jakarta.inject.Inject;\n"
+      + "import jakarta.inject.Named;\n"
+      + "import jakarta.inject.Singleton;\n"
+      + "import elemental2.dom.*;\n"
+      + "import io.crysknife.client.IsElement;\n"
+      + "import io.crysknife.ui.templates.client.annotation.*;\n";
+
+  /** A page whose root is an injected {@code div} field named {@code root}. */
+  private static String page(String templated, String members) {
+    return page(templated, "@DataField", "HTMLDivElement", members);
+  }
+
+  /** A page whose root is an injected field named {@code root} of the given type. */
+  private static String page(String templated, String rootAnnotations, String rootType,
+      String members) {
+    return IMPORTS + "@Singleton " + templated + "\n"
+        + "public class Page implements IsElement<" + rootType + "> {\n"
+        + "  @Inject " + rootAnnotations + " " + rootType + " root;\n"
+        + members + "\n"
+        + "  @Override public " + rootType + " getElement() { return root; }\n"
+        + "}\n";
+  }
+
+  private static String inline(String html) {
+    return "@Templated(inline = \"" + html.replace("\"", "\\\"") + "\")";
+  }
+
+  private static TemplateTestCompiler.Result compile(String pageSource) {
+    return TemplateTestCompiler.compile(Map.of("App", APP, "Page", pageSource));
+  }
+
+  // ------------------------------------------------------------------ baseline
+
+  @Test
+  public void plainTemplateCompiles() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><span data-field='label'>x</span></div>"),
+        "@Inject @DataField @Named(\"span\") HTMLElement label;"));
+    assertTrue(result.toString(), result.success);
+  }
+
+  // ------------------------------------------------------------------ template shapes
+
+  /** A root with text but no child elements used to crash FreeMarker (html was null). */
+  @Test
+  public void rootWithTextOnlyCompilesAndKeepsText() {
+    TemplateTestCompiler.Result result =
+        compile(page(inline("<div data-field='root'>Just text</div>"), ""));
+    assertTrue(result.toString(), result.success);
+    assertTrue("template text must be emitted",
+        result.generatedSources().contains("Just text"));
+  }
+
+  /**
+   * Template HTML reaches the DOM only through CompiledTemplate (the path the Trusted Types policy
+   * accepts), parsed once per factory and cloned per instance.
+   */
+  @Test
+  public void templateHtmlGoesThroughCompiledTemplateOnce() {
+    TemplateTestCompiler.Result result =
+        compile(page(inline("<div data-field='root'><p>Compiled</p></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains(
+        "io.crysknife.ui.common.client.CompiledTemplate.compile(\"<p>Compiled</p>\")"));
+    assertTrue(generated, generated.contains("if (compiledTemplate == null)"));
+    assertTrue(generated, generated.contains("compiledTemplate.renderInto(instance.getElement())"));
+    assertFalse(generated, generated.contains("setInnerHTML"));
+  }
+
+  @Test
+  public void emptyRootCompiles() {
+    TemplateTestCompiler.Result result =
+        compile(page(inline("<div data-field='root'></div>"), ""));
+    assertTrue(result.toString(), result.success);
+  }
+
+  /** {@code "#fragment"} selects a fragment of the default template file (Page.html). */
+  @Test
+  public void fragmentOfDefaultFile() {
+    TemplateTestCompiler.Result result = compile(page("@Templated(\"#root\")", ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("Default file fragment"));
+    assertFalse(generated, generated.contains("Other fragment"));
+  }
+
+  /** The first element matching a fragment selector is the template, not the last one. */
+  @Test
+  public void fragmentSelectorPicksFirstMatch() {
+    TemplateTestCompiler.Result result = compile(
+        page("@Templated(\"Fragments.html#sec\")", "@DataField(\"sec\")", "HTMLDivElement", ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("first-match"));
+    assertFalse(generated, generated.contains("second-match"));
+  }
+
+  /** A fragment can be selected by id even when the element also has a data-field. */
+  @Test
+  public void fragmentSelectorMatchesIdOfElementWithDataField() {
+    TemplateTestCompiler.Result result = compile(page("@Templated(\"Fragments.html#by-id\")",
+        "@DataField(\"named\")", "HTMLDivElement", ""));
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.generatedSources().contains("Matched by id"));
+  }
+
+  @Test
+  public void emptyFragmentNameIsReported() {
+    TemplateTestCompiler.Result result = compile(page("@Templated(\"Fragments.html#\")", ""));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("names no fragment"));
+  }
+
+  /** A root created by the generator gets the template's tag, which must fit IsElement<E>. */
+  @Test
+  public void generatedRootMustMatchIsElementType() {
+    String source = IMPORTS + "@Singleton " + inline("<form><input></form>") + "\n"
+        + "public class Page implements IsElement<HTMLDivElement> {}\n";
+    TemplateTestCompiler.Result result = compile(source);
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("does not match IsElement"));
+  }
+
+  @Test
+  public void generatedRootUsesTemplateTag() {
+    String source = IMPORTS + "@Singleton " + inline("<form><input></form>") + "\n"
+        + "public class Page implements IsElement<HTMLFormElement> {}\n";
+    TemplateTestCompiler.Result result = compile(source);
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.generatedSources().contains("createElement(\"form\")"));
+  }
+
+  /** jsoup's HTML parser drops a {@code <tr>} or {@code <td>} outside a table. */
+  @Test
+  public void tableRowRootCompiles() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<tr data-field='root'><td data-field='cell'>cell text</td></tr>"),
+        "@DataField @Named(\"tr\")", "HTMLTableRowElement",
+        "@Inject @DataField @Named(\"td\") HTMLTableCellElement cell;"));
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.generatedSources().contains("cell text"));
+  }
+
+  // ------------------------------------------------------------------ data fields
+
+  /**
+   * A data field of a type that is neither HTMLElement nor IsElement used to be dropped silently
+   * (only a warning): it must either be wired into the template or fail the build.
+   */
+  @Test
+  public void elementTypedDataFieldIsWiredOrRejected() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><i data-field='icon'></i></div>"),
+        "@DataField Element icon = DomGlobal.document.createElement(\"i\");"));
+    if (result.success) {
+      assertTrue("icon must be wired", result.generatedSources().contains("\"icon\""));
+    } else {
+      assertTrue(result.toString(), result.hasError("icon"));
+    }
+  }
+
+  /** Values put into Java string literals must not be HTML-escaped by FreeMarker. */
+  @Test
+  public void dataFieldNameIsNotHtmlEscaped() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><span data-field='a&amp;b'>x</span></div>"),
+        "@Inject @DataField(\"a&b\") @Named(\"span\") HTMLElement amp;"));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("\"a&b\""));
+    assertFalse(generated, generated.contains("\"a&amp;b\""));
+  }
+
+  @Test
+  public void ifRoleValueIsNotHtmlEscaped() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><button data-field='btn'>x</button></div>"),
+        "@Inject @DataField @io.crysknife.ui.security.IfRole(\"r&d\") HTMLButtonElement btn;"));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("\"r&d\""));
+    assertFalse(generated, generated.contains("\"r&amp;d\""));
+  }
+
+  @Test
+  public void duplicateDataFieldIsReported() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><span data-field='label'>1</span>"
+            + "<span data-field='label'>2</span></div>"),
+        "@Inject @DataField @Named(\"span\") HTMLElement label;"));
+    assertTrue(result.toString(), result.hasWarning("label"));
+  }
+
+  @Test
+  public void missingDataFieldIsReportedAsCompileError() {
+    TemplateTestCompiler.Result result = compile(page(inline("<div data-field='root'></div>"),
+        "@Inject @DataField @Named(\"span\") HTMLElement missing;"));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("missing"));
+  }
+
+  // ------------------------------------------------------------------ event handlers
+
+  private static final String BUTTON =
+      inline("<div data-field='root'><button data-field='btn'>x</button></div>");
+  private static final String BUTTON_FIELD = "@Inject @DataField HTMLButtonElement btn;\n";
+
+  @Test
+  public void eventHandlerWithoutParameterIsReported() {
+    TemplateTestCompiler.Result result = compile(page(BUTTON,
+        BUTTON_FIELD + "@EventHandler(\"btn\") public void onClick() {}"));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("must have one parameter"));
+    assertFalse(result.toString(), result.failure.contains("IndexOutOfBounds"));
+  }
+
+  @Test
+  public void eventHandlerWithPrimitiveParameterIsReported() {
+    TemplateTestCompiler.Result result = compile(page(BUTTON,
+        BUTTON_FIELD + "@EventHandler(\"btn\") public void onClick(@ForEvent(\"click\") int e) {}"));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("must be an elemental2.dom.Event"));
+  }
+
+  /** An annotated override of an annotated superclass handler is registered once. */
+  @Test
+  public void overriddenEventHandlerIsRegisteredOnce() {
+    String base = IMPORTS + "public abstract class Base {\n"
+        + "  @EventHandler(\"btn\") protected void onClick(@ForEvent(\"click\") MouseEvent e) {}\n"
+        + "}\n";
+    String source = IMPORTS + "@Singleton " + inline(
+        "<div data-field='root'><button data-field='btn'>x</button></div>") + "\n"
+        + "public class Page extends Base implements IsElement<HTMLDivElement> {\n"
+        + "  @Inject @DataField HTMLDivElement root;\n" + BUTTON_FIELD
+        + "  @Override @EventHandler(\"btn\") protected void onClick("
+        + "@ForEvent(\"click\") MouseEvent e) {}\n"
+        + "  @Override public HTMLDivElement getElement() { return root; }\n"
+        + "}\n";
+    TemplateTestCompiler.Result result =
+        TemplateTestCompiler.compile(Map.of("App", APP, "Base", base, "Page", source));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    int first = generated.indexOf("new EventHandlerHolder(\"click\"");
+    assertTrue(generated, first >= 0);
+    assertEquals(generated, -1, generated.indexOf("new EventHandlerHolder(\"click\"", first + 1));
+  }
+
+  @Test
+  public void eventHandlerOnUnknownDataFieldIsReported() {
+    TemplateTestCompiler.Result result = compile(page(BUTTON, BUTTON_FIELD
+        + "@EventHandler(\"nope\") public void onClick(@ForEvent(\"click\") MouseEvent e) {}"));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("nope"));
+  }
+}

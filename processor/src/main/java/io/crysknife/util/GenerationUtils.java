@@ -16,8 +16,10 @@ package io.crysknife.util;
 
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
@@ -25,8 +27,11 @@ import javax.lang.model.element.PackageElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.TypeParameterElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.ElementFilter;
 
 import com.github.javaparser.ast.Modifier;
 import com.github.javaparser.ast.NodeList;
@@ -56,6 +61,7 @@ import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
 import io.crysknife.client.Reflect;
+import io.crysknife.client.internal.QualifierUtil;
 import io.crysknife.client.internal.SimpleInstanceFactoryImpl;
 import io.crysknife.client.internal.proxy.OnFieldAccessed;
 import io.crysknife.definition.BeanDefinition;
@@ -166,20 +172,59 @@ public class GenerationUtils {
         new ReturnStmt(new NameExpr(qualifier.getAnnotationType().toString() + ".class")));
     anonymousClassBody.add(annotationType);
 
-    qualifier.getElementValues().forEach((name, type) -> {
-      MethodDeclaration annotationTypeDeclaration = new MethodDeclaration();
-      annotationTypeDeclaration.setModifiers(Modifier.Keyword.PUBLIC);
-      annotationTypeDeclaration.setName(name.getSimpleName().toString());
-      annotationTypeDeclaration.setType(
-          new ClassOrInterfaceType().setName(type.getValue().getClass().getCanonicalName()));
-      annotationTypeDeclaration.getBody().get()
-          .addAndGetStatement(new ReturnStmt(new NameExpr(type.toString())));
-      anonymousClassBody.add(annotationTypeDeclaration);
+    // every member must be implemented, so default values are included
+    TypeUtils.getMembersWithValues(qualifier).forEach((member, value) -> {
+      MethodDeclaration memberDeclaration = new MethodDeclaration();
+      memberDeclaration.setModifiers(Modifier.Keyword.PUBLIC);
+      memberDeclaration.setName(member.getSimpleName().toString());
+      memberDeclaration
+          .setType(new ClassOrInterfaceType().setName(member.getReturnType().toString()));
+      memberDeclaration.getBody().get().addAndGetStatement(
+          new ReturnStmt(new NameExpr(annotationValueToSource(member.getReturnType(), value))));
+      anonymousClassBody.add(memberDeclaration);
     });
 
     annotation.setAnonymousClassBody(anonymousClassBody);
 
     return annotation;
+  }
+
+  private String annotationValueToSource(TypeMirror type, AnnotationValue value) {
+    if (value.getValue() instanceof VariableElement) {
+      // enum constant, qualified because the anonymous class does not import the enum
+      return context.getGenerationContext().getTypes().erasure(type) + "."
+          + ((VariableElement) value.getValue()).getSimpleName();
+    }
+    if (type.getKind() != TypeKind.ARRAY) {
+      // javac renders constants and class literals as Java source
+      return value.toString();
+    }
+    TypeMirror component = ((ArrayType) type).getComponentType();
+    List<? extends AnnotationValue> values = (List<? extends AnnotationValue>) value.getValue();
+    return "new " + context.getGenerationContext().getTypes().erasure(component) + "[] {"
+        + values.stream().map(v -> annotationValueToSource(component, v))
+            .collect(Collectors.joining(", "))
+        + "}";
+  }
+
+  /**
+   * Creates the statement registering, for a qualifier with members, the function that renders
+   * its member values. The runtime compares qualifiers by these values without reflection.
+   */
+  public Expression createQualifierMembersRegistration(TypeElement qualifier) {
+    String type = qualifier.getQualifiedName().toString();
+    String cast = "((" + type + ") a)";
+    String members = ElementFilter.methodsIn(qualifier.getEnclosedElements()).stream()
+        .map(member -> {
+          String call = cast + "." + member.getSimpleName() + "()";
+          String rendered = member.getReturnType().getKind() == TypeKind.ARRAY
+              ? "java.util.Arrays.toString(" + call + ")"
+              : "String.valueOf(" + call + ")";
+          return "\"" + member.getSimpleName() + "=\" + " + rendered;
+        }).collect(Collectors.joining(" + \", \" + "));
+    return new MethodCallExpr(new NameExpr(QualifierUtil.class.getCanonicalName()),
+        "registerMembers").addArgument(new NameExpr(type + ".class"))
+            .addArgument(new NameExpr("a -> " + members));
   }
 
   public Expression wrapCallInstanceImpl(Expression call) {
