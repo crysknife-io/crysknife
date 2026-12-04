@@ -56,6 +56,8 @@ public class TemplateIntegrationTest {
                 return "trusted-types other-policy";
             case "enforced-other":
                 return "require-trusted-types-for 'script'; trusted-types other-policy";
+            case "strict-style":
+                return CSP + "; style-src 'self'";
             default:
                 return CSP;
         }
@@ -479,6 +481,24 @@ public class TemplateIntegrationTest {
 
         assertEquals("2px", borderWidth,
             "Explicit stylesheet should set border-width to 2px");
+    }
+
+    /**
+     * A strict style-src blocks injected {@code <style>} elements; template CSS is installed as an
+     * adopted stylesheet, which style-src does not govern, so it still applies.
+     */
+    @Test
+    void testTemplateCssAppliesUnderStrictStyleSrc() {
+        driver.get(baseUrl + "/?csp=strict-style");
+        waitForElement("basic-page");
+        openPage("AutoStylePage", "auto-style-page");
+        assertEquals("rgb(0, 128, 0)",
+            js("return getComputedStyle(document.getElementById('auto-styled-element')).color"));
+        openPage("ExplicitStylePage", "explicit-style-page");
+        assertEquals("2px", js("return getComputedStyle("
+            + "document.getElementById('explicit-styled-element')).borderTopWidth"));
+        assertEquals(0L, js("return Array.from(document.head.querySelectorAll('style'))"
+            + ".filter(s => s.textContent.includes('styled-element')).length"));
     }
 
     // ==================== Lifecycle ====================

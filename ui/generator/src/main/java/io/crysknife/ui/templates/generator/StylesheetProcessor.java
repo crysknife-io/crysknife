@@ -40,6 +40,16 @@ public class StylesheetProcessor {
     private static final String LESS_UNSUPPORTED = "LESS stylesheets are no longer supported "
             + "(found %s); convert it to plain CSS and reference the .css file instead";
 
+    /** {@code @import} outside comments; browsers drop it from adopted (constructed) stylesheets. */
+    private static final java.util.regex.Pattern IMPORT =
+            java.util.regex.Pattern.compile("@import\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern COMMENT =
+            java.util.regex.Pattern.compile("/\\*.*?\\*/", java.util.regex.Pattern.DOTALL);
+
+    private static final String IMPORT_UNSUPPORTED = "@import is not supported in template "
+            + "stylesheets (found in %s): template CSS is installed as an adopted stylesheet, where "
+            + "browsers ignore @import; inline the imported CSS or load it with a <link> element";
+
     private final IOCContext iocContext;
     private final TemplatedGeneratorUtils templatedGeneratorUtils;
     private final TemplateMessages messages;
@@ -88,7 +98,7 @@ public class StylesheetProcessor {
                 .findResource(MoreElements.getPackage(type), name);
     }
 
-    void processStylesheet(ClassMetaInfo builder, TemplateContext templateContext,
+    void processStylesheet(TypeElement type, ClassMetaInfo builder, TemplateContext templateContext,
                            TemplateDefinition templateDefinition) {
         if (templateContext.getStylesheet() == null) {
             return;
@@ -99,6 +109,10 @@ public class StylesheetProcessor {
             String content = new String(
                     templateContext.getStylesheet().getFile().openStream().readAllBytes(),
                     Charset.defaultCharset());
+            if (IMPORT.matcher(COMMENT.matcher(content).replaceAll("")).find()) {
+                throw messages.abort(type, IMPORT_UNSUPPORTED,
+                        templateContext.getStylesheet().getStyle());
+            }
 
             templateDefinition.setCss(templatedGeneratorUtils.escape(content));
         } catch (IOException e) {

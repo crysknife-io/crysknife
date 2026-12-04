@@ -190,6 +190,19 @@ public class TemplateGeneratorTest {
     assertTrue(generated, generated.contains("StyleInjector"));
   }
 
+  /**
+   * Template CSS is installed as a constructed stylesheet (adoptedStyleSheets), where browsers drop
+   * {@code @import} rules: report it instead of losing the import silently.
+   */
+  @Test
+  public void importInTemplateCssIsReported() {
+    TemplateTestCompiler.Result result = compile(page(
+        "@Templated(inline = \"<div data-field='root'></div>\", stylesheet = \"Imported.css\")", ""));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("@import"));
+    assertTrue(result.toString(), result.hasError("Imported.css"));
+  }
+
   /** LESS support was dropped: a .less stylesheet must fail the build, not be skipped silently. */
   @Test
   public void lessStylesheetIsReported() {

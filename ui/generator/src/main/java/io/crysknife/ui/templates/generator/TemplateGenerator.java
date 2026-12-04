@@ -176,7 +176,8 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
                       TemplateContext templateContext, TemplateDefinition templateDefinition,
                       org.jsoup.nodes.Element root) {
         addImports(builder);
-        stylesheetProcessor.processStylesheet(builder, templateContext, templateDefinition);
+        stylesheetProcessor.processStylesheet(MoreTypes.asTypeElement(beanDefinition.getType()),
+                builder, templateContext, templateDefinition);
 
         setAttributes(templateContext, templateDefinition);
         setTemplateHtml(templateContext, templateDefinition);

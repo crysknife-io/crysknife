@@ -1018,6 +1018,15 @@ public class LoginForm implements IsElement {
 ```
 Annotating the type with @Templated and no argument declares that this bean should have a template file LoginForm.html and optionally a stylesheet LoginForm.css in the same package as LoginForm.java
 
+The stylesheet can also be named explicitly with `@Templated(stylesheet = "login.css")`. It is
+installed once per bean class, as a constructed stylesheet in `document.adoptedStyleSheets`
+(supported by Chrome 73+, Firefox 101+, Safari 16.4+), not as a `<style>` element. This has three
+consequences:
+
+* a strict `style-src` Content Security Policy does not block it, no `'unsafe-inline'` or nonce is needed;
+* adopted stylesheets come after the page's own `<style>` and `<link>` stylesheets in the cascade, so with equal specificity the component's rules win; override them with a more specific selector;
+* `@import` is not allowed in template stylesheets (browsers ignore it in adopted stylesheets), and the build fails if one is found. Inline the imported CSS or load it with a `<link>` element.
+
 ## 3.2. Custom template names
 When no argument is provided to @Templated, Crysknife looks in the current package for a template file having the simple class name of the templated bean, suffixed with .html. But @Templated accepts an argument to define an alternatively named or located template, as in the proceeding example.
 
@@ -1272,6 +1281,10 @@ Both names can be changed with defines of the `j2cl-maven-plugin`:
 ```
 
 With a custom policy name, the directive must list that name instead: `trusted-types my-policy`.
+
+Template stylesheets are adopted stylesheets (see [3.1](#31-basic-templated-bean)), so they work
+under a strict `style-src` as well. A `style="..."` attribute in template HTML is still an inline
+style, which `style-src` without `'unsafe-inline'` blocks; move such styles into the stylesheet.
 
 ## 3.4. Crysknife UI Navigation
 Crysknfife offers a system for creating applications that have multiple bookmarkable pages.

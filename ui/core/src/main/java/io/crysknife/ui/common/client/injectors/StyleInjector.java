@@ -14,27 +14,42 @@
 
 package io.crysknife.ui.common.client.injectors;
 
+import elemental2.core.Function;
+import elemental2.core.JsArray;
+import elemental2.core.Reflect;
 import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLDocument;
 import elemental2.dom.HTMLElement;
-import elemental2.dom.HTMLStyleElement;
 import jsinterop.annotations.JsFunction;
+import jsinterop.base.Js;
+import jsinterop.base.JsConstructorFn;
+import jsinterop.base.JsPropertyMap;
 
+/**
+ * Adds CSS to a document.
+ *
+ * <p>
+ * {@link #fromString(String)} installs the CSS as a constructed stylesheet in
+ * {@code document.adoptedStyleSheets} rather than as a {@code <style>} element, so a strict
+ * {@code style-src} Content Security Policy (without {@code 'unsafe-inline'}) does not block it.
+ * Adopted stylesheets come after the document's own stylesheets in the cascade, and browsers drop
+ * {@code @import} rules in them. {@link #fromUrl(String)} still adds a {@code <link>} element.
+ */
 public class StyleInjector {
 
   public HTMLDocument document = DomGlobal.document;
 
-  private final HTMLElement styleElement;
+  /** The CSS of {@link #fromString(String)}, or null for {@link #fromUrl(String)}. */
+  private final String css;
+  private final HTMLElement link;
 
-  private StyleInjector(HTMLElement styleElement) {
-    this.styleElement = styleElement;
+  private StyleInjector(String css, HTMLElement link) {
+    this.css = css;
+    this.link = link;
   }
 
   public static StyleInjector fromString(String contents) {
-    HTMLStyleElement style = (HTMLStyleElement) DomGlobal.document.createElement("style");
-    style.setAttribute("type", "text/css");
-    style.textContent = contents;
-    return new StyleInjector(style);
+    return new StyleInjector(contents, null);
   }
 
   public static StyleInjector fromUrl(String url) {
@@ -59,7 +74,7 @@ public class StyleInjector {
           };
     }
     link.setAttribute("href", url);
-    return new StyleInjector(link);
+    return new StyleInjector(null, link);
   }
 
   public StyleInjector setDocument(HTMLDocument document) {
@@ -67,12 +82,37 @@ public class StyleInjector {
     return this;
   }
 
+  /** Adds the stylesheet after the ones added before. */
   public void inject() {
-    document.head.appendChild(styleElement);
+    if (css != null) {
+      adopt(false);
+    } else {
+      document.head.appendChild(link);
+    }
   }
 
+  /** Adds the stylesheet before the ones added before (for CSS, first among the adopted sheets). */
   public void injectAtStart() {
-    document.head.insertBefore(styleElement, document.head.firstChild);
+    if (css != null) {
+      adopt(true);
+    } else {
+      document.head.insertBefore(link, document.head.firstChild);
+    }
+  }
+
+  private void adopt(boolean first) {
+    // a constructed sheet can only be adopted by the document of the window that constructed it;
+    // replaceSync and adoptedStyleSheets are accessed by name, as elemental2 has no binding for them
+    JsConstructorFn<?> constructor =
+        Js.uncheckedCast(Js.asPropertyMap(document.defaultView).get("CSSStyleSheet"));
+    Object sheet = Reflect.construct(constructor, new Object[0]);
+    Function replaceSync = Js.uncheckedCast(Js.asPropertyMap(sheet).get("replaceSync"));
+    replaceSync.call(sheet, css);
+
+    JsPropertyMap<Object> target = Js.asPropertyMap(document);
+    JsArray<Object> adopted = Js.uncheckedCast(target.get("adoptedStyleSheets"));
+    target.set("adoptedStyleSheets",
+        first ? JsArray.of(sheet).concat(adopted) : adopted.concat(JsArray.of(sheet)));
   }
 
   @JsFunction

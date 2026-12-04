@@ -46,16 +46,8 @@ public class TemplatedComponentTest {
 
   @Test
   public void testStyleInjected() {
-    boolean found = false;
-    for (int i = 0; i < DomGlobal.document.head.childNodes.length; i++) {
-      if ("STYLE".equals(DomGlobal.document.head.childNodes.getAt(i).nodeName)) {
-        String text = DomGlobal.document.head.childNodes.getAt(i).textContent;
-        if (text != null && text.contains(".styled-component")) {
-          found = true;
-          break;
-        }
-      }
-    }
-    assertTrue("StyleInjector should have injected CSS for .styled-component", found);
+    String css = StyleInjectorTest.adoptedCss(DomGlobal.document);
+    assertTrue("template CSS must be an adopted stylesheet: " + css,
+        css.contains(".styled-component"));
   }
 }
