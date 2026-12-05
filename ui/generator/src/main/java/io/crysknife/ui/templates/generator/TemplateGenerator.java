@@ -221,7 +221,8 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
                               TemplateDefinition templateDefinition) {
         if (templateContext.getRoot().getInnerHtml() != null
                 && !templateContext.getRoot().getInnerHtml().isEmpty()) {
-            templateDefinition.setHtml(templateContext.getRoot().getInnerHtml());
+            templateDefinition.setHtml(TemplatedGeneratorUtils
+                    .javaStringExpression(templateContext.getRoot().getInnerHtml()));
         }
     }
 

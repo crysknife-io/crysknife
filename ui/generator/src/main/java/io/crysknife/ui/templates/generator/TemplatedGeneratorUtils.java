@@ -88,6 +88,65 @@ public class TemplatedGeneratorUtils {
     return processingEnvironment.getElementUtils().getTypeElement(c.getName()).asType();
   }
 
+  /**
+   * The most bytes a part of {@link #splitForLiterals(String)} takes in a class file. A class file
+   * stores a string constant as modified UTF-8 with a 16-bit length, so javac rejects a longer one
+   * with "constant string too long".
+   */
+  private static final int MAX_LITERAL_BYTES = 60000;
+
+  /**
+   * Splits {@code text} into parts that each fit a string constant of a class file. Joined, the
+   * parts are the text; a surrogate pair is never split.
+   */
+  public static java.util.List<String> splitForLiterals(String text) {
+    java.util.List<String> parts = new java.util.ArrayList<>();
+    int start = 0;
+    int bytes = 0;
+    for (int i = 0, n = text.length(); i < n;) {
+      int chars = Character.isHighSurrogate(text.charAt(i)) && i + 1 < n
+          && Character.isLowSurrogate(text.charAt(i + 1)) ? 2 : 1;
+      int size = 0;
+      for (int k = i; k < i + chars; k++) {
+        size += modifiedUtf8Size(text.charAt(k));
+      }
+      if (bytes + size > MAX_LITERAL_BYTES) {
+        parts.add(text.substring(start, i));
+        start = i;
+        bytes = 0;
+      }
+      bytes += size;
+      i += chars;
+    }
+    parts.add(text.substring(start));
+    return parts;
+  }
+
+  private static int modifiedUtf8Size(char c) {
+    if (c >= 0x0001 && c <= 0x007F) {
+      return 1;
+    }
+    // NUL takes two bytes in modified UTF-8, and a surrogate is written as a char of its own
+    return c <= 0x07FF ? 2 : 3;
+  }
+
+  /**
+   * A Java expression of generated code whose value is {@code text}: a string literal, or
+   * {@code String.join} of several literals if the text does not fit one. The literals are not
+   * concatenated with {@code +}, which javac would fold back into one constant.
+   */
+  public static String javaStringExpression(String text) {
+    java.util.List<String> parts = splitForLiterals(text);
+    if (parts.size() == 1) {
+      return "\"" + escapeJavaString(parts.get(0)) + "\"";
+    }
+    StringBuilder expression = new StringBuilder("String.join(\"\"");
+    for (String part : parts) {
+      expression.append(",\n            \"").append(escapeJavaString(part)).append('"');
+    }
+    return expression.append(")").toString();
+  }
+
   public String escape(String unescaped) {
     return escapeJavaString(unescaped);
   }

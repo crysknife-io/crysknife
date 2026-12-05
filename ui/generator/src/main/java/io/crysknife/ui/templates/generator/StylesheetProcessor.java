@@ -114,7 +114,7 @@ public class StylesheetProcessor {
                         templateContext.getStylesheet().getStyle());
             }
 
-            templateDefinition.setCss(templatedGeneratorUtils.escape(content));
+            templateDefinition.setCss(TemplatedGeneratorUtils.javaStringExpression(content));
         } catch (IOException e) {
             throw new GenerationException(
                     "Unable to read stylesheet " + templateContext.getStylesheet(), e);

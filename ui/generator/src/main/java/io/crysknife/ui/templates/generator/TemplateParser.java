@@ -198,8 +198,7 @@ public class TemplateParser {
         writeAsParsed(root);
         ExpressionParser expressionParser = new ExpressionParser();
         // text-only roots keep their text; an empty root has no content to set
-        String html = root.childNodeSize() == 0 ? null
-                : TemplatedGeneratorUtils.escapeJavaString(root.html());
+        String html = root.childNodeSize() == 0 ? null : root.html();
         Map<String, String> expressions = expressionParser.parse(html);
         expressions.putAll(expressionParser.parse(root.outerHtml()));
 

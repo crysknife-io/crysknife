@@ -1,5 +1,5 @@
 <#ftl auto_esc=false>
-<#-- Values are printed into Java source, not HTML: no HTML escaping. Strings are Java-escaped by the generator. -->
+<#-- Values are printed into Java source, not HTML: no HTML escaping. Strings are Java-escaped by the generator; css and html are whole Java expressions. -->
 <#if initRootElement>
 @jsinterop.annotations.JsFunction
     private interface HTMLElementAccessor {
@@ -18,7 +18,7 @@
     private void setAndInitTemplate(${bean} instance, Interceptor interceptor) {
 <#if css??>
         if (!isInjected) {
-          StyleInjector.fromString("${css}").inject();
+          StyleInjector.fromString(${css}).inject();
           isInjected = true;
         }
 </#if>
@@ -41,7 +41,7 @@
 </#list>
 <#if html??>
        if (compiledTemplate == null) {
-           compiledTemplate = io.crysknife.ui.common.client.CompiledTemplate.compile("${html}");
+           compiledTemplate = io.crysknife.ui.common.client.CompiledTemplate.compile(${html});
        }
        compiledTemplate.renderInto(instance.getElement());
 </#if>

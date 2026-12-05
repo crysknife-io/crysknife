@@ -14,6 +14,7 @@
 
 package io.crysknife.ui.templates.generator;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
@@ -102,6 +103,68 @@ public class TemplateGeneratorTest {
     assertTrue(generated, generated.contains("if (compiledTemplate == null)"));
     assertTrue(generated, generated.contains("compiledTemplate.renderInto(instance.getElement())"));
     assertFalse(generated, generated.contains("setInnerHTML"));
+  }
+
+  // ------------------------------------------------------------------ large templates
+
+  /** Writes a resource next to the test templates, where the generator looks them up. */
+  private static void resource(String name, String content) throws Exception {
+    java.nio.file.Path dir = java.nio.file.Paths
+        .get(TemplateGeneratorTest.class.getResource("/test/q/Page.html").toURI()).getParent();
+    java.nio.file.Files.writeString(dir.resolve(name), content);
+  }
+
+  /** javac rejects a string constant of more than 65535 bytes ("constant string too long"). */
+  @Test
+  public void stylesheetOverSixtyFourKilobytesCompiles() throws Exception {
+    StringBuilder css = new StringBuilder();
+    for (int i = 0; css.length() < 200_000; i++) {
+      css.append(".rule-").append(i).append(" { content: \"\u00e9\u20ac\ud83d\ude00 \\\\ \"; }\n");
+    }
+    resource("Big.css", css.toString());
+    TemplateTestCompiler.Result result = compile(page(
+        "@Templated(inline = \"<div data-field='root'></div>\", stylesheet = \"Big.css\")", ""));
+    assertTrue(result.toString(), result.success);
+  }
+
+  @Test
+  public void templateOverSixtyFourKilobytesCompiles() throws Exception {
+    StringBuilder html = new StringBuilder("<div data-field=\"root\">");
+    for (int i = 0; html.length() < 200_000; i++) {
+      html.append("<p class=\"row\">row ").append(i).append(" \u00e9\u20ac\ud83d\ude00</p>\n");
+    }
+    resource("Big.html", html.append("</div>").toString());
+    TemplateTestCompiler.Result result = compile(page("@Templated(\"Big.html\")", ""));
+    assertTrue(result.toString(), result.success);
+  }
+
+  /** The parts of a long string are literals that fit the class file and add up to the string. */
+  @Test
+  public void longStringsAreSplitIntoLiteralsThatFit() {
+    StringBuilder text = new StringBuilder();
+    for (int i = 0; text.length() < 150_000; i++) {
+      text.append(i).append("\u0000\u00e9\u20ac\ud83d\ude00\n\"\\");
+    }
+    List<String> parts = TemplatedGeneratorUtils.splitForLiterals(text.toString());
+    assertTrue(parts.size() > 1);
+    assertEquals(text.toString(), String.join("", parts));
+    for (String part : parts) {
+      // a class file stores a constant as modified UTF-8 with a 16-bit length
+      java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+      try {
+        new java.io.DataOutputStream(bytes).writeUTF(part);
+      } catch (java.io.IOException e) {
+        throw new AssertionError("part does not fit a class file constant", e);
+      }
+      assertFalse("a surrogate pair must not be split",
+          Character.isHighSurrogate(part.charAt(part.length() - 1)));
+    }
+  }
+
+  @Test
+  public void shortStringStaysOneLiteral() {
+    assertEquals("\"a\\\"b\"", TemplatedGeneratorUtils.javaStringExpression("a\"b"));
+    assertEquals("\"\"", TemplatedGeneratorUtils.javaStringExpression(""));
   }
 
   // ------------------------------------------------------------------ whitespace
