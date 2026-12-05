@@ -63,7 +63,9 @@ final class TemplateTestCompiler {
       Path out = Files.createTempDirectory("crysknife-template-test");
 
       List<JavaFileObject> units = sources.entrySet().stream()
-          .map(e -> new Source("test/q/" + e.getKey() + ".java", e.getValue()))
+          // a key is a class of package test.q, or a path such as test/r/Msgs for another package
+          .map(e -> new Source((e.getKey().contains("/") ? "" : "test/q/") + e.getKey() + ".java",
+              e.getValue()))
           .collect(Collectors.toList());
       // an empty source path keeps javac from compiling the .java files shipped in J2CL jars
       Path noSources = Files.createTempDirectory("crysknife-template-test-src");

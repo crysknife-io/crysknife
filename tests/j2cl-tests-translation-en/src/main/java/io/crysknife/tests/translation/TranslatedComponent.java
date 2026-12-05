@@ -14,6 +14,7 @@
 
 package io.crysknife.tests.translation;
 
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 import elemental2.dom.HTMLDivElement;
@@ -34,4 +35,8 @@ public class TranslatedComponent implements IsElement<HTMLDivElement> {
 
   @DataField
   HTMLElement deleteLabel;
+
+  @Inject
+  @DataField
+  CaptionComponent nested;
 }

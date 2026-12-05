@@ -1662,7 +1662,7 @@ String greeting = messages.greeting("World", "5");
 
 ### 3.5.4. Template Translation with data-i18n-key
 
-In `@Templated` HTML, use the `data-i18n-key` attribute to translate element text content at initialization. The element must also have a `data-field` or `id` attribute:
+In `@Templated` HTML, use the `data-i18n-key` attribute to translate element text content at initialization. The element must also have a `data-field` or `id` attribute, unless it is the template root:
 
 ```html
 <div>
@@ -1672,9 +1672,11 @@ In `@Templated` HTML, use the `data-i18n-key` attribute to translate element tex
 </div>
 ```
 
-The format is `BundleName.methodName`. At component initialization, the generated code sets each element's `textContent` to the translated value. Only zero-parameter methods are supported in `data-i18n-key`.
+The format is `BundleName.methodName`, where `BundleName` is the simple or the qualified name of the `@TranslationBundle` interface; if two bundles share a simple name, the build fails and asks for the qualified one (`com.example.AppMessages.welcome`). Only zero-parameter methods are supported in `data-i18n-key`.
 
-The corresponding component only needs `@DataField` declarations:
+The generated code sets each element's `textContent` to the translated value in the bean's copy of the template, before any `@DataField` is replaced and before `@PostConstruct`. So a nested component that uses the same `data-field` or `id` never receives the text, and an element replaced by an injected element passes the text on like other template content (it is moved only into an empty element).
+
+The component does not need fields for translated elements; here they are `@DataField`s for use in code:
 
 ```java
 @Singleton

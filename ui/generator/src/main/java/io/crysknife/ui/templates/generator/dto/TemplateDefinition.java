@@ -23,6 +23,8 @@ public class TemplateDefinition {
   private final List<Element> elements = new ArrayList<>();
 
   private final List<Event> events = new ArrayList<>();
+  /** Statements that set translated text in the template copy, before any replacement. */
+  private final List<String> i18n = new ArrayList<>();
   private final String bean;
   private String html;
   private String rootElementPropertyName;
@@ -45,6 +47,10 @@ public class TemplateDefinition {
 
   public List<Event> getEvents() {
     return events;
+  }
+
+  public List<String> getI18n() {
+    return i18n;
   }
 
   public String getHtml() {

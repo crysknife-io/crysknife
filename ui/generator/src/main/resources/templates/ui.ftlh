@@ -45,6 +45,12 @@
        }
        compiledTemplate.renderInto(instance.getElement());
 </#if>
+<#if i18n?has_content>
+       // translated in the fresh template copy, before nested components come in
+<#list i18n as statement>
+       ${statement}
+</#list>
+</#if>
 <#if elements?has_content>
        // resolved before any replacement, so nested components cannot shadow outer data fields
        elemental2.dom.Element[] _targets = TemplateUtil.resolveAll(instance.getElement()<#list elements as element>, "${element.name}"</#list>);

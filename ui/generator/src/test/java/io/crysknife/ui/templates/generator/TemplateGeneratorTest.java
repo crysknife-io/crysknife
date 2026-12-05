@@ -454,6 +454,88 @@ public class TemplateGeneratorTest {
     assertTrue(result.toString(), result.success);
   }
 
+  // ------------------------------------------------------------------ i18n
+
+  private static String bundle(String pkg) {
+    return "package " + pkg + ";\n"
+        + "import io.crysknife.ui.translation.client.annotation.*;\n"
+        + "@TranslationBundle public interface Msgs {\n"
+        + "  @TranslationKey(defaultValue = \"Hi\") String hi();\n"
+        + "}\n";
+  }
+
+  private static TemplateTestCompiler.Result compileWithBundles(String pageSource,
+      String... packages) {
+    Map<String, String> sources = new java.util.HashMap<>();
+    sources.put("App", APP);
+    sources.put("Page", pageSource);
+    for (int i = 0; i < packages.length; i++) {
+      sources.put(packages[i].replace('.', '/') + "/Msgs", bundle(packages[i]));
+    }
+    return TemplateTestCompiler.compile(sources);
+  }
+
+  /** Translated text is set in the fresh template copy, before nested components come in. */
+  @Test
+  public void i18nTextIsSetBeforeReplacements() {
+    TemplateTestCompiler.Result result = compileWithBundles(page(
+        inline("<div data-field='root'><span id='hello' data-i18n-key='Msgs.hi'>x</span></div>"),
+        ""), "test.q");
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    int render = generated.indexOf("compiledTemplate.renderInto(instance.getElement())");
+    int text = generated.indexOf(".textContent = _i18n0.hi()");
+    int resolve = generated.indexOf("TemplateUtil.resolveAll(");
+    assertTrue(generated, render >= 0 && text > render && resolve > text);
+  }
+
+  @Test
+  public void ambiguousBundleNameIsReported() {
+    TemplateTestCompiler.Result result = compileWithBundles(page(
+        inline("<div data-field='root'><span id='hello' data-i18n-key='Msgs.hi'>x</span></div>"),
+        ""), "test.q", "test.r");
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("test.q.Msgs") && result.hasError("test.r.Msgs"));
+  }
+
+  @Test
+  public void qualifiedBundleNameResolvesAmbiguity() {
+    TemplateTestCompiler.Result result = compileWithBundles(page(
+        inline("<div data-field='root'>"
+            + "<span id='hello' data-i18n-key='test.r.Msgs.hi'>x</span></div>"), ""),
+        "test.q", "test.r");
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.generatedSources().contains("new test.r.MsgsImpl()"));
+  }
+
+  @Test
+  public void i18nIdentifierIsEscaped() {
+    TemplateTestCompiler.Result result = compileWithBundles(page(
+        inline("<div data-field='root'>"
+            + "<span id='say \"hi\" \\\\ back' data-i18n-key='Msgs.hi'>x</span></div>"), ""),
+        "test.q");
+    assertTrue(result.toString(), result.success);
+  }
+
+  /** The root has no data-field or id of its own once it is the bean's element. */
+  @Test
+  public void i18nKeyOnRootTranslatesTheRoot() {
+    TemplateTestCompiler.Result result = compileWithBundles(page(
+        inline("<div data-field='root' data-i18n-key='Msgs.hi'>x</div>"), ""), "test.q");
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.generatedSources(),
+        result.generatedSources().contains("instance.getElement().textContent = _i18n0.hi()"));
+  }
+
+  @Test
+  public void unknownI18nMethodIsReportedOnTheBean() {
+    TemplateTestCompiler.Result result = compileWithBundles(page(
+        inline("<div data-field='root'><span id='hello' data-i18n-key='Msgs.nope'>x</span></div>"),
+        ""), "test.q");
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("nope"));
+  }
+
   // ------------------------------------------------------------------ event handlers
 
   private static final String BUTTON =
