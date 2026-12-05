@@ -104,6 +104,54 @@ public class TemplateGeneratorTest {
     assertFalse(generated, generated.contains("setInnerHTML"));
   }
 
+  // ------------------------------------------------------------------ whitespace
+
+  /**
+   * The template HTML is emitted as written: runs of whitespace are kept (they show under
+   * {@code white-space: pre}), and no line breaks are added between block elements.
+   */
+  @Test
+  public void inlineTemplateKeepsWhitespace() {
+    TemplateTestCompiler.Result result = compile(
+        page(inline("<div data-field='root'><code>a    b</code><p>one</p><p>two</p></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains(
+        "CompiledTemplate.compile(\"<code>a    b</code><p>one</p><p>two</p>\")"));
+  }
+
+  @Test
+  public void fileFragmentKeepsWhitespace() {
+    TemplateTestCompiler.Result result = compile(page("@Templated(\"Spaced.html#root\")", ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains(
+        "CompiledTemplate.compile(\"<code>a    b</code><p>one</p><p>two</p>\")"));
+  }
+
+  /** Table parts are parsed in a table context, on another path than other roots. */
+  @Test
+  public void tableRowRootKeepsWhitespace() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<tr data-field='root'><td>a    b</td><td><p>one</p><p>two</p></td></tr>"),
+        "@DataField @Named(\"tr\")", "HTMLTableRowElement", ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains(
+        "CompiledTemplate.compile(\"<td>a    b</td><td><p>one</p><p>two</p></td>\")"));
+  }
+
+  /** Line breaks and indentation of a template file are part of its content. */
+  @Test
+  public void lineBreaksOfTemplateAreKept() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'>\\n  <span>x</span>\\n</div>"), ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains(
+        "CompiledTemplate.compile(\"\\n  <span>x</span>\\n\")"));
+  }
+
   @Test
   public void emptyRootCompiles() {
     TemplateTestCompiler.Result result =

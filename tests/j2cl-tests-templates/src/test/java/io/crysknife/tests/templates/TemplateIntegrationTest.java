@@ -664,6 +664,16 @@ public class TemplateIntegrationTest {
 
     // ==================== Trusted Types ====================
 
+    /** Template whitespace reaches the DOM as written: no collapsed runs, no added line breaks. */
+    @Test
+    void testTemplateWhitespaceIsKept() {
+        openPage("Whitespace", "whitespace-page");
+        assertEquals("a    b\n  c",
+            js("return document.getElementById('whitespace-pre').textContent"));
+        assertEquals(2L,
+            js("return document.getElementById('whitespace-blocks').childNodes.length"));
+    }
+
     @Test
     void testTemplatesRenderUnderTrustedTypes() {
         openPage("TrustedTypesPage", "trusted-types-page");

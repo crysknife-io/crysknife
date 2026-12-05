@@ -195,6 +195,7 @@ public class TemplateParser {
         java.util.Optional<Attribute> dataField = root.attributes().asList().stream()
                 .filter(attribute -> attribute.getKey().equals("data-field")).findFirst();
 
+        writeAsParsed(root);
         ExpressionParser expressionParser = new ExpressionParser();
         // text-only roots keep their text; an empty root has no content to set
         String html = root.childNodeSize() == 0 ? null
@@ -204,6 +205,21 @@ public class TemplateParser {
 
         return new RootElementInfo(root.tagName(), dataField, subclass.toLowerCase() + "_root_element",
                 attributes, html, expressions);
+    }
+
+    /**
+     * Makes jsoup write the HTML of {@code root} as it was parsed. By default it pretty-prints:
+     * runs of whitespace collapse (visible under {@code white-space: pre}) and line breaks appear
+     * between block elements, so the browser would get other text nodes than the template has.
+     */
+    private static void writeAsParsed(org.jsoup.nodes.Element root) {
+        Document owner = root.ownerDocument();
+        if (owner == null) {
+            // a root parsed as a fragment has no document, and the output settings live there
+            owner = new Document("");
+            owner.appendChild(root);
+        }
+        owner.outputSettings().prettyPrint(false);
     }
 
     String getIsElementTypeParameter(List<? extends TypeMirror> interfaces) {

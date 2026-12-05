@@ -1058,6 +1058,10 @@ Here is a simple HTML fragment for a login form to accompany our @Templated Logi
 ```
 This fragment can be used with our previous @Templated LoginForm declaration as is.
 
+The content of the root element reaches the DOM as it is written in the template: whitespace, line
+breaks and indentation included. Text under `white-space: pre` keeps its spaces, and whitespace
+between elements becomes text nodes, exactly as if the browser had parsed the file itself.
+
 ### 3.3.2. Select a fragment from a larger HTML template
 
 You can also use a full HTML document that is more easily previewed during design. When doing this you must specify the location of the component’s root DOM Element within the template file using a "data-field" or id attribute matching the part of the @Templated value after `#`. The first matching element in the document is used. `@Templated("#login-form")`, without a file name, selects the fragment from the default template file (`LoginForm.html`). There is no limit to how many templated beans may share a single HTML template.
