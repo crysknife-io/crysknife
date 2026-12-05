@@ -32,9 +32,10 @@ import jsinterop.base.Js;
  * <li>{@code createHTML} accepts only the HTML of a {@code @Templated} bean while
  * {@link CompiledTemplate#compile(String)} parses it. Any other string is rejected.</li>
  * <li>{@code createScript} is not defined, so the policy never blesses script text.</li>
- * <li>{@code createScriptURL} accepts http(s) URLs of the page's own origin and URLs starting with
- * one of the prefixes in the {@code crysknife.trustedtype.script.url.allowlist} define
- * (comma-separated).</li>
+ * <li>{@code createScriptURL} accepts http(s) URLs of the page's own origin and URLs under one of
+ * the entries of the {@code crysknife.trustedtype.script.url.allowlist} define (comma-separated
+ * absolute URLs). A URL is under an entry if it has the entry's origin and its path is the entry's
+ * path or below it.</li>
  * </ul>
  * The policy name is {@code crysknife}, or the value of the {@code crysknife.trustedtype.policy.name}
  * define.
@@ -82,7 +83,7 @@ public final class SafeHtmlUtils {
           if (!isAllowedScriptUrl(input)) {
             throw new IllegalArgumentException(
                 "Trusted Types policy '" + POLICY_NAME + "' does not allow the script URL '"
-                    + input + "'; add its prefix to crysknife.trustedtype.script.url.allowlist");
+                    + input + "'; add its origin to crysknife.trustedtype.script.url.allowlist");
           }
           return input;
         });
@@ -123,7 +124,7 @@ public final class SafeHtmlUtils {
 
   /**
    * Sets the {@code src} of a script element. Under Trusted Types enforcement only same-origin
-   * http(s) URLs and URLs that start with a prefix listed in the
+   * http(s) URLs and URLs under an entry of the
    * {@code crysknife.trustedtype.script.url.allowlist} define are accepted; without enforcement
    * any URL is assigned.
    */
@@ -138,7 +139,7 @@ public final class SafeHtmlUtils {
     } catch (Throwable e) {
       throw new IllegalArgumentException("Trusted Types rejected the script URL '" + url + "': "
           + (policyError != null ? policyError
-              : "add its prefix to crysknife.trustedtype.script.url.allowlist"),
+              : "add its origin to crysknife.trustedtype.script.url.allowlist"),
           e);
     }
   }
@@ -150,16 +151,44 @@ public final class SafeHtmlUtils {
     } catch (Throwable e) {
       return false;
     }
-    String href = parsed.href;
     if (!SCRIPT_URL_ALLOWLIST.isEmpty()) {
-      for (String prefix : SCRIPT_URL_ALLOWLIST.split(",")) {
-        String trimmed = prefix.trim();
-        if (!trimmed.isEmpty() && href.startsWith(trimmed)) {
+      for (String entry : SCRIPT_URL_ALLOWLIST.split(",")) {
+        if (matchesAllowlistEntry(parsed, entry.trim())) {
           return true;
         }
       }
     }
     boolean http = "http:".equals(parsed.protocol) || "https:".equals(parsed.protocol);
     return http && parsed.origin.equals(DomGlobal.location.origin);
+  }
+
+  /**
+   * Whether {@code url} is under the allowlist entry: the same origin (scheme, host and port), and
+   * a path that is the entry's path or below it. Both are compared as parsed URLs and the path by
+   * whole segments, so {@code https://cdn.example.com} covers neither
+   * {@code https://cdn.example.com.evil.example/} nor {@code https://cdn.example.com@evil.example/},
+   * and {@code https://cdn.example.com/v1} does not cover {@code /v1-other/}.
+   */
+  private static boolean matchesAllowlistEntry(URL url, String entry) {
+    if (entry.isEmpty()) {
+      return false;
+    }
+    URL allowed;
+    try {
+      allowed = new URL(entry);
+    } catch (Throwable e) {
+      // not an absolute URL
+      return false;
+    }
+    // "null" is the origin of data:, blob: and other schemes without one: never a match
+    if ("null".equals(allowed.origin) || !allowed.origin.equals(url.origin)) {
+      return false;
+    }
+    String allowedPath = allowed.pathname;
+    String path = url.pathname;
+    if (path.equals(allowedPath)) {
+      return true;
+    }
+    return path.startsWith(allowedPath.endsWith("/") ? allowedPath : allowedPath + "/");
   }
 }

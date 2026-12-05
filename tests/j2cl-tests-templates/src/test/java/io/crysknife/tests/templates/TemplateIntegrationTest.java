@@ -685,6 +685,22 @@ public class TemplateIntegrationTest {
         assertEquals(null, js("return window.__pwned === undefined ? null : 'executed'"));
     }
 
+    /** An allowlist entry stands for an origin and a path of whole segments, not a string prefix. */
+    @Test
+    void testScriptUrlAllowlistMatchesOriginAndPathSegments() {
+        openPage("TrustedTypesPage", "trusted-types-page");
+        for (String probe : new String[] {"listed-origin", "listed-origin-query", "listed-path",
+            "listed-path-exact"}) {
+            assertEquals("allowed", js("return document.getElementById('trusted-types-page')"
+                + ".getAttribute('data-script-url-" + probe + "')"), probe);
+        }
+        for (String probe : new String[] {"lookalike-host", "userinfo", "other-port",
+            "other-scheme", "sibling-path", "parent-path", "encoded-parent-path"}) {
+            assertEquals("blocked", js("return document.getElementById('trusted-types-page')"
+                + ".getAttribute('data-script-url-" + probe + "')"), probe);
+        }
+    }
+
     @Test
     void testTemplatesRenderWithoutCsp() {
         driver.get(baseUrl + "/?csp=none");

@@ -71,6 +71,22 @@ public class TrustedTypesPage implements IsElement<HTMLDivElement> {
     record("script-url-data", () -> SafeHtmlUtils.setScriptSrc(script(),
         "data:text/javascript,window.__pwned=true"));
     record("script-url-same-origin", () -> SafeHtmlUtils.setScriptSrc(script(), "/lib.js"));
+    // the allowlist of this module is "https://cdn.example.com, https://lib.example.org/v1"
+    scriptUrl("script-url-listed-origin", "https://cdn.example.com/x.js");
+    scriptUrl("script-url-listed-origin-query", "https://cdn.example.com/a/b.js?v=1");
+    scriptUrl("script-url-listed-path", "https://lib.example.org/v1/x.js");
+    scriptUrl("script-url-listed-path-exact", "https://lib.example.org/v1");
+    scriptUrl("script-url-lookalike-host", "https://cdn.example.com.evil.example/x.js");
+    scriptUrl("script-url-userinfo", "https://cdn.example.com@evil.example/x.js");
+    scriptUrl("script-url-other-port", "https://cdn.example.com:8443/x.js");
+    scriptUrl("script-url-other-scheme", "http://cdn.example.com/x.js");
+    scriptUrl("script-url-sibling-path", "https://lib.example.org/v1-evil/x.js");
+    scriptUrl("script-url-parent-path", "https://lib.example.org/v1/../v2/x.js");
+    scriptUrl("script-url-encoded-parent-path", "https://lib.example.org/v1/%2e%2e/v2/x.js");
+  }
+
+  private void scriptUrl(String probe, String url) {
+    record(probe, () -> SafeHtmlUtils.setScriptSrc(script(), url));
   }
 
   private static HTMLScriptElement script() {

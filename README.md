@@ -1267,9 +1267,13 @@ The policy is not a pass-through:
 * `createScript` is not defined, so `ScriptInjector.fromString(...)` is rejected under
   enforcement. Load scripts with `ScriptInjector.fromUrl(...)` instead.
 * `createScriptURL` (used by `ScriptInjector.fromUrl` and `SafeHtmlUtils.setScriptSrc`) accepts
-  http(s) URLs of the page's own origin, plus URLs that start with one of the comma-separated
-  prefixes of the `crysknife.trustedtype.script.url.allowlist` define. Other URLs are assigned as
-  plain strings, which only an enforcing page rejects.
+  http(s) URLs of the page's own origin, plus URLs under one of the comma-separated entries of the
+  `crysknife.trustedtype.script.url.allowlist` define. An entry is an absolute URL; a script URL is
+  under it if it has the same origin (scheme, host and port) and its path is the entry's path or
+  below it, compared by whole segments. So `https://cdn.example.com` allows everything on that
+  host but not `https://cdn.example.com.evil.example/`, and `https://cdn.example.com/v1` allows
+  `/v1/lib.js` but not `/v1-other/lib.js`. Other URLs are assigned as plain strings, which only
+  an enforcing page rejects.
 
 Both names can be changed with defines of the `j2cl-maven-plugin`:
 
