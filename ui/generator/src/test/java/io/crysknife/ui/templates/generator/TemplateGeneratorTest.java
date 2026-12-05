@@ -399,6 +399,61 @@ public class TemplateGeneratorTest {
     assertTrue(result.toString(), result.hasError("missing"));
   }
 
+  /**
+   * Two fields for one template element: the second replacement finds the element already gone,
+   * so its bean would silently never reach the DOM.
+   */
+  @Test
+  public void twoDataFieldsForOneElementAreReported() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><span data-field='label'>x</span></div>"),
+        "@Inject @DataField @Named(\"span\") HTMLElement label;\n"
+            + "@Inject @DataField(\"label\") @Named(\"span\") HTMLElement other;"));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("same template element"));
+    assertTrue(result.toString(), result.hasError("label") && result.hasError("other"));
+  }
+
+  /** One element reached by its data-field from one field and by its id from another. */
+  @Test
+  public void dataFieldAndIdOfOneElementAreReported() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><span data-field='label' id='caption'>x</span></div>"),
+        "@Inject @DataField @Named(\"span\") HTMLElement label;\n"
+            + "@Inject @DataField @Named(\"span\") HTMLElement caption;"));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("same template element"));
+  }
+
+  /** A private field of a superclass and a field of the bean with the same name. */
+  @Test
+  public void inheritedDataFieldForTheSameElementIsReported() {
+    String base = IMPORTS + "public abstract class Base {\n"
+        + "  @Inject @DataField @Named(\"span\") private HTMLElement label;\n"
+        + "}\n";
+    String source = IMPORTS + "@Singleton " + inline(
+        "<div data-field='root'><span data-field='label'>x</span></div>") + "\n"
+        + "public class Page extends Base implements IsElement<HTMLDivElement> {\n"
+        + "  @Inject @DataField HTMLDivElement root;\n"
+        + "  @Inject @DataField @Named(\"span\") HTMLElement label;\n"
+        + "  @Override public HTMLDivElement getElement() { return root; }\n"
+        + "}\n";
+    TemplateTestCompiler.Result result =
+        TemplateTestCompiler.compile(Map.of("App", APP, "Base", base, "Page", source));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("same template element"));
+  }
+
+  /** Same data-field on two elements, but the fields name different ones through their ids. */
+  @Test
+  public void fieldsForDifferentElementsCompile() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><span id='a'>1</span><span id='b'>2</span></div>"),
+        "@Inject @DataField @Named(\"span\") HTMLElement a;\n"
+            + "@Inject @DataField @Named(\"span\") HTMLElement b;"));
+    assertTrue(result.toString(), result.success);
+  }
+
   // ------------------------------------------------------------------ event handlers
 
   private static final String BUTTON =

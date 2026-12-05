@@ -85,6 +85,7 @@ public class DataFieldGenerator {
     List<DataElementInfo> discoverDataFields(TypeElement type, TemplateSelector templateSelector,
                                               org.jsoup.nodes.Element root) {
         List<DataElementInfo> dataElements = new ArrayList<>();
+        Map<org.jsoup.nodes.Element, VariableElement> targets = new java.util.IdentityHashMap<>();
 
         dataFieldsOf(type).forEach(field -> {
                     if (field.getModifiers().contains(Modifier.STATIC)) {
@@ -103,6 +104,7 @@ public class DataFieldGenerator {
 
                     String selector = getSelector(field);
                     verifySelector(selector, field, templateSelector, root);
+                    verifyOwnElement(selector, field, templateSelector, root, targets);
 
                     String typeName = MoreTypes.asTypeElement(field.asType()).getQualifiedName().toString();
                     if (kind == DataElementInfo.Kind.HTMLElement) {
@@ -253,6 +255,35 @@ public class DataFieldGenerator {
                     "Found %d matching elements in %s using \"[data-field=%s]\" as selector. Only the first will be used.",
                     elements.size(), templateSelector, selector);
         }
+    }
+
+    /**
+     * Each template element belongs to one field. With two, the first replacement takes the
+     * element out of the template, and the bean of the second field never reaches the DOM.
+     */
+    private void verifyOwnElement(String selector, VariableElement field,
+                                  TemplateSelector templateSelector, org.jsoup.nodes.Element root,
+                                  Map<org.jsoup.nodes.Element, VariableElement> targets) {
+        org.jsoup.nodes.Element target = templateElement(root, selector);
+        VariableElement owner = targets.putIfAbsent(target, field);
+        if (owner != null) {
+            throw messages.abort(field,
+                    "@%s fields %s.%s and %s.%s refer to the same template element <%s> of %s; "
+                            + "give each field an element of its own",
+                    DataField.class.getSimpleName(), owner.getEnclosingElement().getSimpleName(),
+                    owner.getSimpleName(), field.getEnclosingElement().getSimpleName(),
+                    field.getSimpleName(), target.tagName(), templateSelector);
+        }
+    }
+
+    /** As at run time: the first element with the data-field, else the first with the id. */
+    private static org.jsoup.nodes.Element templateElement(org.jsoup.nodes.Element root,
+                                                           String selector) {
+        Elements byDataField = root.getElementsByAttributeValue("data-field", selector);
+        if (!byDataField.isEmpty()) {
+            return byDataField.first();
+        }
+        return root.getElementsByAttributeValue("id", selector).first();
     }
 
     private String getSelector(Element element) {
