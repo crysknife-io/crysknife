@@ -1212,6 +1212,7 @@ The bean's element takes the place of the template element:
 
 * with `@DataField(strategy = ConflictStrategy.USE_TEMPLATE)` (the default) it gets every attribute of the template element, overwriting its own;
 * with `ConflictStrategy.USE_BEAN` it keeps its own attributes and only gets the ones it lacks;
+* `class` is the exception under both strategies: the classes of the template element are added to the bean's own, so a component keeps the classes it styles itself with (for example a PatternFly component's) and the template can add layout classes;
 * in both cases the children of the template element are moved into the bean's element only if that element is empty. A nested component keeps its own markup; placeholder text in the outer template is dropped.
 
 ##### The root element

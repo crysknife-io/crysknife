@@ -88,8 +88,9 @@ public final class TemplateUtil {
 
   /**
    * {@link io.crysknife.ui.templates.client.annotation.ConflictStrategy#USE_TEMPLATE}: the bean's
-   * element takes the place of the template element and gets its attributes; the template
-   * element's children are moved into the bean's element only if that one is empty.
+   * element takes the place of the template element and gets its attributes, except that the
+   * classes of both are merged; the template element's children are moved into the bean's element
+   * only if that one is empty.
    */
   public static void replaceElement(Element oldElement, Element newElement) {
     if (newElement == null) {
@@ -101,7 +102,11 @@ public final class TemplateUtil {
     }
     oldElement.parentNode.replaceChild(newElement, oldElement);
     for (String name : attributeNames(oldElement)) {
-      newElement.setAttribute(name, oldElement.getAttribute(name));
+      if (name.equals("class")) {
+        mergeClasses(oldElement, newElement);
+      } else {
+        newElement.setAttribute(name, oldElement.getAttribute(name));
+      }
     }
     moveChildrenIfEmpty(oldElement, newElement);
   }
@@ -109,7 +114,7 @@ public final class TemplateUtil {
   /**
    * {@link io.crysknife.ui.templates.client.annotation.ConflictStrategy#USE_BEAN}: like
    * {@link #replaceElement(Element, Element)}, but attributes the bean's element already has are
-   * kept.
+   * kept; classes are merged here too.
    */
   public static void replaceElementUseBean(Element oldElement, Element newElement) {
     if (newElement == null) {
@@ -121,11 +126,26 @@ public final class TemplateUtil {
     }
     oldElement.parentNode.replaceChild(newElement, oldElement);
     for (String name : attributeNames(oldElement)) {
-      if (!newElement.hasAttribute(name)) {
+      if (name.equals("class")) {
+        mergeClasses(oldElement, newElement);
+      } else if (!newElement.hasAttribute(name)) {
         newElement.setAttribute(name, oldElement.getAttribute(name));
       }
     }
     moveChildrenIfEmpty(oldElement, newElement);
+  }
+
+  /**
+   * Adds the template element's classes to the bean's element: a component keeps the classes it
+   * styles itself with (for example a PatternFly component's), and the template adds its own.
+   */
+  private static void mergeClasses(Element oldElement, Element newElement) {
+    String classes = oldElement.getAttribute("class");
+    for (String name : classes.trim().split("\\s+")) {
+      if (!name.isEmpty()) {
+        newElement.classList.add(name);
+      }
+    }
   }
 
   private static List<String> attributeNames(Element element) {

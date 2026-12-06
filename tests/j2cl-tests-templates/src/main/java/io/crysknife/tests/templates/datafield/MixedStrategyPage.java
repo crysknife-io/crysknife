@@ -47,12 +47,14 @@ public class MixedStrategyPage implements IsElement<HTMLDivElement> {
   private static HTMLDivElement createEmptyDiv() {
     HTMLDivElement div = (HTMLDivElement) DomGlobal.document.createElement("div");
     div.id = "bean-empty-div";
+    div.className = "bean-empty-class";
     return div;
   }
 
   private static HTMLDivElement createDivWithId() {
     HTMLDivElement div = (HTMLDivElement) DomGlobal.document.createElement("div");
     div.id = "bean-template-wins";
+    div.className = "bean-wins-class tpl-wins-class";
     div.textContent = "Bean text";
     return div;
   }

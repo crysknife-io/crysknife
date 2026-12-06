@@ -319,6 +319,20 @@ public class TemplateIntegrationTest {
             "USE_TEMPLATE field should have template id, not bean id");
     }
 
+    /** Under both strategies the bean's classes and the template's are merged, without repeats. */
+    @Test
+    void testClassesOfBeanAndTemplateAreMerged() {
+        navigateToHash("MixedStrategy");
+        waitForElement("mixed-strategy-page");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> !d.findElements(By.id("bean-empty-div")).isEmpty());
+
+        assertEquals("bean-wins-class tpl-wins-class", js(
+            "return document.querySelector('[data-field=templateWins]').className"));
+        assertEquals("bean-empty-class tpl-class", js(
+            "return document.querySelector('[data-field=beanEmpty]').className"));
+    }
+
     // ==================== EventHandler ====================
 
     @Test
