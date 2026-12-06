@@ -52,6 +52,7 @@ import com.github.javaparser.ast.expr.AssignExpr;
 import com.github.javaparser.ast.expr.CastExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
+import com.github.javaparser.ast.expr.NullLiteralExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.github.javaparser.ast.expr.UnaryExpr;
@@ -289,6 +290,7 @@ public class NavigationGraphGenerator {
         generatePageHiding(page, pageName, anonymousClassBody);
         generatePageHidden(page, pageName, anonymousClassBody);
 
+        appendDeniedRedirectMethod(page, anonymousClassBody);
         appendPageShowingMethod(page, pageName, anonymousClassBody);
         appendPageShownMethod(page, pageName, anonymousClassBody);
         appendPageUpdateMethod(page, pageName, anonymousClassBody);
@@ -421,8 +423,6 @@ public class NavigationGraphGenerator {
         method.addParameter(HistoryToken.class.getSimpleName(), "state");
         method.addParameter(NavigationControl.class.getSimpleName(), "control");
 
-        generateSecurityGuard(page, method);
-
         ObjectCreationExpr mapCreationExpr = new ObjectCreationExpr()
                 .setType(new ClassOrInterfaceType().setName(HashMap.class.getSimpleName()));
 
@@ -455,72 +455,53 @@ public class NavigationGraphGenerator {
         anonymousClassBody.add(method);
     }
 
-    private void generateSecurityGuard(TypeElement page, MethodDeclaration method) {
+    /**
+     * The security check of a page with {@code @DenyAll} or {@code @RolesAllowed}: the page role to
+     * show instead, or null. Navigation asks before it creates the page or hides the current one.
+     */
+    private void appendDeniedRedirectMethod(TypeElement page,
+                                            NodeList<BodyDeclaration<?>> anonymousClassBody) {
         DenyAll denyAll = page.getAnnotation(DenyAll.class);
         PermitAll permitAll = page.getAnnotation(PermitAll.class);
         RolesAllowed rolesAllowed = page.getAnnotation(RolesAllowed.class);
-
-        if (denyAll == null && rolesAllowed == null) {
+        if ((denyAll == null && rolesAllowed == null) || permitAll != null) {
             return;
         }
 
-        if (permitAll != null) {
-            return;
-        }
+        MethodDeclaration method = new MethodDeclaration();
+        method.setModifiers(Modifier.Keyword.PUBLIC);
+        method.setName("deniedRedirect");
+        method.setType("Class<? extends io.crysknife.ui.navigation.client.UniquePageRole>");
+        BlockStmt body = method.getBody().get();
 
-        method.getBody().ifPresent(body -> {
+        if (denyAll != null) {
+            body.addStatement(new ReturnStmt(new NameExpr("SecurityError.class")));
+        } else {
             // SecurityContext _secCtx = (SecurityContext) beanManager.lookupBean(SecurityContext.class).getInstance();
-            CastExpr castExpr = new CastExpr(
-                    new ClassOrInterfaceType().setName("SecurityContext"),
-                    new MethodCallExpr(
-                            new MethodCallExpr(new NameExpr("beanManager"), "lookupBean")
-                                    .addArgument("SecurityContext.class"),
-                            "getInstance"));
-            body.addAndGetStatement(new AssignExpr()
+            body.addStatement(new AssignExpr()
                     .setTarget(new VariableDeclarationExpr(
                             new ClassOrInterfaceType().setName("SecurityContext"), "_secCtx"))
-                    .setValue(castExpr));
+                    .setValue(new CastExpr(new ClassOrInterfaceType().setName("SecurityContext"),
+                            new MethodCallExpr(new MethodCallExpr(new NameExpr("beanManager"), "lookupBean")
+                                    .addArgument("SecurityContext.class"), "getInstance"))));
 
-            if (denyAll != null) {
-                // @DenyAll: always redirect to SecurityError
-                body.addAndGetStatement(
-                        new MethodCallExpr(new NameExpr("control"), "redirectToRole")
-                                .addArgument("SecurityError.class"));
-                body.addAndGetStatement(new ReturnStmt());
-            } else {
-                // @RolesAllowed: check login, then check roles
-                String[] roles = rolesAllowed.value();
+            // if (!_secCtx.isLoggedIn()) return LoginPage.class;
+            body.addStatement(new IfStmt(
+                    new UnaryExpr(new MethodCallExpr(new NameExpr("_secCtx"), "isLoggedIn"),
+                            UnaryExpr.Operator.LOGICAL_COMPLEMENT),
+                    new ReturnStmt(new NameExpr("LoginPage.class")), null));
 
-                // if (!_secCtx.isLoggedIn()) { control.redirectToRole(LoginPage.class); return; }
-                BlockStmt loginBlock = new BlockStmt();
-                loginBlock.addStatement(
-                        new MethodCallExpr(new NameExpr("control"), "redirectToRole")
-                                .addArgument("LoginPage.class"));
-                loginBlock.addStatement(new ReturnStmt());
-
-                body.addAndGetStatement(new IfStmt(
-                        new UnaryExpr(
-                                new MethodCallExpr(new NameExpr("_secCtx"), "isLoggedIn"),
-                                UnaryExpr.Operator.LOGICAL_COMPLEMENT),
-                        loginBlock, null));
-
-                // if (!_secCtx.isUserInAllRoles("role1", "role2")) { control.redirectToRole(SecurityError.class); return; }
-                MethodCallExpr rolesCheck = new MethodCallExpr(new NameExpr("_secCtx"), "isUserInAllRoles");
-                for (String role : roles) {
-                    rolesCheck.addArgument(new StringLiteralExpr(role));
-                }
-
-                BlockStmt rolesBlock = new BlockStmt();
-                rolesBlock.addStatement(
-                        new MethodCallExpr(new NameExpr("control"), "redirectToRole")
-                                .addArgument("SecurityError.class"));
-                rolesBlock.addStatement(new ReturnStmt());
-
-                body.addAndGetStatement(new IfStmt(
-                        new UnaryExpr(rolesCheck, UnaryExpr.Operator.LOGICAL_COMPLEMENT),
-                        rolesBlock, null));
+            // if (!_secCtx.isUserInAllRoles("role1", "role2")) return SecurityError.class;
+            MethodCallExpr rolesCheck = new MethodCallExpr(new NameExpr("_secCtx"), "isUserInAllRoles");
+            for (String role : rolesAllowed.value()) {
+                rolesCheck.addArgument(new StringLiteralExpr(role));
             }
-        });
+            body.addStatement(new IfStmt(
+                    new UnaryExpr(rolesCheck, UnaryExpr.Operator.LOGICAL_COMPLEMENT),
+                    new ReturnStmt(new NameExpr("SecurityError.class")), null));
+        }
+        body.addStatement(new ReturnStmt(new NullLiteralExpr()));
+        anonymousClassBody.add(method);
     }
 
     private void appendPageShownMethod(TypeElement page, String pageName,

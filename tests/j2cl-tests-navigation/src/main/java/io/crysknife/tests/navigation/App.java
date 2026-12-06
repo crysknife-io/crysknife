@@ -20,6 +20,10 @@ import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLElement;
 import io.crysknife.annotation.Application;
 import io.crysknife.ui.navigation.client.Navigation;
+import io.crysknife.ui.security.SecurityContext;
+import io.crysknife.ui.security.UserImpl;
+import jsinterop.annotations.JsFunction;
+import jsinterop.base.Js;
 import org.treblereel.j2cl.processors.annotations.GWT3EntryPoint;
 
 @Application
@@ -27,6 +31,14 @@ public class App {
 
   @Inject
   private Navigation navigation;
+
+  @Inject
+  private SecurityContext securityContext;
+
+  @JsFunction
+  interface SignIn {
+    void as(String role);
+  }
 
   @GWT3EntryPoint
   public void onModuleLoad() {
@@ -43,5 +55,8 @@ public class App {
     if (reinitBtn != null) {
       reinitBtn.addEventListener("click", evt -> navigation.setNavigationContainer(container));
     }
+    // lets a test sign in with a role, or sign out with null
+    Js.asPropertyMap(DomGlobal.window).set("__signIn", (SignIn) role -> securityContext
+        .setUser(role == null ? null : new UserImpl("alice", role)));
   }
 }

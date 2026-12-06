@@ -737,6 +737,66 @@ public class NavigationIntegrationTest {
 
     // --- helpers ---
 
+    // --- Security guard ---
+
+    private String log() {
+        return driver.findElement(By.id("log")).getText();
+    }
+
+    /**
+     * A user who may not see a page is redirected before the page is created, and the page shown
+     * before is hidden once, not again on the next navigation.
+     */
+    @Test
+    void testDeniedPageIsNotCreatedAndPreviousPageHiddenOnce() {
+        clickElement("go-to-a-btn");
+        waitForElement("page-a");
+
+        navigateToHash("Secured");
+        waitForElement("sign-in-page");
+        assertEquals(0, countOccurrences(log(), "[Secured] created"), log());
+
+        navigateToHash("HomePage");
+        waitForElement("home-page");
+        assertEquals(1, countOccurrences(log(), "[PageA] @PageHiding"), log());
+        assertEquals(1, countOccurrences(log(), "[PageA] @PageHidden"), log());
+    }
+
+    @Test
+    void testUserWithoutRoleGetsSecurityError() {
+        ((JavascriptExecutor) driver).executeScript("window.__signIn('user')");
+        navigateToHash("Secured");
+        waitForElement("denied-page");
+        assertEquals(0, countOccurrences(log(), "[Secured] created"), log());
+    }
+
+    @Test
+    void testUserWithRoleSeesPage() {
+        ((JavascriptExecutor) driver).executeScript("window.__signIn('admin')");
+        navigateToHash("Secured");
+        waitForElement("secured-page");
+        assertEquals(1, countOccurrences(log(), "[Secured] created"), log());
+
+        navigateToHash("HomePage");
+        waitForElement("home-page");
+        assertEquals(1, countOccurrences(log(), "[Secured] destroyed"), log());
+    }
+
+    /** A state value that fails to parse must not leave the hidden page as the current one. */
+    @Test
+    void testInvalidPageStatePreviousPageHiddenOnce() {
+        clickElement("go-to-a-btn");
+        waitForElement("page-a");
+
+        navigateToHash("PageC?count=abc");
+        waitForElement("home-page");
+        clickElement("go-to-a-btn");
+        waitForElement("page-a");
+        navigateToHash("HomePage");
+        waitForElement("home-page");
+        assertEquals(2, countOccurrences(log(), "[PageA] @PageHidden"), log());
+    }
+
     private void clickElement(String id) {
         new WebDriverWait(driver, Duration.ofSeconds(10))
             .until(ExpectedConditions.elementToBeClickable(By.id(id)));

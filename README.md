@@ -1551,6 +1551,8 @@ When a user navigates to a protected page:
 2. If logged in but missing required roles → redirects to the page with `SecurityError` role
 3. `@DenyAll` → always redirects to `SecurityError`, regardless of authentication
 
+The check runs before anything else: the protected page is not created (no `@PostConstruct`), and the page shown so far stays until the redirect target replaces it.
+
 Pages without security annotations (or with `@PermitAll`) are accessible to everyone.
 
 #### 3.4.7.3. LoginPage and SecurityError Roles

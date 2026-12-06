@@ -385,12 +385,22 @@ public class Navigation {
                         locked = false;
                     }
                     handleQueuedRequests(request, fireEvent);
-                }, () -> locked = false);
+                }, () -> {
+                    locked = false;
+                    abandon(request, page);
+                });
 
                 try {
                     locked = true;
-                    hideCurrentPage(page, new NavigationControl(Navigation.this,
-                            () -> request.pageNode.pageShowing(page, request.state, showControl)));
+                    hideCurrentPage(page, new NavigationControl(Navigation.this, () -> {
+                        try {
+                            request.pageNode.pageShowing(page, request.state, showControl);
+                        } catch (RuntimeException e) {
+                            // for example a @PageState value that does not parse
+                            abandon(request, page);
+                            throw e;
+                        }
+                    }));
                 } finally {
                     locked = false;
                 }
@@ -405,6 +415,17 @@ public class Navigation {
                 control.proceed();
             }
         }
+    }
+
+    /**
+     * A page that is not shown after all, once the current page is hidden and destroyed: there is
+     * no current page any more, and the page that was to be shown is destroyed.
+     */
+    private <P> void abandon(Request<P> request, P page) {
+        setCurrentNode(null);
+        currentPage = null;
+        currentElements = null;
+        request.pageNode.destroy(page);
     }
 
     private boolean sameElements(HTMLElement navigationContainer, JsArray<HTMLElement> elements) {
@@ -434,6 +455,12 @@ public class Navigation {
      * Call navigation and page related lifecycle methods.
      */
     private <P> void maybeShowPage(Request<P> request, boolean fireEvent) {
+        Class<? extends UniquePageRole> denied = request.pageNode.deniedRedirect();
+        if (denied != null) {
+            // before the page is created and the current one hidden: nothing to undo
+            navigate(navGraph.getPageByRole(denied));
+            return;
+        }
         request.pageNode.produceContent(page -> {
             if (page == null) {
                 throw new NullPointerException("Target page " + request.pageNode + " is null");
