@@ -292,6 +292,8 @@ public class MyBean {
 
 When the injection point type is a parameterized interface or abstract class, the type arguments take part in resolution, for fields and constructor parameters alike. A bean matches if it is assignable to the parameterized type; a generic bean class (e.g. `AnyStore<T> implements Store<T>`) matches any type argument. Type variables of a generic superclass are resolved from the bean that inherits the injection point.
 
+An injection point whose type is itself a type variable (`@Inject T box;` in `Base<T>`, or a constructor parameter `T box`) is a definition error, as in CDI: the build fails with an error at that field or parameter, even if every subclass gives `T` a concrete type. A type variable as a type argument (`Store<T>`) is allowed and resolved as described above.
+
 ```java
 public interface Store<T> {}
 

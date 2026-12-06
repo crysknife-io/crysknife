@@ -39,6 +39,7 @@ import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ExecutableType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
@@ -239,13 +240,20 @@ public class BeanProcessorTask implements Task {
 
   private void processTypes() {
     List<String> errors = new ArrayList<>();
+    Set<VariableElement> typeVariablePoints = new HashSet<>();
     iocContext.getBeans().forEach((type, definition) -> {
       Set<InjectableVariableDefinition> dependencies = new HashSet<>();
       dependencies.addAll(definition.getFields());
       dependencies.addAll(definition.getConstructorParams());
 
       for (InjectableVariableDefinition point : dependencies) {
-        checkIfGeneric(point.getVariableElement());
+        // CDI: an injection point whose type is a type variable is a definition error
+        if (point.getVariableElement().asType().getKind() == TypeKind.TYPEVAR) {
+          if (typeVariablePoints.add(point.getVariableElement())) {
+            errors.add(reportTypeVariableError(point));
+          }
+          continue;
+        }
 
         TypeMirror beanTypeMirror = types.erasure(point.getVariableElement().asType());
         TypeElement beanTypeElement = MoreTypes.asTypeElement(beanTypeMirror);
@@ -355,18 +363,29 @@ public class BeanProcessorTask implements Task {
           candidates.stream().map(bean -> bean.getType().toString()).sorted()
               .collect(Collectors.joining(", ")));
     }
-    Element enclosing = element.getEnclosingElement();
-    String location = enclosing.getKind() == ElementKind.CONSTRUCTOR
-        ? String.format("parameter %s of constructor %s", element.getSimpleName(),
-            enclosing.getEnclosingElement())
-        : String.format("%s.%s", enclosing, element.getSimpleName());
-    message = String.format("%s at injection point %s", message, location);
+    message = String.format("%s at injection point %s", message, location(element));
     iocContext.getGenerationContext().getProcessingEnvironment().getMessager()
         .printMessage(Diagnostic.Kind.ERROR, message, element);
     return message;
   }
 
-  private void checkIfGeneric(VariableElement variableElement) {}
+  private String reportTypeVariableError(InjectableVariableDefinition point) {
+    VariableElement element = point.getVariableElement();
+    String message = String.format(
+        "Injection point %s has the type variable %s as its type, which is not allowed",
+        location(element), element.asType());
+    iocContext.getGenerationContext().getProcessingEnvironment().getMessager()
+        .printMessage(Diagnostic.Kind.ERROR, message, element);
+    return message;
+  }
+
+  private static String location(VariableElement element) {
+    Element enclosing = element.getEnclosingElement();
+    return enclosing.getKind() == ElementKind.CONSTRUCTOR
+        ? String.format("parameter %s of constructor %s", element.getSimpleName(),
+            enclosing.getEnclosingElement())
+        : String.format("%s.%s", enclosing, element.getSimpleName());
+  }
 
   private Set<TypeElement> findClasspathAndRoundBeansAnnotatedWithScopeAnnotations() {
     return Stream.of(scoped.stream().map(sc -> {
