@@ -226,15 +226,16 @@ public class DataFieldGenerator {
                                    TemplateSelector templateSelector, org.jsoup.nodes.Element root) {
         Set<String> tags = Elemental2TagMapping.HTML_ELEMENTS.get(htmlType);
         if (!tags.isEmpty()) {
-            Elements elements = root.getElementsByAttributeValue("data-field", selector);
-            if (!elements.isEmpty()) {
-                String tagName = elements.get(0).tagName().toLowerCase();
+            // the element the field gets at run time: by data-field, else by id
+            org.jsoup.nodes.Element target = templateElement(root, selector);
+            if (target != null) {
+                String tagName = target.tagName().toLowerCase();
                 if (!tags.contains(tagName)) {
                     String fieldOrMethod = element instanceof VariableElement ? "field" : "method";
                     String expected = tags.size() == 1 ? QUOTE + tags.iterator().next() + QUOTE
                             : "one of " + tags.stream().map(t -> QUOTE + t + QUOTE).collect(joining(", "));
                     throw messages.abort(element,
-                            "The %s maps to the wrong HTML element: Expected %s, but found \"%s\" in %s using \"[data-field=%s]\" as selector.",
+                            "The %s maps to the wrong HTML element: Expected %s, but found \"%s\" in %s using \"%s\" (data-field or id) as selector.",
                             fieldOrMethod, expected, tagName, templateSelector, selector);
                 }
             }

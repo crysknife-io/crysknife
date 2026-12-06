@@ -1157,7 +1157,7 @@ Now that we know how to create a @Templated bean and an HTML template, we can st
 
 In order to substitute elements into the template DOM you must annotate fields in your templated bean with @DataField and mark the HTML template element with a correspondingly named data-field or id attribute. All replacements happen while the component is being constructed; thus, fields annotated with @DataField must either be @Injected or manually initialized when the templated bean is instantiated. A @DataField field that is `null` at that point receives the template element itself.
 
-Names are compared as plain strings, so any value works (`data-field="1st"`, `data-field="a.b"`). The first element with a matching data-field is used, then the first with a matching id; a name that matches several elements is reported as a warning, a name that matches none fails the build. Each template element belongs to one @DataField: two fields that end up at the same element (the same name twice, also through a superclass, or one field by the data-field and another by the id of that element) fail the build. All template elements are located before any of them is replaced, so a data field of the outer template is never taken from the markup of a nested component, even if that component uses the same data-field names.
+Names are compared as plain strings, so any value works (`data-field="1st"`, `data-field="a.b"`). The first element with a matching data-field is used, then the first with a matching id; a name that matches several elements is reported as a warning, a name that matches none fails the build. The type of a field must fit the tag of its element (an `HTMLInputElement` field needs an `<input>`), whether the element is matched by data-field or by id. Each template element belongs to one @DataField: two fields that end up at the same element (the same name twice, also through a superclass, or one field by the data-field and another by the id of that element) fail the build. All template elements are located before any of them is replaced, so a data field of the outer template is never taken from the markup of a nested component, even if that component uses the same data-field names.
 
 ```java
 /*
@@ -1216,7 +1216,7 @@ The bean's element takes the place of the template element:
 
 ##### The root element
 
-If the templated bean implements `getElement()`, its result is the root of the component, usually a `@DataField` bound to the template's root. Otherwise the root is created from the template's root tag (a `<form>` template gives an `HTMLFormElement`), and the tag must fit the type argument of `IsElement<E>`, or the build fails. Table parts (`<tr>`, `<td>`, `<tbody>`, ...) can be template roots too.
+If the templated bean implements `getElement()`, its result is the root of the component, usually a `@DataField` bound to the template's root. Otherwise the root is created from the template's root tag (a `<form>` template gives an `HTMLFormElement`), and the tag must fit the type argument of `IsElement<E>`, or the build fails. `IsElement<E>` may also come from a superclass, `E` included (`class Page extends Base<HTMLDivElement>`); a bean that leaves `E` a type variable is not checked. Table parts (`<tr>`, `<td>`, `<tbody>`, ...) can be template roots too.
 
 #### 3.3.4.3. Event handlers
 

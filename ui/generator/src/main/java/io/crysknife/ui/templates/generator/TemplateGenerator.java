@@ -134,7 +134,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
     private void setAndInitTemplate(ClassMetaInfo classMetaInfo, BeanDefinition beanDefinition,
                                     TemplateDefinition templateDefinition) {
         TypeElement type = MoreTypes.asTypeElement(beanDefinition.getType());
-        String isElementTypeParameter = templateParser.getIsElementTypeParameter(type.getInterfaces());
+        String isElementTypeParameter = templateParser.getIsElementTypeParameter(type.asType());
         Templated templated = type.getAnnotation(Templated.class);
 
         TemplateContext context = new TemplateContext(TypeSimplifier.packageNameOf(type),

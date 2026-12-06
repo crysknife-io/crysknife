@@ -25,8 +25,9 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import javax.lang.model.element.TypeElement;
-import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.Types;
 
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
@@ -237,21 +238,30 @@ public class TemplateParser {
         owner.outputSettings().prettyPrint(false);
     }
 
-    String getIsElementTypeParameter(List<? extends TypeMirror> interfaces) {
-        String typeParam = HTMLElement.class.getCanonicalName();
-        for (TypeMirror interfaceMirror : interfaces) {
-            if (MoreTypes.isTypeOf(IsElement.class, interfaceMirror)) {
-                DeclaredType interfaceDeclaration = MoreTypes.asDeclared(interfaceMirror);
-                List<? extends TypeMirror> typeArguments = interfaceDeclaration.getTypeArguments();
-                if (!typeArguments.isEmpty()) {
-                    TypeElement typeArgument =
-                            (TypeElement) iocContext.getGenerationContext().getProcessingEnvironment()
-                                    .getTypeUtils().asElement(typeArguments.get(0));
-                    return typeArgument.getQualifiedName().toString();
-                }
+    /**
+     * The element type {@code E} of the bean's {@code IsElement<E>}, found through superclasses and
+     * superinterfaces with their type arguments applied. {@code HTMLElement}, which every root tag
+     * fits, if the bean does not resolve it to a class (it is still a type variable).
+     */
+    String getIsElementTypeParameter(TypeMirror type) {
+        Types types = iocContext.getGenerationContext().getProcessingEnvironment().getTypeUtils();
+        java.util.Deque<TypeMirror> pending = new java.util.ArrayDeque<>(List.of(type));
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        while (!pending.isEmpty()) {
+            TypeMirror current = pending.poll();
+            if (!seen.add(current.toString())) {
+                continue;
             }
+            if (current.getKind() == TypeKind.DECLARED && MoreTypes.isTypeOf(IsElement.class, current)) {
+                List<? extends TypeMirror> arguments = MoreTypes.asDeclared(current).getTypeArguments();
+                if (!arguments.isEmpty() && arguments.get(0).getKind() == TypeKind.DECLARED) {
+                    return MoreTypes.asTypeElement(arguments.get(0)).getQualifiedName().toString();
+                }
+                return HTMLElement.class.getCanonicalName();
+            }
+            pending.addAll(types.directSupertypes(current));
         }
-        return typeParam;
+        return HTMLElement.class.getCanonicalName();
     }
 
     private org.jsoup.nodes.Element getRoot(Document document, String selector) {

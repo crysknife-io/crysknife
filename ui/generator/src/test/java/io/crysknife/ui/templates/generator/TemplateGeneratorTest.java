@@ -295,6 +295,45 @@ public class TemplateGeneratorTest {
     assertTrue(result.toString(), result.hasError("names no fragment"));
   }
 
+  /** The element type of a field is checked whether the field is matched by data-field or id. */
+  @Test
+  public void wrongElementMatchedByIdIsReported() {
+    TemplateTestCompiler.Result result = compile(page(
+        inline("<div data-field='root'><span id='box'>x</span></div>"),
+        "@Inject @DataField HTMLInputElement box;"));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("wrong HTML element"));
+  }
+
+  /** IsElement<E> declared by a superclass, directly or through a type variable, is checked. */
+  @Test
+  public void generatedRootMustMatchInheritedIsElementType() {
+    String base = IMPORTS + "public abstract class Base implements IsElement<HTMLDivElement> {}\n";
+    String source = IMPORTS + "@Singleton " + inline("<form><input></form>") + "\n"
+        + "public class Page extends Base {}\n";
+    TemplateTestCompiler.Result result =
+        TemplateTestCompiler.compile(Map.of("App", APP, "Base", base, "Page", source));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("does not match IsElement<elemental2.dom.HTMLDivElement>"));
+
+    base = IMPORTS + "public abstract class Base<E extends HTMLElement> implements IsElement<E> {}\n";
+    source = IMPORTS + "@Singleton " + inline("<form><input></form>") + "\n"
+        + "public class Page extends Base<HTMLDivElement> {}\n";
+    result = TemplateTestCompiler.compile(Map.of("App", APP, "Base", base, "Page", source));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("does not match IsElement<elemental2.dom.HTMLDivElement>"));
+  }
+
+  /** A bean that is still generic in its element type is not checked, and does not crash. */
+  @Test
+  public void genericIsElementTypeIsNotChecked() {
+    String source = IMPORTS + "@Singleton " + inline("<form><input></form>") + "\n"
+        + "public class Page<E extends HTMLElement> implements IsElement<E> {}\n";
+    TemplateTestCompiler.Result result = compile(source);
+    assertFalse(result.toString(), result.hasError("does not match IsElement"));
+    assertFalse(result.toString(), result.toString().contains("ClassCastException"));
+  }
+
   /** A root created by the generator gets the template's tag, which must fit IsElement<E>. */
   @Test
   public void generatedRootMustMatchIsElementType() {
