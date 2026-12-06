@@ -17,6 +17,7 @@ package io.crysknife.ui.navigation.generator;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.lang.annotation.Annotation;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,6 +83,7 @@ import io.crysknife.ui.navigation.client.annotation.PageHiding;
 import io.crysknife.ui.navigation.client.annotation.PageShowing;
 import io.crysknife.ui.navigation.client.annotation.PageShown;
 import io.crysknife.ui.navigation.client.annotation.PageState;
+import io.crysknife.ui.navigation.client.annotation.PageUpdate;
 import io.crysknife.ui.navigation.client.internal.NavigationControl;
 import io.crysknife.ui.navigation.client.internal.NavigationGraph;
 import io.crysknife.ui.navigation.client.internal.PageNode;
@@ -387,13 +389,10 @@ public class NavigationGraphGenerator {
         method.setName("pageHiding");
         method.setType("void");
 
-        ExecutableElement executableElement = checkMethod(page, PageHiding.class);
-        if (executableElement != null) {
+        if (!callLifecycleMethod(page, PageHiding.class, method, NavigationControl.class)) {
             method.getBody().ifPresent(body -> body.addAndGetStatement(
-                    generationUtils.generateMethodCall(navigationGraph, executableElement)));
+                    new MethodCallExpr(new NameExpr("control"), "proceed")));
         }
-        method.getBody().ifPresent(
-                body -> body.addAndGetStatement(new MethodCallExpr(new NameExpr("control"), "proceed")));
         anonymousClassBody.add(method);
     }
 
@@ -404,11 +403,7 @@ public class NavigationGraphGenerator {
         method.setModifiers(Modifier.Keyword.PUBLIC);
         method.setType("void");
         method.setName("pageHidden");
-        ExecutableElement executableElement = checkMethod(page, PageHidden.class);
-        if (executableElement != null) {
-            method.getBody().ifPresent(body -> body.addAndGetStatement(
-                    generationUtils.generateMethodCall(navigationGraph, executableElement)));
-        }
+        callLifecycleMethod(page, PageHidden.class, method);
         anonymousClassBody.add(method);
     }
 
@@ -445,13 +440,11 @@ public class NavigationGraphGenerator {
 
         generatePageStateInjection(page, method);
 
-        ExecutableElement executableElement = checkMethod(page, PageShowing.class);
-        if (executableElement != null) {
+        if (!callLifecycleMethod(page, PageShowing.class, method, HistoryToken.class,
+                NavigationControl.class)) {
             method.getBody().ifPresent(body -> body.addAndGetStatement(
-                    generationUtils.generateMethodCall(navigationGraph, executableElement)));
+                    new MethodCallExpr(new NameExpr("control"), "proceed")));
         }
-        method.getBody().ifPresent(
-                body -> body.addAndGetStatement(new MethodCallExpr(new NameExpr("control"), "proceed")));
         anonymousClassBody.add(method);
     }
 
@@ -524,11 +517,7 @@ public class NavigationGraphGenerator {
 
         generatePageStateInjection(page, method);
 
-        ExecutableElement executableElement = checkMethod(page, PageShown.class);
-        if (executableElement != null) {
-            method.getBody().ifPresent(body -> body.addAndGetStatement(
-                    generationUtils.generateMethodCall(navigationGraph, executableElement)));
-        }
+        callLifecycleMethod(page, PageShown.class, method, HistoryToken.class);
         anonymousClassBody.add(method);
     }
 
@@ -551,6 +540,7 @@ public class NavigationGraphGenerator {
                         .setValue(mapCreationExpr)));
 
         generatePageStateInjection(page, method);
+        callLifecycleMethod(page, PageUpdate.class, method, HistoryToken.class);
 
         anonymousClassBody.add(method);
     }
@@ -854,8 +844,41 @@ public class NavigationGraphGenerator {
         }
     }
 
+    /**
+     * Adds the call of the page's lifecycle method for {@code annotation}, if it has one, to
+     * {@code method}. Its parameters may be of the {@code allowed} types, in any order: a
+     * {@link HistoryToken} gets {@code state}, a {@link NavigationControl} gets {@code control}.
+     *
+     * @return whether the method takes the NavigationControl, and so proceeds by itself
+     */
+    private boolean callLifecycleMethod(TypeElement page, Class<? extends Annotation> annotation,
+                                        MethodDeclaration method, Class<?>... allowed) {
+        ExecutableElement lifecycle = checkMethod(page, annotation, allowed);
+        if (lifecycle == null) {
+            return false;
+        }
+        boolean takesControl = false;
+        List<com.github.javaparser.ast.expr.Expression> args = new ArrayList<>();
+        for (VariableElement parameter : lifecycle.getParameters()) {
+            if (isType(parameter, NavigationControl.class)) {
+                takesControl = true;
+                args.add(new NameExpr("control"));
+            } else {
+                args.add(new NameExpr("state"));
+            }
+        }
+        method.getBody().ifPresent(body -> body.addAndGetStatement(generationUtils.generateMethodCall(
+                navigationGraph, lifecycle, args.toArray(new com.github.javaparser.ast.expr.Expression[0]))));
+        return takesControl;
+    }
+
+    private static boolean isType(VariableElement parameter, Class<?> type) {
+        return parameter.asType().toString().equals(type.getCanonicalName());
+    }
+
     private ExecutableElement checkMethod(TypeElement pageClass,
-                                          Class<? extends Annotation> annotation) {
+                                          Class<? extends Annotation> annotation,
+                                          Class<?>... allowed) {
         List<ExecutableElement> annotatedMethods = pageClass.getEnclosedElements().stream()
                 .filter(elm -> elm.getKind().equals(ElementKind.METHOD))
                 .map(elm -> MoreElements.asExecutable(elm))
@@ -876,10 +899,19 @@ public class NavigationGraphGenerator {
                         + method.getSimpleName() + " returns " + method.getReturnType());
             }
 
-            if (!method.getParameters().isEmpty()) {
-                throw new UnsupportedOperationException(
-                        "Method " + method.getEnclosingElement() + "." + method.getSimpleName()
-                                + " annotated with " + createAnnotationName(annotation) + " must have no args");
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (VariableElement parameter : method.getParameters()) {
+                boolean ok = java.util.Arrays.stream(allowed).anyMatch(type -> isType(parameter, type));
+                if (!ok || !seen.add(parameter.asType().toString())) {
+                    String expected = allowed.length == 0 ? "no parameters"
+                            : "only parameters of the types " + java.util.Arrays.stream(allowed)
+                                    .map(Class::getSimpleName).collect(Collectors.joining(" and "))
+                                    + ", each at most once";
+                    throw new UnsupportedOperationException(
+                            "Method " + method.getEnclosingElement() + "." + method.getSimpleName()
+                                    + " annotated with " + createAnnotationName(annotation)
+                                    + " may have " + expected);
+                }
             }
 
             return method;

@@ -1364,7 +1364,7 @@ If a role is unique (as is the case with DefaultPage) then it should extend Uniq
 
 ### 3.4.4. Page Lifecycle
 
-ere are four annotations related to page lifecycle events: @PageShowing, @PageShown, @PageHiding, and @PageHidden. These annotations designate methods so a page widget can be notified when it is displayed or hidden:
+There are five annotations related to page lifecycle events: @PageShowing, @PageShown, @PageHiding, @PageHidden and @PageUpdate. These annotations designate methods so a page widget can be notified when it is displayed, hidden, or its state is updated with `Navigation.updateState(...)`:
 
 ```java
 @Page
@@ -1382,6 +1382,17 @@ public class ItemPage implements IsElement {
   // Anything goes...
 }
 ```
+
+A page has at most one method of each kind; it returns `void` and may take these optional parameters, in any order:
+
+| Annotation | Parameters |
+|---|---|
+| `@PageShowing` | `HistoryToken`, `NavigationControl` |
+| `@PageShown`, `@PageUpdate` | `HistoryToken` |
+| `@PageHiding` | `NavigationControl` |
+| `@PageHidden` | none |
+
+The `HistoryToken` is the address the page is shown or updated with, handy for keys not known at compile time. A method that takes the `NavigationControl` decides when navigation goes on: the page is shown (or hidden) only once it calls `control.proceed()`, so it can wait for data or ask the user first. Without that parameter navigation proceeds right after the method returns.
 
 ### 3.4.5. Following a Manual Link
 

@@ -752,6 +752,43 @@ public class NavigationIntegrationTest {
 
     // --- helpers ---
 
+    // --- Lifecycle method parameters, @PageUpdate ---
+
+    @Test
+    void testLifecycleMethodsGetHistoryToken() {
+        navigateToHash("Lifecycle?x=1");
+        waitForElement("lifecycle-page");
+        new WebDriverWait(driver, Duration.ofSeconds(5)).until(
+            d -> log().contains("[Lifecycle] shown [1]"));
+        assertTrue(log().contains("[Lifecycle] showing [1]"), log());
+    }
+
+    @Test
+    void testPageUpdateIsCalled() {
+        navigateToHash("Lifecycle?x=1");
+        waitForElement("lifecycle-page");
+        ((JavascriptExecutor) driver).executeScript("window.__updateState('2')");
+        new WebDriverWait(driver, Duration.ofSeconds(5)).until(
+            d -> log().contains("[Lifecycle] updated [2]"));
+    }
+
+    /** A @PageShowing method that takes the NavigationControl decides when the page is shown. */
+    @Test
+    void testPageShowingWithControlHoldsNavigation() throws InterruptedException {
+        navigateToHash("Lifecycle?x=hold");
+        new WebDriverWait(driver, Duration.ofSeconds(5)).until(
+            d -> log().contains("[Lifecycle] showing [hold]"));
+        Thread.sleep(200);
+        assertEquals(0L, ((JavascriptExecutor) driver).executeScript(
+            "return document.querySelectorAll('#lifecycle-page').length"));
+        ((JavascriptExecutor) driver).executeScript("window.__proceed()");
+        waitForElement("lifecycle-page");
+
+        navigateToHash("HomePage");
+        waitForElement("home-page");
+        assertTrue(log().contains("[Lifecycle] hiding"), log());
+    }
+
     // --- Security guard ---
 
     private String log() {
