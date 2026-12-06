@@ -900,6 +900,85 @@ public class NavigationIntegrationTest {
         waitForElement("home-page");
     }
 
+    // --- Navigation filters ---
+
+    /** A filter redirect happens before the page is created, in place of the URL that was opened. */
+    @Test
+    void testFilterRedirectsBeforePageIsCreated() {
+        js("window.__filterMode('redirect')");
+        navigateToHash("Filtered");
+        waitForElement("page-a");
+        assertEquals("PageA", hash());
+        assertEquals(0, countOccurrences(log(), "[Filtered] created"), log());
+
+        js("history.back()");
+        waitForElement("home-page");
+    }
+
+    /** A filter that cancels keeps the current page and puts its URL back. */
+    @Test
+    void testFilterStayKeepsCurrentPage() {
+        clickElement("go-to-a-btn");
+        waitForElement("page-a");
+        js("window.__filterMode('stay')");
+        navigateToHash("Filtered");
+        new WebDriverWait(driver, Duration.ofSeconds(10)).until(d -> "PageA".equals(hash()));
+        assertNotNull(driver.findElement(By.id("page-a")));
+        assertEquals(0, countOccurrences(log(), "[Filtered] created"), log());
+        assertEquals(0, countOccurrences(log(), "[PageA] @PageHiding"), log());
+    }
+
+    /** Filters are asked in the order of their priority and see the current page. */
+    @Test
+    void testFiltersRunInPriorityOrder() {
+        clickElement("go-to-a-btn");
+        waitForElement("page-a");
+        navigateToHash("Filtered");
+        waitForElement("filtered-page");
+        String log = log();
+        int first = log.indexOf("[Filter] first from PageA");
+        int second = log.indexOf("[Filter] second");
+        assertTrue(first >= 0 && second > first, log);
+    }
+
+    // --- Replacing the history entry ---
+
+    @Test
+    void testReplaceDoesNotAddHistoryEntry() {
+        clickElement("go-to-a-btn");
+        waitForElement("page-a");
+        js("window.__replaceWithB()");
+        waitForElement("page-b");
+        assertTrue(hash().startsWith("PageB"), hash());
+
+        js("history.back()");
+        waitForElement("home-page");
+    }
+
+    /** Going back from the sign-in page must not land on the denied URL, which redirects again. */
+    @Test
+    void testDeniedRedirectReplacesUrl() {
+        navigateToHash("Secured");
+        waitForElement("sign-in-page");
+        js("history.back()");
+        waitForElement("home-page");
+    }
+
+    /** Going back from the page shown for an invalid URL must not land on that URL again. */
+    @Test
+    void testInvalidUrlIsReplaced() {
+        clickElement("go-to-a-btn");
+        waitForElement("page-a");
+        navigateToHash("NoSuchPage");
+        waitForElement("home-page");
+        js("history.back()");
+        waitForElement("page-a");
+    }
+
+    private void js(String script) {
+        ((JavascriptExecutor) driver).executeScript(script);
+    }
+
     private void waitForParamDisplay(String text) {
         new WebDriverWait(driver, Duration.ofSeconds(10))
             .until(d -> d.findElement(By.id("param-display")).getText().contains(text));

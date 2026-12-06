@@ -82,4 +82,20 @@ public final class TransitionTo<P> {
   public void go(final Multimap<String, String> state) {
     navigation.goTo(toPageWidgetType, state);
   }
+
+  /**
+   * Same as {@link #go()}, but the page takes the place of the current entry in the browser history
+   * instead of adding one, so going back skips the page shown now.
+   */
+  public void replace() {
+    replace(ImmutableMultimap.of());
+  }
+
+  /**
+   * Same as {@link #go(Multimap)}, but the page takes the place of the current entry in the browser
+   * history instead of adding one.
+   */
+  public void replace(final Multimap<String, String> state) {
+    navigation.replace(toPageWidgetType, state);
+  }
 }

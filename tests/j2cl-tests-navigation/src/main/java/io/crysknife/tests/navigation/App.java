@@ -21,6 +21,7 @@ import elemental2.dom.HTMLElement;
 import io.crysknife.annotation.Application;
 import io.crysknife.client.internal.collections.Multimap;
 import io.crysknife.ui.navigation.client.Navigation;
+import io.crysknife.ui.navigation.client.TransitionTo;
 import io.crysknife.ui.security.SecurityContext;
 import io.crysknife.ui.security.UserImpl;
 import jsinterop.annotations.JsFunction;
@@ -36,9 +37,17 @@ public class App {
   @Inject
   private SecurityContext securityContext;
 
+  @Inject
+  private TransitionTo<PageB> toPageB;
+
   @JsFunction
   interface SignIn {
     void as(String role);
+  }
+
+  @JsFunction
+  interface Command {
+    void run(String argument);
   }
 
   @JsFunction
@@ -64,6 +73,10 @@ public class App {
     // lets a test sign in with a role, or sign out with null
     Js.asPropertyMap(DomGlobal.window).set("__signIn", (SignIn) role -> securityContext
         .setUser(role == null ? null : new UserImpl("alice", role)));
+    // sets what FirstFilter does with the Filtered page
+    Js.asPropertyMap(DomGlobal.window).set("__filterMode", (Command) mode -> FirstFilter.mode = mode);
+    // opens PageB in place of the current history entry
+    Js.asPropertyMap(DomGlobal.window).set("__replaceWithB", (Command) ignored -> toPageB.replace());
     // lets a test open the item page with a path parameter and, if not null, a query parameter
     Js.asPropertyMap(DomGlobal.window).set("__goToItem", (GoToItem) (id, note) -> {
       Multimap<String, String> state = new Multimap<>();

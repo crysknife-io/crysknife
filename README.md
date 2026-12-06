@@ -1416,6 +1416,18 @@ public class WelcomePage implements IsElement {
 }
 ```
 
+`go()` adds an entry to the browser history. `replace()` puts the page in place of the current entry instead, so the back button skips the page shown now. Use it after a step that should not be visited again, such as a submitted form. `Navigation` offers the same as `replace(Class, Multimap)` and `replaceWithRole(Class)`.
+
+```java
+@Inject TransitionTo<OrderDonePage> done;
+
+void onOrderSubmitted() {
+  done.replace();
+}
+```
+
+When the navigation goes elsewhere on its own, it replaces the entry too. This happens when a security check or a navigation filter redirects a URL the user opened, or when an invalid URL leads to the not-found or default page. Going back then does not land on the URL that redirects again.
+
 ### 3.4.6. Page State (URL Parameters)
 
 Use the `@PageState` annotation to bind fields in a `@Page` bean to URL query parameters. The navigation framework automatically injects values from the hash fragment before `@PageShowing` is called, and re-injects on `@PageUpdate` when the URL changes while staying on the same page.
@@ -1634,6 +1646,39 @@ public @interface IfRole {
 **Why `@IfRole` instead of `@RolesAllowed`?** The Jakarta `@RolesAllowed` annotation can only target `TYPE` and `METHOD`, not `FIELD`. `@IfRole` fills this gap for element-level security in templates.
 
 **Note:** `@IfRole` hides elements via CSS (`display: none`). The element remains in the DOM — this is a UI convenience, not a security boundary. Sensitive data should still be protected server-side.
+
+### 3.4.8. Navigation Filters
+
+A navigation filter decides whether a navigation goes on before the page is created. Every bean that implements `NavigationFilter` takes part. Filters run after the page's own security check, ordered by `priority()` with lower values first (the default is 0):
+
+```java
+@ApplicationScoped
+public class AccessFilter implements NavigationFilter {
+
+  @Inject Session session;
+
+  @Override
+  public Redirect filter(NavigationRequest request) {
+    if (request.getPageType() == AdminPage.class && !session.isAdmin()) {
+      return Redirect.toRole(LoginPage.class);
+    }
+    if (session.isLocked()) {
+      return Redirect.stay();
+    }
+    return null; // go on
+  }
+}
+```
+
+`NavigationRequest` gives the page about to be shown (`getPageName()`, `getPageType()`), its state (`getState()`), and the page shown now (`getCurrentPageName()`, or null on the first navigation).
+
+Returning `null` lets the next filter decide. The first filter that returns a `Redirect` ends the round:
+
+- `Redirect.to(Page.class)` or `Redirect.to(Page.class, state)` goes to another page.
+- `Redirect.toRole(Role.class)` goes to the page with that unique role.
+- `Redirect.stay()` cancels the navigation. The current page stays and is not hidden, and a URL the user opened is changed back to it. If no page is shown yet, nothing is shown.
+
+In every case the requested page is not created and the current page gets no `@PageHiding`. Filters are asked once per navigation, so a redirect target is filtered too: a filter that always redirects ends in a `RedirectLoopException`. To ask the user before leaving a page, use `@PageHiding` with a `NavigationControl` instead (see 3.4.4).
 
 ## 3.5. Internationalization (i18n)
 

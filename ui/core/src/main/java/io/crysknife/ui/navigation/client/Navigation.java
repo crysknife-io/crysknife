@@ -14,9 +14,12 @@
 
 package io.crysknife.ui.navigation.client;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Queue;
 
@@ -30,6 +33,8 @@ import elemental2.dom.EventListener;
 import elemental2.dom.HTMLElement;
 import elemental2.dom.HashChangeEvent;
 import elemental2.dom.Window;
+import io.crysknife.client.ManagedInstance;
+import io.crysknife.client.internal.collections.ImmutableMultimap;
 import io.crysknife.client.internal.collections.Multimap;
 import io.crysknife.ui.navigation.client.annotation.Page;
 import io.crysknife.ui.navigation.client.annotation.PageHidden;
@@ -89,6 +94,9 @@ public class Navigation {
     private NavigationGraph navGraph;
     @Inject
     private HistoryTokenFactory historyTokenFactory;
+    @Inject
+    private ManagedInstance<NavigationFilter> filterInstances;
+    private List<NavigationFilter> filters;
     private Window window = DomGlobal.window;
     private EventListener hashChangeListener;
     private EventListener locationChangeListener;
@@ -149,7 +157,7 @@ public class Navigation {
             HistoryToken token = historyTokenFactory.parseURL(raw);
             if (currentNode == null || !token.equals(currentToken)) {
                 PageNode<Object> toPage = navGraph.getPage(token.getPageName());
-                navigate(new Request<>(toPage, token), false);
+                navigate(new Request<>(toPage, token, false, true), false);
             }
         } catch (final RuntimeException e) {
             navigationErrorHandler.handleInvalidURLError(e, raw);
@@ -206,11 +214,23 @@ public class Navigation {
      *               class, but this is not required.
      */
     public <P> void goTo(Class<P> toPage, Multimap<String, String> state) {
+        goTo(toPage, state, false);
+    }
+
+    /**
+     * Same as {@link #goTo(Class, Multimap)}, but the page takes the place of the current entry in
+     * the browser history instead of adding one, so going back skips the page shown now.
+     */
+    public <P> void replace(Class<P> toPage, Multimap<String, String> state) {
+        goTo(toPage, state, true);
+    }
+
+    private <P> void goTo(Class<P> toPage, Multimap<String, String> state, boolean replace) {
         PageNode<P> toPageInstance = null;
 
         try {
             toPageInstance = navGraph.getPage(toPage);
-            navigate(toPageInstance, state);
+            navigate(toPageInstance, state, replace);
         } catch (final RedirectLoopException e) {
             throw e;
         } catch (final RuntimeException e) {
@@ -249,10 +269,22 @@ public class Navigation {
      * @param role The unique role of the page that needs to be displayed.
      */
     public void goToWithRole(Class<? extends UniquePageRole> role) {
+        goToWithRole(role, false);
+    }
+
+    /**
+     * Same as {@link #goToWithRole(Class)}, but the page takes the place of the current entry in the
+     * browser history instead of adding one.
+     */
+    public void replaceWithRole(Class<? extends UniquePageRole> role) {
+        goToWithRole(role, true);
+    }
+
+    private void goToWithRole(Class<? extends UniquePageRole> role, boolean replace) {
         PageNode<?> toPageInstance;
         try {
             toPageInstance = navGraph.getPageByRole(role);
-            navigate(toPageInstance);
+            navigate(toPageInstance, new Multimap<>(), replace);
         } catch (final RedirectLoopException e) {
             throw e;
         } catch (final RuntimeException e) {
@@ -276,12 +308,23 @@ public class Navigation {
     // ------------------------------------------------------ internal navigation
 
     private <C> void navigate(PageNode<C> toPageInstance) {
-        navigate(toPageInstance, new Multimap<>());
+        navigate(toPageInstance, new Multimap<>(), false);
     }
 
-    private <C> void navigate(PageNode<C> toPageInstance, Multimap<String, String> state) {
+    private <C> void navigate(PageNode<C> toPageInstance, Multimap<String, String> state,
+                              boolean replace) {
         HistoryToken token = historyTokenFactory.createHistoryToken(toPageInstance.name(), state);
-        navigate(new Request<>(toPageInstance, token), true);
+        navigate(new Request<>(toPageInstance, token, replace, false), true);
+    }
+
+    /**
+     * Goes to another page in place of the one requested. The URL the user opened is replaced, so
+     * going back does not land on it again.
+     */
+    private <C> void redirect(Request<?> request, PageNode<C> toPage, Multimap<String, String> state,
+                              boolean fireEvent) {
+        HistoryToken token = historyTokenFactory.createHistoryToken(toPage.name(), state);
+        navigate(new Request<>(toPage, token, request.replace || request.fromUrl, false), fireEvent);
     }
 
     /**
@@ -370,7 +413,11 @@ public class Navigation {
 
             String currentHash = hash();
             if (!request.state.toString().equals(currentHash)) {
-                DomGlobal.location.hash = request.state.toString();
+                if (request.replace) {
+                    window.history.replaceState(null, "", "#" + request.state.toString());
+                } else {
+                    DomGlobal.location.hash = request.state.toString();
+                }
             }
             Runnable runnable = () -> {
                 NavigationControl showControl = new NavigationControl(Navigation.this, () -> {
@@ -455,10 +502,24 @@ public class Navigation {
      * Call navigation and page related lifecycle methods.
      */
     private <P> void maybeShowPage(Request<P> request, boolean fireEvent) {
+        // before the page is created and the current one hidden: nothing to undo
         Class<? extends UniquePageRole> denied = request.pageNode.deniedRedirect();
         if (denied != null) {
-            // before the page is created and the current one hidden: nothing to undo
-            navigate(navGraph.getPageByRole(denied));
+            redirect(request, navGraph.getPageByRole(denied), new Multimap<>(), fireEvent);
+            return;
+        }
+        Redirect redirect = filter(request);
+        if (redirect != null) {
+            if (redirect.isStay()) {
+                redirectDepth = 0;
+                if (request.fromUrl && currentToken != null) {
+                    window.history.replaceState(null, "", "#" + currentToken.toString());
+                }
+            } else if (redirect.page != null) {
+                redirect(request, navGraph.getPage(redirect.page), redirect.state, fireEvent);
+            } else {
+                redirect(request, navGraph.getPageByRole(redirect.role), redirect.state, fireEvent);
+            }
             return;
         }
         request.pageNode.produceContent(page -> {
@@ -468,6 +529,30 @@ public class Navigation {
             currentToken = request.state;
             pageHiding(page, pageElements(page), request, fireEvent);
         });
+    }
+
+    /** @return the redirect of the first filter that returns one, or null */
+    private <P> Redirect filter(Request<P> request) {
+        if (filters == null) {
+            filters = new ArrayList<>();
+            for (NavigationFilter filter : filterInstances) {
+                filters.add(filter);
+            }
+            filters.sort(Comparator.comparingInt(NavigationFilter::priority));
+        }
+        if (filters.isEmpty()) {
+            return null;
+        }
+        NavigationRequest navigationRequest = new NavigationRequest(request.pageNode.name(),
+                request.pageNode.contentType(), ImmutableMultimap.copyOf(request.state.getState()),
+                currentNode == null ? null : currentNode.name());
+        for (NavigationFilter filter : filters) {
+            Redirect redirect = filter.filter(navigationRequest);
+            if (redirect != null) {
+                return redirect;
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------ properties
@@ -608,10 +693,16 @@ public class Navigation {
 
         PageNode<P> pageNode;
         HistoryToken state;
+        // takes the place of the current history entry instead of adding one
+        boolean replace;
+        // comes from the URL in the location bar, which already shows it
+        boolean fromUrl;
 
-        private Request(PageNode<P> pageNode, HistoryToken state) {
+        private Request(PageNode<P> pageNode, HistoryToken state, boolean replace, boolean fromUrl) {
             this.pageNode = pageNode;
             this.state = state;
+            this.replace = replace;
+            this.fromUrl = fromUrl;
         }
     }
 
