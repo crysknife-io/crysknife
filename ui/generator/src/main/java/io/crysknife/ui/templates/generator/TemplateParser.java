@@ -19,7 +19,6 @@ import java.net.URL;
 import java.nio.charset.Charset;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -35,7 +34,6 @@ import elemental2.dom.HTMLElement;
 import io.crysknife.client.IsElement;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.ui.templates.client.annotation.Templated;
-import org.jboss.gwt.elemento.processor.ExpressionParser;
 import org.jboss.gwt.elemento.processor.TemplateSelector;
 import org.jboss.gwt.elemento.processor.context.RootElementInfo;
 import org.jsoup.Jsoup;
@@ -196,14 +194,11 @@ public class TemplateParser {
                 .filter(attribute -> attribute.getKey().equals("data-field")).findFirst();
 
         writeAsParsed(root);
-        ExpressionParser expressionParser = new ExpressionParser();
         // text-only roots keep their text; an empty root has no content to set
         String html = root.childNodeSize() == 0 ? null : root.html();
-        Map<String, String> expressions = expressionParser.parse(html);
-        expressions.putAll(expressionParser.parse(root.outerHtml()));
 
         return new RootElementInfo(root.tagName(), dataField, subclass.toLowerCase() + "_root_element",
-                attributes, html, expressions);
+                attributes, html);
     }
 
     /**

@@ -183,6 +183,17 @@ public class TemplateGeneratorTest {
         "CompiledTemplate.compile(\"<code>a    b</code><p>one</p><p>two</p>\")"));
   }
 
+  /** Templates have no {@code ${...}} expressions: such text is content and is kept as is. */
+  @Test
+  public void dollarBraceTextIsContent() {
+    TemplateTestCompiler.Result result = compile(
+        page(inline("<div data-field='root'><code>${a ${b}</code><i>${c}</i></div>"), ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains(
+        "CompiledTemplate.compile(\"<code>${a ${b}</code><i>${c}</i>\")"));
+  }
+
   @Test
   public void fileFragmentKeepsWhitespace() {
     TemplateTestCompiler.Result result = compile(page("@Templated(\"Spaced.html#root\")", ""));

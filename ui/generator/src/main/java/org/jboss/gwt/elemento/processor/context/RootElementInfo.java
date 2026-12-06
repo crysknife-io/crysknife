@@ -15,7 +15,6 @@
 package org.jboss.gwt.elemento.processor.context;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import org.jsoup.nodes.Attribute;
@@ -27,24 +26,20 @@ public class RootElementInfo {
   private final String member;
   private final List<Attribute> attributes;
   private final String innerHtml;
-  private final Map<String, String> expressions;
 
   public RootElementInfo(final String tag, final java.util.Optional<Attribute> dataField,
-      final String member, final List<Attribute> attributes, final String innerHtml,
-      final Map<String, String> expressions) {
+      final String member, final List<Attribute> attributes, final String innerHtml) {
     this.tag = tag;
     this.dataField = dataField;
     this.member = member;
     this.attributes = attributes;
     this.innerHtml = innerHtml;
-    this.expressions = expressions;
   }
 
   @Override
   public String toString() {
     return "RootElementInfo{" + "tag='" + tag + '\'' + ", member='" + member + '\''
-        + ", attributes=" + attributes + ", innerHtml='" + innerHtml + '\'' + ", expressions="
-        + expressions + '}';
+        + ", attributes=" + attributes + ", innerHtml='" + innerHtml + '\'' + '}';
   }
 
   public List<Attribute> getAttributes() {
@@ -61,10 +56,6 @@ public class RootElementInfo {
 
   public String getTag() {
     return tag;
-  }
-
-  public Map<String, String> getExpressions() {
-    return expressions;
   }
 
   public Optional<Attribute> getDataField() {
