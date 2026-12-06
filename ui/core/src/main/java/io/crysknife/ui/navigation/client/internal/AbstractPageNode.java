@@ -15,6 +15,8 @@
 package io.crysknife.ui.navigation.client.internal;
 
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import jakarta.enterprise.event.Event;
 
@@ -89,14 +91,14 @@ public abstract class AbstractPageNode<P> implements PageNode<P> {
 
     @Override
     public void pageShowing(P page, HistoryToken state, NavigationControl control) {
-        event.fire(new NavigationEvent(new PageRequest(name, new HashMap<>())));
+        event.fire(new NavigationEvent(new PageRequest(name, stateMap(state))));
         injectState(page, state);
         showing(page, state, control);
     }
 
     @Override
     public void pageShown(P page, HistoryToken state) {
-        injectState(page, state);
+        // the fields were set before @PageShowing, which may have changed them
         shown(page, state);
     }
 
@@ -111,6 +113,18 @@ public abstract class AbstractPageNode<P> implements PageNode<P> {
         if (dependent) {
             beanManager.destroyBean(page);
         }
+    }
+
+    /** A key with one value maps to the value, a key with several to the list of them. */
+    private static Map<String, Object> stateMap(HistoryToken state) {
+        Map<String, Object> map = new HashMap<>();
+        for (String key : state.getState().keySet()) {
+            List<String> values = state.getState().get(key);
+            if (!values.isEmpty()) {
+                map.put(key, values.size() == 1 ? values.get(0) : values);
+            }
+        }
+        return map;
     }
 
     /** Sets the {@code @PageState} fields of the page from the state. */

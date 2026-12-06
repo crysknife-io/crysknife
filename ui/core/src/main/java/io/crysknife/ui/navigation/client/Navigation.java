@@ -299,6 +299,7 @@ public class Navigation {
     public void updateState(Multimap<String, String> state) {
         if (currentNode != null) {
             currentToken = historyTokenFactory.createHistoryToken(currentNode.name(), state);
+            writeUrl(currentToken, false);
             currentNode.pageUpdate(currentPage, currentToken);
         } else {
             console.error("Cannot update the state before a page has loaded.");
@@ -411,15 +412,14 @@ public class Navigation {
         HTMLElement navigationContainer = navigationContainer();
         if (navigationContainer != null) {
 
-            String currentHash = hash();
-            if (!request.state.toString().equals(currentHash)) {
-                if (request.replace) {
-                    window.history.replaceState(null, "", "#" + request.state.toString());
-                } else {
-                    DomGlobal.location.hash = request.state.toString();
-                }
+            if (request.fromUrl && currentNode != null && currentToken != null) {
+                // the current page may hold the navigation: until it lets go, the URL shows it
+                writeUrl(currentToken, true);
             }
             Runnable runnable = () -> {
+                // the current page lets go: the URL shows the new one
+                currentToken = request.state;
+                writeUrl(request.state, request.replace || request.fromUrl);
                 NavigationControl showControl = new NavigationControl(Navigation.this, () -> {
                     try {
                         Object previousPage = currentPage;
@@ -526,7 +526,6 @@ public class Navigation {
             if (page == null) {
                 throw new NullPointerException("Target page " + request.pageNode + " is null");
             }
-            currentToken = request.state;
             pageHiding(page, pageElements(page), request, fireEvent);
         });
     }
@@ -677,6 +676,21 @@ public class Navigation {
     }
 
     // ------------------------------------------------------ inner classes
+
+    /**
+     * Shows the token in the URL, in a new history entry or in place of the current one. A new
+     * entry fires hashchange, which {@link #processToken} ignores for the current token.
+     */
+    private void writeUrl(HistoryToken token, boolean replace) {
+        if (token.toString().equals(hash())) {
+            return;
+        }
+        if (replace) {
+            window.history.replaceState(null, "", "#" + token);
+        } else {
+            window.location.hash = token.toString();
+        }
+    }
 
     private String hash() {
         String raw = window.location.hash;

@@ -1397,6 +1397,18 @@ A page has at most one method of each kind; it returns `void` and may take these
 
 The `HistoryToken` is the address the page is shown or updated with, handy for keys not known at compile time. A method that takes the `NavigationControl` decides when navigation goes on: the page is shown (or hidden) only once it calls `control.proceed()`, so it can wait for data or ask the user first. Without that parameter navigation proceeds right after the method returns.
 
+While a `@PageHiding` method holds the navigation, the URL keeps showing the current page, also when the user opened another URL; it changes once the method calls `control.proceed()`. A method that never proceeds keeps the user on the page.
+
+`Navigation.updateState(state)` changes the state of the current page without showing it again: it calls `@PageUpdate` and puts the new state in the URL, in a new history entry, so a reload keeps it.
+
+Every navigation fires a CDI `NavigationEvent` right before `@PageShowing`. Its `PageRequest` holds the page name and the state: a key with one value maps to that value, a key with several to the list of them.
+
+```java
+void onNavigation(@Observes NavigationEvent event) {
+    analytics.track(event.getPageRequest().getPageName(), event.getPageRequest().getState());
+}
+```
+
 ### 3.4.5. Following a Manual Link
 
 To follow a manual link, simply call the go() method on an injected TransitionTo object. For example:
@@ -1430,7 +1442,7 @@ When the navigation goes elsewhere on its own, it replaces the entry too. This h
 
 ### 3.4.6. Page State (URL Parameters)
 
-Use the `@PageState` annotation to bind fields in a `@Page` bean to URL query parameters. The navigation framework automatically injects values from the hash fragment before `@PageShowing` is called, and re-injects on `@PageUpdate` when the URL changes while staying on the same page.
+Use the `@PageState` annotation to bind fields in a `@Page` bean to URL query parameters. The navigation framework automatically injects values from the hash fragment before `@PageShowing` is called, and re-injects on `@PageUpdate` when the URL changes while staying on the same page. They are not injected again before `@PageShown`, so a value changed in `@PageShowing` stays.
 
 #### Supported types
 

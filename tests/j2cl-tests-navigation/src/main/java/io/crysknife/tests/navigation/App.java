@@ -40,6 +40,9 @@ public class App {
   @Inject
   private TransitionTo<PageB> toPageB;
 
+  @Inject
+  private NavigationEventLogger navigationEventLogger;
+
   @JsFunction
   interface SignIn {
     void as(String role);
@@ -75,6 +78,8 @@ public class App {
         .setUser(role == null ? null : new UserImpl("alice", role)));
     // sets what FirstFilter does with the Filtered page
     Js.asPropertyMap(DomGlobal.window).set("__filterMode", (Command) mode -> FirstFilter.mode = mode);
+    // goes to the page with the given name
+    Js.asPropertyMap(DomGlobal.window).set("__goTo", (Command) name -> navigation.goTo(name));
     // opens PageB in place of the current history entry
     Js.asPropertyMap(DomGlobal.window).set("__replaceWithB", (Command) ignored -> toPageB.replace());
     // lets a test open the item page with a path parameter and, if not null, a query parameter

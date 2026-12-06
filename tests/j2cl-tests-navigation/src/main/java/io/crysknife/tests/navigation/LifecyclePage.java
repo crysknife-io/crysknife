@@ -27,6 +27,7 @@ import io.crysknife.ui.navigation.client.annotation.Page;
 import io.crysknife.ui.navigation.client.annotation.PageHiding;
 import io.crysknife.ui.navigation.client.annotation.PageShowing;
 import io.crysknife.ui.navigation.client.annotation.PageShown;
+import io.crysknife.ui.navigation.client.annotation.PageState;
 import io.crysknife.ui.navigation.client.annotation.PageUpdate;
 import io.crysknife.ui.navigation.client.internal.NavigationControl;
 import io.crysknife.ui.templates.client.annotation.DataField;
@@ -49,6 +50,12 @@ public class LifecyclePage implements IsElement<HTMLDivElement> {
 
   private NavigationControl held;
 
+  private boolean holdHiding;
+
+  /** Raised to at least 1 by @PageShowing; @PageShown must see the raised value. */
+  @PageState("n")
+  int n;
+
   @PostConstruct
   void init() {
     Js.asPropertyMap(DomGlobal.window).set("__updateState", (Update) x -> {
@@ -57,12 +64,17 @@ public class LifecyclePage implements IsElement<HTMLDivElement> {
       navigation.updateState(state);
     });
     Js.asPropertyMap(DomGlobal.window).set("__proceed", (Proceed) () -> held.proceed());
+    // the next @PageHiding waits for __proceed()
+    Js.asPropertyMap(DomGlobal.window).set("__holdHiding", (Proceed) () -> holdHiding = true);
   }
 
   /** With x=hold the page is shown only once a test calls __proceed(). */
   @PageShowing
   void showing(NavigationControl control, HistoryToken token) {
     NavigationTestLogger.log("[Lifecycle] showing " + token.getState().get("x"));
+    if (n < 1) {
+      n = 1;
+    }
     if (token.getState().get("x").contains("hold")) {
       held = control;
     } else {
@@ -72,7 +84,7 @@ public class LifecyclePage implements IsElement<HTMLDivElement> {
 
   @PageShown
   void shown(HistoryToken token) {
-    NavigationTestLogger.log("[Lifecycle] shown " + token.getState().get("x"));
+    NavigationTestLogger.log("[Lifecycle] shown " + token.getState().get("x") + " n=" + n);
   }
 
   @PageUpdate
@@ -83,7 +95,12 @@ public class LifecyclePage implements IsElement<HTMLDivElement> {
   @PageHiding
   void hiding(NavigationControl control) {
     NavigationTestLogger.log("[Lifecycle] hiding");
-    control.proceed();
+    if (holdHiding) {
+      holdHiding = false;
+      held = control;
+    } else {
+      control.proceed();
+    }
   }
 
   @JsFunction

@@ -975,6 +975,83 @@ public class NavigationIntegrationTest {
         waitForElement("page-a");
     }
 
+    // --- URL and lifecycle consistency ---
+
+    /** While @PageHiding holds a navigation by goTo, the URL still shows the current page. */
+    @Test
+    void testHeldPageHidingKeepsUrlOnGoTo() throws InterruptedException {
+        navigateToHash("Lifecycle");
+        waitForElement("lifecycle-page");
+        js("window.__holdHiding()");
+        js("window.__goTo('PageA')");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> log().contains("[Lifecycle] hiding"));
+        Thread.sleep(200);
+        assertEquals("Lifecycle", hash());
+
+        js("window.__proceed()");
+        waitForElement("page-a");
+        assertEquals("PageA", hash());
+        js("history.back()");
+        waitForElement("lifecycle-page");
+    }
+
+    /** A URL opened while @PageHiding holds is put back to the current page until it proceeds. */
+    @Test
+    void testHeldPageHidingRestoresOpenedUrl() throws InterruptedException {
+        navigateToHash("Lifecycle");
+        waitForElement("lifecycle-page");
+        js("window.__holdHiding()");
+        navigateToHash("PageA");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> log().contains("[Lifecycle] hiding"));
+        Thread.sleep(200);
+        assertEquals("Lifecycle", hash());
+
+        js("window.__proceed()");
+        waitForElement("page-a");
+        assertEquals("PageA", hash());
+        js("history.back()");
+        waitForElement("lifecycle-page");
+    }
+
+    /** updateState puts the new state in the URL, so a reload keeps it. */
+    @Test
+    void testUpdateStateChangesUrl() {
+        navigateToHash("Lifecycle?x=1");
+        waitForElement("lifecycle-page");
+        js("window.__updateState('2')");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> log().contains("[Lifecycle] updated [2]"));
+        assertEquals("Lifecycle?x=2", hash());
+        assertEquals(1, countOccurrences(log(), "[Lifecycle] showing"), log());
+
+        driver.navigate().refresh();
+        waitForElement("lifecycle-page");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> log().contains("[Lifecycle] shown [2]"));
+    }
+
+    /** A @PageState field set in @PageShowing keeps its value in @PageShown. */
+    @Test
+    void testPageShownSeesStateSetInPageShowing() {
+        navigateToHash("Lifecycle?n=0");
+        waitForElement("lifecycle-page");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> log().contains("[Lifecycle] shown"));
+        assertTrue(log().contains("[Lifecycle] shown [] n=1"), log());
+    }
+
+    /** Observers of NavigationEvent get the name and the state of the page. */
+    @Test
+    void testNavigationEventCarriesState() {
+        navigateToHash("PageB?userId=7&tag=a&tag=b");
+        waitForElement("page-b");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> log().contains("[Event] PageB"));
+        assertTrue(log().contains("[Event] PageB {tag=[a, b], userId=7}"), log());
+    }
+
     private void js(String script) {
         ((JavascriptExecutor) driver).executeScript(script);
     }
