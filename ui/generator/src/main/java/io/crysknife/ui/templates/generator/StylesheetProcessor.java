@@ -16,7 +16,6 @@ package io.crysknife.ui.templates.generator;
 
 import java.io.IOException;
 import java.net.URL;
-import java.nio.charset.Charset;
 import java.util.Locale;
 
 import javax.lang.model.element.TypeElement;
@@ -117,9 +116,8 @@ public class StylesheetProcessor {
         builder.addImport(StyleInjector.class);
 
         try {
-            String content = new String(
-                    templateContext.getStylesheet().getFile().openStream().readAllBytes(),
-                    Charset.defaultCharset());
+            String content =
+                    TemplatedGeneratorUtils.readUtf8(templateContext.getStylesheet().getFile());
             if (IMPORT.matcher(COMMENT.matcher(content).replaceAll("")).find()) {
                 throw messages.abort(type, IMPORT_UNSUPPORTED,
                         templateContext.getStylesheet().getStyle());

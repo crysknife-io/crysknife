@@ -16,7 +16,6 @@ package io.crysknife.ui.templates.generator;
 
 import java.io.IOException;
 import java.net.URL;
-import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -185,7 +184,7 @@ public class TemplateParser {
                 throw messages.abort(type,
                         "Cannot find template \"%s\". Please make sure the template exists.", fqTemplate);
             }
-            String html = new String(url.openStream().readAllBytes(), Charset.defaultCharset());
+            String html = TemplatedGeneratorUtils.readUtf8(url);
             if (templateSelector.hasSelector()) {
                 root = getRoot(Jsoup.parse(html), templateSelector.selector);
                 if (root == null) {
