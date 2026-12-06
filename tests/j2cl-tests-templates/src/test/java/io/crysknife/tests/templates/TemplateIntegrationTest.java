@@ -686,6 +686,20 @@ public class TemplateIntegrationTest {
         assertEquals("none", js("return document.getElementById('guarded-child').style.display"));
     }
 
+    /** Showing an element again restores the inline display it had, instead of clearing it. */
+    @Test
+    void testIfRoleKeepsInlineDisplay() {
+        openPage("IfRolePage", "if-role-page");
+        String display = "return document.getElementById('guarded-flex').style.display";
+        assertEquals("none", js(display));
+        js("window.__ifRoleToggle();");
+        assertEquals("flex", js(display));
+        js("window.__ifRoleToggle();");
+        assertEquals("none", js(display));
+        js("window.__ifRoleToggle();");
+        assertEquals("flex", js(display));
+    }
+
     @Test
     void testIfRoleGuardRemovedOnDestroy() {
         openPage("IfRoleLeak", "if-role-leak-page");

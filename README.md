@@ -1596,7 +1596,7 @@ public class HomePage implements IsElement<HTMLDivElement> {
 
 How it works:
 * At compile time, the annotation processor generates a `SecurityContext` role check for each `@IfRole`-annotated `@DataField`
-* The element's `style.display` is set to `"none"` when the user lacks the required roles, and restored to `""` when the user has them
+* The element's `style.display` is set to `"none"` when the user lacks the required roles; when the user gets them, the inline `display` the element had before (for example `style="display: flex"` of the template) is restored. An element the user may see from the start is not touched
 * A change listener is registered on `SecurityContext` so visibility updates reactively when the user logs in or out — no page reload required; it is removed when the bean is destroyed
 * The data field can be an element (HTML or SVG, e.g. a field of type `elemental2.dom.Element`) or a component (`IsElement`); for a component its root element is shown or hidden
 * Multiple roles use AND semantics (all roles must be present), consistent with `@RolesAllowed`

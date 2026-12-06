@@ -14,15 +14,21 @@
 
 package io.crysknife.tests.templates.security;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
+import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLDivElement;
 import io.crysknife.client.IsElement;
 import io.crysknife.ui.navigation.client.annotation.Page;
 import io.crysknife.ui.security.IfRole;
+import io.crysknife.ui.security.SecurityContext;
+import io.crysknife.ui.security.UserImpl;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.client.annotation.Templated;
+import jsinterop.annotations.JsFunction;
+import jsinterop.base.Js;
 
 @Singleton
 @Page(path = "IfRolePage")
@@ -38,6 +44,25 @@ public class IfRolePage implements IsElement<HTMLDivElement> {
   @DataField
   @IfRole("admin")
   GuardedChild guardedChild;
+
+  /** Has an inline display of its own, which showing it again must restore. */
+  @DataField
+  @IfRole("admin")
+  HTMLDivElement flexBox;
+
+  @Inject
+  SecurityContext securityContext;
+
+  @PostConstruct
+  void init() {
+    Js.asPropertyMap(DomGlobal.window).set("__ifRoleToggle", (Action) () -> securityContext
+        .setUser(securityContext.isUserInRole("admin") ? null : new UserImpl("alice", "admin")));
+  }
+
+  @JsFunction
+  interface Action {
+    void run();
+  }
 
   @Override
   public HTMLDivElement getElement() {

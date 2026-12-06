@@ -88,6 +88,8 @@
                // unsubscribes once the element is gone, so a bean that is never destroyed is not kept
                io.crysknife.client.internal.weak.WeakReference<elemental2.dom.Element> _elRef = new io.crysknife.client.internal.weak.WeakReference<>(_el);
                Runnable[] _guard = new Runnable[1];
+               // the inline display the element had when the guard hid it, restored when shown
+               String[] _display = new String[1];
                _guard[0] = () -> {
                    elemental2.dom.Element _target = _elRef.get();
                    if (_target == null) {
@@ -96,7 +98,14 @@
                    }
                    // HTML and SVG elements both have style; elemental2 declares it on HTMLElement only
                    elemental2.dom.HTMLElement _styled = Js.uncheckedCast(_target);
-                   _styled.style.display = _secCtx.isUserInAllRoles(<#list element.roles as role>"${role}"<#if role?has_next>, </#if></#list>) ? "" : "none";
+                   boolean _allowed = _secCtx.isUserInAllRoles(<#list element.roles as role>"${role}"<#if role?has_next>, </#if></#list>);
+                   if (!_allowed && _display[0] == null) {
+                       _display[0] = _styled.style.display;
+                       _styled.style.display = "none";
+                   } else if (_allowed && _display[0] != null) {
+                       _styled.style.display = _display[0];
+                       _display[0] = null;
+                   }
                };
                _guard[0].run();
                _secCtx.addChangeListener(_guard[0]);
