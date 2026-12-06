@@ -183,6 +183,31 @@ public class TemplateGeneratorTest {
         "CompiledTemplate.compile(\"<code>a    b</code><p>one</p><p>two</p>\")"));
   }
 
+  /** Only the first element would be used: a second one at the top level is an error. */
+  @Test
+  public void secondInlineRootIsReported() {
+    TemplateTestCompiler.Result result = compile(
+        page(inline("<div data-field='root'></div><p>dropped</p>"), ""));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("2 top-level elements"));
+  }
+
+  @Test
+  public void secondFileRootIsReported() {
+    TemplateTestCompiler.Result result = compile(page("@Templated(\"TwoRoots.html\")", ""));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("TwoRoots.html"));
+    assertTrue(result.toString(), result.hasError("<p>"));
+  }
+
+  /** A file selected by fragment may have other elements, and a preview script is ignored. */
+  @Test
+  public void fragmentAndPreviewScriptAreNotSecondRoots() {
+    assertTrue(compile(page("@Templated(\"TwoRoots.html#root\")", "")).success);
+    TemplateTestCompiler.Result result = compile(page("@Templated(\"Preview.html\")", ""));
+    assertTrue(result.toString(), result.success);
+  }
+
   /** Templates have no {@code ${...}} expressions: such text is content and is kept as is. */
   @Test
   public void dollarBraceTextIsContent() {

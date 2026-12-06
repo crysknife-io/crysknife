@@ -1064,6 +1064,10 @@ Here is a simple HTML fragment for a login form to accompany our @Templated Logi
 ```
 This fragment can be used with our previous @Templated LoginForm declaration as is.
 
+Without a fragment selector, the template has exactly one top-level element, its root. A second
+top-level element fails the build instead of being dropped; `<script>` and `<style>` elements next
+to the root (handy for previewing the file) are ignored.
+
 The content of the root element reaches the DOM as it is written in the template: whitespace, line
 breaks and indentation included. Text under `white-space: pre` keeps its spaces, and whitespace
 between elements becomes text nodes, exactly as if the browser had parsed the file itself.

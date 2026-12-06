@@ -17,6 +17,7 @@ package io.crysknife.ui.templates.generator;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.charset.Charset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -92,35 +93,54 @@ public class TemplateParser {
     }
 
     private org.jsoup.nodes.Element parseInlineTemplate(TypeElement type, String html) {
-        org.jsoup.nodes.Element root = firstElement(html);
-        if (root == null) {
+        List<org.jsoup.nodes.Element> roots = topLevelElements(html);
+        if (roots.isEmpty()) {
             throw messages.abort(type, "No content found in inline template");
         }
-        return root;
+        return singleRoot(type, roots, "the inline template");
     }
 
     /**
-     * The first element of a template. Table parts ({@code <tr>}, {@code <td>}, ...) are parsed in
-     * a table context, since the HTML parser drops them anywhere else.
+     * The root of a template without a fragment selector: its only top-level element. Others would
+     * be dropped without a trace, so they are an error; {@code <script>} and {@code <style>}, which
+     * template files often carry for previews, are ignored.
      */
-    static org.jsoup.nodes.Element firstElement(String html) {
+    private org.jsoup.nodes.Element singleRoot(TypeElement type,
+                                               List<org.jsoup.nodes.Element> roots, String where) {
+        List<org.jsoup.nodes.Element> extra = roots.subList(1, roots.size()).stream()
+                .filter(e -> !e.normalName().equals("script") && !e.normalName().equals("style"))
+                .collect(Collectors.toList());
+        if (!extra.isEmpty()) {
+            throw messages.abort(type, "%s has %d top-level elements (<%s> and <%s>); a template "
+                            + "has one root element. Wrap them in one element, or select one with "
+                            + "@Templated(\"file.html#data-field\")", where, extra.size() + 1,
+                    roots.get(0).normalName(), extra.get(0).normalName());
+        }
+        return roots.get(0);
+    }
+
+    /**
+     * The top-level elements of a template, in order. Table parts ({@code <tr>}, {@code <td>}, ...)
+     * are parsed in a table context, since the HTML parser drops them anywhere else.
+     */
+    static List<org.jsoup.nodes.Element> topLevelElements(String html) {
         String context = tableContext(firstTagName(html));
         if (context == null) {
             Document document = Jsoup.parse(html);
-            return document.body() == null ? null : document.body().children().first();
+            return document.body() == null ? List.of() : new ArrayList<>(document.body().children());
         }
         Document holder = Jsoup.parse("<table><tbody><tr></tr></tbody></table>");
         org.jsoup.nodes.Element contextElement = holder.selectFirst(context);
-        List<Node> nodes = Parser.parseFragment(html, contextElement, "");
-        for (Node node : nodes) {
+        List<org.jsoup.nodes.Element> elements = new ArrayList<>();
+        for (Node node : Parser.parseFragment(html, contextElement, "")) {
             if (node instanceof org.jsoup.nodes.Element) {
                 // detach from the parser's context so it has no unrelated parents
                 org.jsoup.nodes.Element element = (org.jsoup.nodes.Element) node;
                 element.remove();
-                return element;
+                elements.add(element);
             }
         }
-        return null;
+        return elements;
     }
 
     private static final Pattern FIRST_TAG =
@@ -173,11 +193,12 @@ public class TemplateParser {
                             templateSelector.template, templateSelector.selector);
                 }
             } else {
-                root = firstElement(html);
-                if (root == null) {
+                List<org.jsoup.nodes.Element> roots = topLevelElements(html);
+                if (roots.isEmpty()) {
                     throw messages.abort(type, "No content found in the <body> of \"%s\"",
                             templateSelector.template);
                 }
+                root = singleRoot(type, roots, "\"" + templateSelector.template + "\"");
             }
         } catch (IOException e) {
             throw messages.abort(type, "Unable to read template \"%s\": %s", fqTemplate,
