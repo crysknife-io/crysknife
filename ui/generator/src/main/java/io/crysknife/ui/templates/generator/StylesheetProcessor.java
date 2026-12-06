@@ -23,7 +23,6 @@ import javax.lang.model.element.TypeElement;
 
 import com.google.auto.common.MoreElements;
 import com.google.common.base.Strings;
-import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.api.ClassMetaInfo;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.ui.common.client.injectors.StyleInjector;
@@ -96,8 +95,10 @@ public class StylesheetProcessor {
             } catch (IllegalArgumentException e1) {
                 // fall through to error
             }
-            throw new GenerationException(
-                    String.format("Unable to find stylesheet defined at %s", type.getQualifiedName()));
+            throw messages.abort(type, "Cannot find stylesheet \"%s/%s\". Please make sure the "
+                            + "stylesheet exists.",
+                    MoreElements.getPackage(type).getQualifiedName().toString().replace('.', '/'),
+                    templated.stylesheet());
         }
 
         return null;
@@ -126,8 +127,8 @@ public class StylesheetProcessor {
 
             templateDefinition.setCss(TemplatedGeneratorUtils.javaStringExpression(content));
         } catch (IOException e) {
-            throw new GenerationException(
-                    "Unable to read stylesheet " + templateContext.getStylesheet(), e);
+            throw messages.abort(type, "Unable to read stylesheet \"%s\": %s",
+                    templateContext.getStylesheet().getStyle(), e.getMessage());
         }
     }
 }

@@ -389,6 +389,16 @@ public class TemplateGeneratorTest {
     assertTrue(result.toString(), result.hasError("Imported.css"));
   }
 
+  /** A missing stylesheet is reported at the bean, with the file it looked for. */
+  @Test
+  public void missingStylesheetIsReported() {
+    TemplateTestCompiler.Result result = compile(page(
+        "@Templated(inline = \"<div data-field='root'></div>\", stylesheet = \"Missing.css\")", ""));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("Page.java"));
+    assertTrue(result.toString(), result.hasError("test/q/Missing.css"));
+  }
+
   /** LESS support was dropped: a .less stylesheet must fail the build, not be skipped silently. */
   @Test
   public void lessStylesheetIsReported() {
