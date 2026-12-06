@@ -214,6 +214,21 @@ public class NavigationIntegrationTest {
             "@PageState defaultValue should be 'fallback', got: " + stateText);
     }
 
+    /** A parameter the next address lacks resets the field: the page does not keep the old value. */
+    @Test
+    void testPageStateResetWhenAbsentOnNextVisit() {
+        navigateToHash("PageB?key1=first&key2=x");
+        waitForElement("page-b");
+        new WebDriverWait(driver, Duration.ofSeconds(5)).until(
+            d -> d.findElement(By.id("state-display")).getText().contains("key1=first"));
+
+        navigateToHash("PageB?key2=y");
+        new WebDriverWait(driver, Duration.ofSeconds(5)).until(
+            d -> d.findElement(By.id("state-display")).getText().contains("key2=y"));
+        String stateText = driver.findElement(By.id("state-display")).getText();
+        assertTrue(stateText.contains("key1=null"), stateText);
+    }
+
     @Test
     void testPageStateNullWhenAbsent() {
         clickElement("go-to-b-btn");

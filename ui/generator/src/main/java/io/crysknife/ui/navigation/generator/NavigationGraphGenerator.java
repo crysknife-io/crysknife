@@ -819,18 +819,38 @@ public class NavigationGraphGenerator {
                     setterCall.addArgument(new NameExpr(valueExpr));
                     method.getBody().ifPresent(body -> body.addAndGetStatement(setterCall));
                 } else {
-                    setterCall.addArgument(new NameExpr(convertedGet));
-                    method.getBody().ifPresent(body -> {
-                        com.github.javaparser.ast.stmt.IfStmt ifStmt =
-                                new com.github.javaparser.ast.stmt.IfStmt();
-                        ifStmt.setCondition(new NameExpr("!" + valuesVar + ".isEmpty()"));
-                        ifStmt.setThenStmt(
-                                new com.github.javaparser.ast.stmt.BlockStmt()
-                                        .addAndGetStatement(setterCall));
-                        body.addAndGetStatement(ifStmt);
-                    });
+                    // an absent parameter resets the field: a page that is shown again, or
+                    // updated, must not keep the value of an earlier address
+                    String valueExpr = valuesVar + ".isEmpty() ? " + absentValue(field.asType())
+                            + " : " + convertedGet;
+                    setterCall.addArgument(new NameExpr(valueExpr));
+                    method.getBody().ifPresent(body -> body.addAndGetStatement(setterCall));
                 }
             }
+        }
+    }
+
+    /** The value of a {@code @PageState} field without its parameter and without a default. */
+    private static String absentValue(TypeMirror type) {
+        switch (type.getKind()) {
+            case BOOLEAN:
+                return "false";
+            case CHAR:
+                return "'\\0'";
+            case LONG:
+                return "0L";
+            case FLOAT:
+                return "0f";
+            case DOUBLE:
+                return "0d";
+            case BYTE:
+                return "(byte) 0";
+            case SHORT:
+                return "(short) 0";
+            case INT:
+                return "0";
+            default:
+                return "null";
         }
     }
 

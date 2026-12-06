@@ -1460,7 +1460,7 @@ int page;  // defaults to 1 when ?page is missing
 boolean active;
 ```
 
-If no default is specified and the parameter is absent, scalar fields are left unmodified and list fields receive an empty list.
+If no default is specified and the parameter is absent, scalar fields are reset to `null` (`0` or `false` for primitives) and list fields receive an empty list, so a page that is shown again, or updated, never keeps the value of an earlier address.
 
 **Note:** `defaultValue` is not supported for `List` fields — this is enforced at compile time.
 
