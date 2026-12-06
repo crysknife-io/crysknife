@@ -792,6 +792,21 @@ public class TemplateIntegrationTest {
         assertEquals(0L, js("return document.querySelectorAll('#basic-page').length"));
     }
 
+    /**
+     * Another application on the page already created the policy: without 'allow-duplicates' the
+     * error must say so, not ask for a name the directive already lists.
+     */
+    @Test
+    void testDuplicatePolicyNameIsReported() {
+        driver.get(baseUrl + "/?taken=1");
+        new WebDriverWait(driver, Duration.ofSeconds(10))
+            .until(d -> !"".equals(js("return window.__jsErrors.join('\\n')")));
+        String errors = (String) js("return window.__jsErrors.join('\\n')");
+        assertTrue(errors.contains("'allow-duplicates'"), errors);
+        assertTrue(errors.contains("crysknife.trustedtype.policy.name"), errors);
+        assertEquals(0L, js("return document.querySelectorAll('#basic-page').length"));
+    }
+
     // ==================== Helpers ====================
 
     private Object js(String script) {

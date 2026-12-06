@@ -1297,6 +1297,12 @@ Both names can be changed with defines of the `j2cl-maven-plugin`:
 
 With a custom policy name, the directive must list that name instead: `trusted-types my-policy`.
 
+A policy name can be created only once per page unless the directive allows duplicates. When two
+Crysknife applications share a page, either give each its own policy name (and list both), or add
+`'allow-duplicates'`: `trusted-types crysknife 'allow-duplicates'`. Otherwise the second
+application's templates fail to render under enforcement, with an `IllegalStateException` that
+says so.
+
 Template stylesheets are adopted stylesheets (see [3.1](#31-basic-templated-bean)), so they work
 under a strict `style-src` as well. A `style="..."` attribute in template HTML is still an inline
 style, which `style-src` without `'unsafe-inline'` blocks; move such styles into the stylesheet.

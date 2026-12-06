@@ -90,9 +90,14 @@ public final class SafeHtmlUtils {
         try {
           policy = factory.createPolicy(POLICY_NAME, opts);
         } catch (Throwable e) {
-          // a trusted-types directive without this name; fine as long as nothing is enforced
-          policyError = "the Content-Security-Policy does not allow the Trusted Types policy '"
-              + POLICY_NAME + "'; add it to the directive: trusted-types " + POLICY_NAME;
+          // a trusted-types directive without this name, or another application on the page
+          // already created a policy with it; fine as long as nothing is enforced
+          policyError = "the Trusted Types policy '" + POLICY_NAME + "' could not be created ("
+              + e.getMessage() + "). Either the Content-Security-Policy does not list it (add it: "
+              + "trusted-types " + POLICY_NAME + "), or another application on the page has "
+              + "already created a policy with this name (add 'allow-duplicates' to the "
+              + "trusted-types directive, or give each application its own name with the "
+              + "crysknife.trustedtype.policy.name define)";
         }
       }
     }
