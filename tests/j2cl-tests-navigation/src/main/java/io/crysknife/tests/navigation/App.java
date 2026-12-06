@@ -19,6 +19,7 @@ import jakarta.inject.Inject;
 import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLElement;
 import io.crysknife.annotation.Application;
+import io.crysknife.client.internal.collections.Multimap;
 import io.crysknife.ui.navigation.client.Navigation;
 import io.crysknife.ui.security.SecurityContext;
 import io.crysknife.ui.security.UserImpl;
@@ -40,6 +41,11 @@ public class App {
     void as(String role);
   }
 
+  @JsFunction
+  interface GoToItem {
+    void go(String id, String note);
+  }
+
   @GWT3EntryPoint
   public void onModuleLoad() {
     new AppBootstrap(this).initialize();
@@ -58,5 +64,14 @@ public class App {
     // lets a test sign in with a role, or sign out with null
     Js.asPropertyMap(DomGlobal.window).set("__signIn", (SignIn) role -> securityContext
         .setUser(role == null ? null : new UserImpl("alice", role)));
+    // lets a test open the item page with a path parameter and, if not null, a query parameter
+    Js.asPropertyMap(DomGlobal.window).set("__goToItem", (GoToItem) (id, note) -> {
+      Multimap<String, String> state = new Multimap<>();
+      state.put("id", id);
+      if (note != null) {
+        state.put("note", note);
+      }
+      navigation.goTo(ItemDetailPage.class, state);
+    });
   }
 }

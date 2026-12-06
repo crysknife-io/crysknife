@@ -34,6 +34,7 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -847,6 +848,46 @@ public class NavigationIntegrationTest {
         navigateToHash("HomePage");
         waitForElement("home-page");
         assertEquals(2, countOccurrences(log(), "[PageA] @PageHidden"), log());
+    }
+
+    // --- Encoding of state values ---
+
+    /** A path parameter the browser would percent-encode reaches the page decoded, once. */
+    @Test
+    void testPathParameterWithSpaceAndCyrillicIsShownOnce() {
+        ((JavascriptExecutor) driver)
+            .executeScript("window.__goToItem('\u041f\u0440\u0438 1', null)");
+        waitForParamDisplay("id = [\u041f\u0440\u0438 1]");
+        assertEquals(1, countOccurrences(log(), "[ItemDetailPage] @PageShown"), log());
+        assertEquals("items/%D0%9F%D1%80%D0%B8%201/detail", hash());
+    }
+
+    /** A query parameter after a path parameter leaves no dangling separator in the URL. */
+    @Test
+    void testQueryParameterAfterPathParameter() {
+        ((JavascriptExecutor) driver).executeScript("window.__goToItem('7', 'a&b c')");
+        waitForParamDisplay("note = [a&b c]");
+        assertEquals("items/7/detail?note=a%26b%20c", hash());
+        assertEquals(1, countOccurrences(log(), "[ItemDetailPage] @PageShown"), log());
+        assertFalse(log().contains(" = []"), log());
+    }
+
+    /** A URL typed with raw characters is decoded the same way. */
+    @Test
+    void testTypedPathParameterIsDecoded() {
+        navigateToHash("items/\u041f\u0440\u0438 1/detail");
+        waitForParamDisplay("id = [\u041f\u0440\u0438 1]");
+        assertEquals(1, countOccurrences(log(), "[ItemDetailPage] @PageShown"), log());
+    }
+
+    private void waitForParamDisplay(String text) {
+        new WebDriverWait(driver, Duration.ofSeconds(10))
+            .until(d -> d.findElement(By.id("param-display")).getText().contains(text));
+    }
+
+    private String hash() {
+        return (String) ((JavascriptExecutor) driver)
+            .executeScript("return window.location.hash.substring(1)");
     }
 
     private void clickElement(String id) {

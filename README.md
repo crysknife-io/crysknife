@@ -1491,6 +1491,8 @@ public void search(String query, List<String> tags) {
 }
 ```
 
+Keys and values are percent-encoded in the URL the way `encodeURIComponent` encodes them, so a value may hold spaces, non-ASCII characters or `? / & = %`: `{"query": "a&b c"}` becomes `#search?query=a%26b%20c`. Values read from the URL, including a URL typed by hand, are decoded before they reach `@PageState` fields and path parameters.
+
 ### 3.4.7. Page Security
 
 Crysknife integrates Jakarta Security annotations with the navigation system to protect pages based on user roles. Security guards are generated at compile time and check the `SecurityContext` before allowing navigation to a page.
