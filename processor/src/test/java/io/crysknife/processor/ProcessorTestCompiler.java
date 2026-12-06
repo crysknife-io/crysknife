@@ -35,7 +35,8 @@ import io.crysknife.ApplicationProcessor;
 
 /**
  * Runs {@link ApplicationProcessor} over in-memory sources of package {@code test.q}
- * ({@code -proc:only}) and collects the reported errors.
+ * ({@code -proc:only}) and collects the reported errors and warnings. A source whose key contains
+ * a {@code /} is taken as the path of a class outside {@code test.q}.
  */
 final class ProcessorTestCompiler {
 
@@ -47,7 +48,8 @@ final class ProcessorTestCompiler {
     Path out = Files.createTempDirectory("crysknife-processor-test");
 
     List<JavaFileObject> units = sources.entrySet().stream()
-        .map(e -> new Source("test/q/" + e.getKey() + ".java", e.getValue()))
+        .map(e -> new Source((e.getKey().contains("/") ? "" : "test/q/") + e.getKey() + ".java",
+            e.getValue()))
         .collect(Collectors.toList());
     List<String> options = new ArrayList<>(Arrays.asList("-proc:only", "-s", out.toString(), "-d",
         out.toString(), "-classpath", System.getProperty("java.class.path")));
@@ -68,18 +70,28 @@ final class ProcessorTestCompiler {
     List<String> errors = diagnostics.getDiagnostics().stream()
         .filter(d -> d.getKind() == Diagnostic.Kind.ERROR).map(d -> d.getMessage(null))
         .collect(Collectors.toList());
-    return new Result(success, errors, failure);
+    List<String> warnings = diagnostics.getDiagnostics().stream()
+        .filter(d -> d.getKind() == Diagnostic.Kind.WARNING
+            || d.getKind() == Diagnostic.Kind.MANDATORY_WARNING)
+        .map(d -> d.getMessage(null)).collect(Collectors.toList());
+    return new Result(success, errors, warnings, failure);
   }
 
   static final class Result {
     final boolean success;
     final List<String> errors;
+    final List<String> warnings;
     final String failure;
 
-    private Result(boolean success, List<String> errors, String failure) {
+    private Result(boolean success, List<String> errors, List<String> warnings, String failure) {
       this.success = success;
       this.errors = errors;
+      this.warnings = warnings;
       this.failure = failure;
+    }
+
+    boolean hasWarning(String fragment) {
+      return warnings.stream().anyMatch(w -> w.contains(fragment));
     }
 
     boolean hasError(String fragment) {
