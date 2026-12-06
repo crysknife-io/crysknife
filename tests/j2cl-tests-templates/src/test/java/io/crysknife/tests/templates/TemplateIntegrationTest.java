@@ -107,7 +107,9 @@ public class TemplateIntegrationTest {
 
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--headless=new", "--window-size=1920,1200",
-            "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu");
+            "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
+            // window.gc() for the tests that check that beans are collected
+            "--js-flags=--expose-gc");
         driver = new ChromeDriver(options);
         driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(30));
         driver.manage().timeouts().scriptTimeout(Duration.ofSeconds(15));
@@ -672,6 +674,40 @@ public class TemplateIntegrationTest {
             js("return document.getElementById('whitespace-pre').textContent"));
         assertEquals(2L,
             js("return document.getElementById('whitespace-blocks').childNodes.length"));
+    }
+
+    /**
+     * @Dependent templated beans that are never destroyed are collected, though they have DOM
+     * event handlers and an @IfRole guard: neither the factory nor the SecurityContext keeps them
+     * or their guarded elements.
+     */
+    @Test
+    void testUndestroyedTemplatedBeansAreCollected() {
+        openPage("Leak", "leak-page");
+        assertEquals(20L, js("return window.__leakRefs.length"));
+        Object alive = ((JavascriptExecutor) driver).executeAsyncScript(
+            "const done = arguments[arguments.length - 1];"
+                + "(async () => {"
+                + "  for (let i = 0; i < 20; i++) {"
+                + "    window.gc();"
+                + "    await new Promise(r => setTimeout(r, 10));"
+                + "    if (!window.__leakRefs.concat(window.__leakButtons)"
+                + "        .some(r => r.deref() !== undefined)) { break; }"
+                + "  }"
+                + "  const count = refs => refs.filter(r => r.deref() !== undefined).length;"
+                + "  done(count(window.__leakRefs) + ' rows, ' + count(window.__leakButtons)"
+                + "      + ' buttons');"
+                + "})();");
+        assertEquals("0 rows, 0 buttons", alive, "still reachable after GC");
+        // the guard of the row kept in the page still follows role changes, and the guards of
+        // collected rows unsubscribe themselves instead of failing
+        String button = "return document.querySelector('#leak-page button').style.display";
+        assertEquals("none", js(button));
+        js("window.__leakToggleRole();");
+        assertEquals("", js(button));
+        js("window.__leakToggleRole();");
+        assertEquals("none", js(button));
+        assertEquals("", js("return window.__jsErrors.join('\\n')"));
     }
 
     @Test

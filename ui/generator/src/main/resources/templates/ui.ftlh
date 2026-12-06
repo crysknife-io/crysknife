@@ -84,12 +84,21 @@
            elemental2.dom.HTMLElement _el = Js.uncheckedCast(_field);
 </#if>
            if (_el != null) {
-               Runnable _guard = () -> {
-                   _el.style.display = _secCtx.isUserInAllRoles(<#list element.roles as role>"${role}"<#if role?has_next>, </#if></#list>) ? "" : "none";
+               // the SecurityContext outlives the bean: its guard holds the element weakly and
+               // unsubscribes once the element is gone, so a bean that is never destroyed is not kept
+               io.crysknife.client.internal.weak.WeakReference<elemental2.dom.HTMLElement> _elRef = new io.crysknife.client.internal.weak.WeakReference<>(_el);
+               Runnable[] _guard = new Runnable[1];
+               _guard[0] = () -> {
+                   elemental2.dom.HTMLElement _target = _elRef.get();
+                   if (_target == null) {
+                       _secCtx.removeChangeListener(_guard[0]);
+                       return;
+                   }
+                   _target.style.display = _secCtx.isUserInAllRoles(<#list element.roles as role>"${role}"<#if role?has_next>, </#if></#list>) ? "" : "none";
                };
-               _guard.run();
-               _secCtx.addChangeListener(_guard);
-               eventHandlerRegistration.onClear(instance, () -> _secCtx.removeChangeListener(_guard));
+               _guard[0].run();
+               _secCtx.addChangeListener(_guard[0]);
+               eventHandlerRegistration.onClear(instance, () -> _secCtx.removeChangeListener(_guard[0]));
            }
        }
 </#if>

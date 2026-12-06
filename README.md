@@ -763,6 +763,8 @@ public class MyBean {
 
 tip: If this bean has dependencies and are have @Dependent scope, they will be destroyed after the @PreDestroy method is called.
 
+A `@Dependent` bean that is never destroyed (for example one obtained with `beanManager.lookupBean(...).getInstance()` and then dropped) is not kept alive by the container: once the application holds no reference to it, it is garbage-collected together with its `@Dependent` dependencies, its template DOM listeners and its `@IfRole` guards. Its `@PreDestroy` methods do not run in that case, so a bean that must release something outside itself (a timer, a subscription to another bean) still has to be destroyed explicitly or obtained through a `ManagedInstance`.
+
 ### 2.8.3 @Startup
 
 @Startup is an annotation in Java that marks a bean for eager initialization. The bean annotated with @Startup will be initialized when the application starts up, rather than when it is first used. This is useful for beans that need to be initialized before they are used, such as beans that perform some initialization logic or setup some resources that are needed by other beans.

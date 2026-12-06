@@ -17,7 +17,6 @@ package io.crysknife.client.internal;
 import java.lang.annotation.Annotation;
 import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -27,6 +26,7 @@ import io.crysknife.client.BeanManager;
 import io.crysknife.client.InstanceFactory;
 import io.crysknife.client.ManagedInstance;
 import io.crysknife.client.SyncBeanDef;
+import io.crysknife.client.internal.weak.WeakMap;
 
 /**
  * @author Dmitrii Tikhomirov Created by treblereel 9/25/21
@@ -41,7 +41,11 @@ public abstract class BeanFactory<T> implements InstanceFactory<T> {
   private T incompleteInstance;
   private boolean initialized = false;
 
-  private final Map<T, Set<Object>> dependentBeans = new IdentityHashMap<>();
+  /**
+   * The {@code @Dependent} dependencies of each instance, destroyed with it. Weak in the instance,
+   * like the bean manager's pool: an instance that is never destroyed is not kept alive here.
+   */
+  private final WeakMap<T, Set<Object>> dependentBeans = new WeakMap<>();
 
   protected BeanFactory(BeanManager beanManager) {
     this.beanManager = (AbstractBeanManager) beanManager;
@@ -89,7 +93,8 @@ public abstract class BeanFactory<T> implements InstanceFactory<T> {
 
   void onDestroyInternal(T instance) {
     onDestroy(instance);
-    Set<Object> deps = dependentBeans.remove(instance);
+    Set<Object> deps = dependentBeans.get(instance);
+    dependentBeans.delete(instance);
     if (deps != null) {
       for (Object dependentBean : deps) {
         beanManager.destroyBean(dependentBean);
@@ -123,18 +128,25 @@ public abstract class BeanFactory<T> implements InstanceFactory<T> {
 
   public void addDependencyConstructor(T instance, Set<Object> deps) {
     if (!deps.isEmpty()) {
-      dependentBeans.computeIfAbsent(instance,
-          k -> Collections.newSetFromMap(new IdentityHashMap<>())).addAll(deps);
+      dependenciesOf(instance).addAll(deps);
     }
   }
 
   public <D> D addDependencyField(T instance, InstanceFactory<D> factory) {
     D depInstance = factory.getInstance();
     if (isDependent.test(factory) || depInstance instanceof ManagedInstance) {
-      dependentBeans.computeIfAbsent(instance,
-          k -> Collections.newSetFromMap(new IdentityHashMap<>())).add(depInstance);
+      dependenciesOf(instance).add(depInstance);
     }
     return depInstance;
   }
 
+
+  private Set<Object> dependenciesOf(T instance) {
+    Set<Object> deps = dependentBeans.get(instance);
+    if (deps == null) {
+      deps = Collections.newSetFromMap(new IdentityHashMap<>());
+      dependentBeans.set(instance, deps);
+    }
+    return deps;
+  }
 }
