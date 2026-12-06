@@ -17,7 +17,6 @@ package io.crysknife.ui.templates.generator;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.charset.Charset;
-import java.util.List;
 import java.util.Locale;
 
 import javax.lang.model.element.TypeElement;
@@ -39,6 +38,12 @@ public class StylesheetProcessor {
 
     private static final String LESS_UNSUPPORTED = "LESS stylesheets are no longer supported "
             + "(found %s); convert it to plain CSS and reference the .css file instead";
+
+    private static final String GSS = ".gss";
+
+    private static final String GSS_UNSUPPORTED = "GSS stylesheets are no longer supported "
+            + "(found %s); it was only ever served as plain CSS, so rename it to .css and replace "
+            + "any Closure Stylesheets syntax with standard CSS";
 
     /** {@code @import} outside comments; browsers drop it from adopted (constructed) stylesheets. */
     private static final java.util.regex.Pattern IMPORT =
@@ -63,20 +68,25 @@ public class StylesheetProcessor {
 
     StyleSheet resolveStylesheet(TypeElement type, Templated templated) {
         if (Strings.emptyToNull(templated.stylesheet()) == null) {
-            for (String postfix : List.of(".css", ".gss")) {
-                String beanName = type.getSimpleName().toString() + postfix;
-                URL file = findResource(type, beanName);
-                if (file != null) {
-                    return new StyleSheet(beanName, file);
-                }
+            String beanName = type.getSimpleName() + ".css";
+            URL file = findResource(type, beanName);
+            if (file != null) {
+                return new StyleSheet(beanName, file);
             }
-            String legacy = type.getSimpleName() + LESS;
+            String legacy = type.getSimpleName() + GSS;
+            if (findResource(type, legacy) != null) {
+                throw messages.abort(type, GSS_UNSUPPORTED, legacy);
+            }
+            legacy = type.getSimpleName() + LESS;
             if (findResource(type, legacy) != null) {
                 throw messages.abort(type, LESS_UNSUPPORTED, legacy);
             }
         } else {
             if (templated.stylesheet().toLowerCase(Locale.ROOT).endsWith(LESS)) {
                 throw messages.abort(type, LESS_UNSUPPORTED, templated.stylesheet());
+            }
+            if (templated.stylesheet().toLowerCase(Locale.ROOT).endsWith(GSS)) {
+                throw messages.abort(type, GSS_UNSUPPORTED, templated.stylesheet());
             }
             try {
                 URL url = findResource(type, templated.stylesheet());

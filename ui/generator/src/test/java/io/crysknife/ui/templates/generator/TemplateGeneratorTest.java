@@ -341,6 +341,33 @@ public class TemplateGeneratorTest {
     assertTrue(result.toString(), result.hasError("Legacy.less"));
   }
 
+  /** GSS was only ever served as plain CSS: a .gss stylesheet must fail the build. */
+  @Test
+  public void gssStylesheetIsReported() {
+    TemplateTestCompiler.Result result = compile(page(
+        "@Templated(inline = \"<div data-field='root'></div>\", stylesheet = \"Styled.gss\")", ""));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("GSS stylesheets are no longer supported"));
+  }
+
+  /** A {@code <Class>.gss} next to the bean used to be picked up implicitly; now it is an error. */
+  @Test
+  public void implicitGssStylesheetIsReported() {
+    String app = "package test.q;\n"
+        + "import jakarta.inject.Inject;\n"
+        + "import io.crysknife.annotation.Application;\n"
+        + "@Application public class App { @Inject public Closure closure; }\n";
+    String closure = IMPORTS + "@Singleton " + inline("<div data-field='root'></div>") + "\n"
+        + "public class Closure implements IsElement<HTMLDivElement> {\n"
+        + "  @Inject @DataField HTMLDivElement root;\n"
+        + "  @Override public HTMLDivElement getElement() { return root; }\n"
+        + "}\n";
+    TemplateTestCompiler.Result result =
+        TemplateTestCompiler.compile(Map.of("App", app, "Closure", closure));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("Closure.gss"));
+  }
+
   // ------------------------------------------------------------------ data fields
 
   /**
