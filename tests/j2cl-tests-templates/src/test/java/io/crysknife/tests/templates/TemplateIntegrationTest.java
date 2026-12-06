@@ -647,6 +647,23 @@ public class TemplateIntegrationTest {
             d -> d.findElement(By.id("log")).getText().contains("[EqualComponent] click:second"));
     }
 
+    /** @EventHandler and @IfRole on SVG data fields: the element is an Element, not an HTMLElement. */
+    @Test
+    void testEventHandlersOnSvgElements() {
+        openPage("SvgEvents", "svg-events-page");
+        js("document.getElementById('svg-dot')"
+            + ".dispatchEvent(new MouseEvent('click', {bubbles: true}));"
+            + "document.getElementById('svg-icon').dispatchEvent(new MouseEvent('mouseover'));");
+        WebElement root = driver.findElement(By.id("svg-events-page"));
+        assertEquals("1", root.getAttribute("data-dot-clicks"));
+        // the click on the circle bubbles to the svg
+        assertEquals("1", root.getAttribute("data-icon-click"));
+        assertEquals("1", root.getAttribute("data-icon-mouseover"));
+        // @IfRole hides an SVG element too (nobody is logged in)
+        assertEquals("none", js("return document.getElementById('svg-badge').style.display"));
+        assertEquals("", js("return window.__jsErrors.join('\\n')"));
+    }
+
     // ==================== @IfRole ====================
 
     @Test

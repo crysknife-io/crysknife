@@ -1242,7 +1242,8 @@ Note: MouseEvent is a elemental2 class.
 An event handler method takes exactly one parameter, an `elemental2.dom.Event` (or a subtype)
 annotated with `@ForEvent`, and returns `void`. Each name in `@EventHandler` must be a
 `@DataField` of the bean; `@EventHandler` without a name binds to the root element. Violations are
-reported as compile errors on the method.
+reported as compile errors on the method. The data field can be any element, SVG ones included: an
+`<svg>` or `<circle>` of the template is bound to a field of type `elemental2.dom.Element`.
 
 ### 3.3.5. Content Security Policy and Trusted Types
 
@@ -1582,7 +1583,7 @@ How it works:
 * At compile time, the annotation processor generates a `SecurityContext` role check for each `@IfRole`-annotated `@DataField`
 * The element's `style.display` is set to `"none"` when the user lacks the required roles, and restored to `""` when the user has them
 * A change listener is registered on `SecurityContext` so visibility updates reactively when the user logs in or out — no page reload required; it is removed when the bean is destroyed
-* The data field can be an element or a component (`IsElement`); for a component its root element is shown or hidden
+* The data field can be an element (HTML or SVG, e.g. a field of type `elemental2.dom.Element`) or a component (`IsElement`); for a component its root element is shown or hidden
 * Multiple roles use AND semantics (all roles must be present), consistent with `@RolesAllowed`
 
 The `@IfRole` annotation targets fields only:

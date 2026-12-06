@@ -60,7 +60,7 @@
            Js.asPropertyMap(instance).set(Reflect.objectProperty("${element.mangledName}", instance), _targets[${element?index}]);
        } else {
 <#if element.elementoIsElement>
-           elemental2.dom.Element _new = (elemental2.dom.HTMLElement) ((${element.element}) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))).element();
+           elemental2.dom.Element _new = (elemental2.dom.Element) ((${element.element}) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))).element();
 <#elseif element.isElement>
            elemental2.dom.Element _new = ((io.crysknife.client.IsElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))).getElement();
 <#else>
@@ -77,24 +77,26 @@
            io.crysknife.ui.security.SecurityContext _secCtx = (io.crysknife.ui.security.SecurityContext) beanManager.lookupBean(io.crysknife.ui.security.SecurityContext.class).getInstance();
            Object _field = Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance));
 <#if element.elementoIsElement>
-           elemental2.dom.HTMLElement _el = _field == null ? null : Js.uncheckedCast(((${element.element}) _field).element());
+           elemental2.dom.Element _el = _field == null ? null : Js.uncheckedCast(((${element.element}) _field).element());
 <#elseif element.isElement>
-           elemental2.dom.HTMLElement _el = _field == null ? null : Js.uncheckedCast(((io.crysknife.client.IsElement) _field).getElement());
+           elemental2.dom.Element _el = _field == null ? null : Js.uncheckedCast(((io.crysknife.client.IsElement) _field).getElement());
 <#else>
-           elemental2.dom.HTMLElement _el = Js.uncheckedCast(_field);
+           elemental2.dom.Element _el = Js.uncheckedCast(_field);
 </#if>
            if (_el != null) {
                // the SecurityContext outlives the bean: its guard holds the element weakly and
                // unsubscribes once the element is gone, so a bean that is never destroyed is not kept
-               io.crysknife.client.internal.weak.WeakReference<elemental2.dom.HTMLElement> _elRef = new io.crysknife.client.internal.weak.WeakReference<>(_el);
+               io.crysknife.client.internal.weak.WeakReference<elemental2.dom.Element> _elRef = new io.crysknife.client.internal.weak.WeakReference<>(_el);
                Runnable[] _guard = new Runnable[1];
                _guard[0] = () -> {
-                   elemental2.dom.HTMLElement _target = _elRef.get();
+                   elemental2.dom.Element _target = _elRef.get();
                    if (_target == null) {
                        _secCtx.removeChangeListener(_guard[0]);
                        return;
                    }
-                   _target.style.display = _secCtx.isUserInAllRoles(<#list element.roles as role>"${role}"<#if role?has_next>, </#if></#list>) ? "" : "none";
+                   // HTML and SVG elements both have style; elemental2 declares it on HTMLElement only
+                   elemental2.dom.HTMLElement _styled = Js.uncheckedCast(_target);
+                   _styled.style.display = _secCtx.isUserInAllRoles(<#list element.roles as role>"${role}"<#if role?has_next>, </#if></#list>) ? "" : "none";
                };
                _guard[0].run();
                _secCtx.addChangeListener(_guard[0]);
@@ -109,11 +111,11 @@
     <#if event.rootBound>
        eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", instance.getElement(), (e) -> {
     <#elseif event.elementoIsElement>
-       eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", (elemental2.dom.HTMLElement) ((org.jboss.elemento.IsElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${event.mangleName}", instance))).element(), (e) -> {
+       eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", (elemental2.dom.Element) ((org.jboss.elemento.IsElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${event.mangleName}", instance))).element(), (e) -> {
     <#elseif event.isElement>
        eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", ((io.crysknife.client.IsElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${event.mangleName}", instance))).getElement(), (e) -> {
     <#else>
-       eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", ((elemental2.dom.HTMLElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${event.mangleName}", instance))), (e) -> {
+       eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", ((elemental2.dom.Element) Js.asPropertyMap(instance).get(Reflect.objectProperty("${event.mangleName}", instance))), (e) -> {
     </#if>
            ${event.call}
        }));
