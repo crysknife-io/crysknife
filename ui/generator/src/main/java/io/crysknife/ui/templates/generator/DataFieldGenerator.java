@@ -35,27 +35,13 @@ import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Types;
 
-import com.github.javaparser.ast.expr.BinaryExpr;
-import com.github.javaparser.ast.expr.CastExpr;
-import com.github.javaparser.ast.expr.EnclosedExpr;
-import com.github.javaparser.ast.expr.Expression;
-import com.github.javaparser.ast.expr.MethodCallExpr;
-import com.github.javaparser.ast.expr.NameExpr;
-import com.github.javaparser.ast.expr.NullLiteralExpr;
-import com.github.javaparser.ast.expr.StringLiteralExpr;
-import com.github.javaparser.ast.stmt.BlockStmt;
-import com.github.javaparser.ast.stmt.IfStmt;
-import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
 import com.google.common.base.Strings;
-import elemental2.dom.HTMLElement;
-import io.crysknife.client.Reflect;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.ui.security.IfRole;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.generator.dto.TemplateDefinition;
-import jsinterop.base.Js;
 import org.jboss.gwt.elemento.processor.TemplateSelector;
 import org.jboss.gwt.elemento.processor.context.DataElementInfo;
 import org.jboss.gwt.elemento.processor.context.TemplateContext;
@@ -150,46 +136,10 @@ public class DataFieldGenerator {
         return element.getQualifiedName().contentEquals(Object.class.getName()) ? null : element;
     }
 
+    /** Describes the data fields for ui.ftlh, which writes their wiring into the factory. */
     void generateCode(TemplateContext templateContext, TemplateDefinition templateDefinition) {
-        Expression instance = new NameExpr("instance");
-        instance = new MethodCallExpr(instance, "getElement");
-
         for (DataElementInfo element : templateContext.getDataElements()) {
-            MethodCallExpr resolveElement;
-            MethodCallExpr fieldAccessCallExpr = getFieldAccessCallExpr(element);
-
-            IfStmt ifStmt = new IfStmt().setCondition(
-                    new BinaryExpr(fieldAccessCallExpr, new NullLiteralExpr(), BinaryExpr.Operator.EQUALS));
-
-            if (element.needsCast()) {
-                resolveElement = new MethodCallExpr(
-                        new ClassOrInterfaceType().setName("TemplateUtil").getNameAsExpression(),
-                        "resolveElementAs")
-                        .setTypeArguments(new ClassOrInterfaceType().setName(element.getType().toString()))
-                        .addArgument(instance).addArgument(new StringLiteralExpr(element.getSelector()));
-            } else {
-                resolveElement = new MethodCallExpr(
-                        new ClassOrInterfaceType().setName("TemplateUtil").getNameAsExpression(),
-                        "resolveElement").addArgument(instance)
-                        .addArgument(new StringLiteralExpr(element.getName()));
-            }
             String mangleName = j2CLUtils.getVariableMangledName(element.getField());
-            MethodCallExpr fieldSetCallExpr =
-                    new MethodCallExpr(
-                            new MethodCallExpr(new NameExpr(Js.class.getSimpleName()), "asPropertyMap")
-                                    .addArgument("instance"),
-                            "set").addArgument(
-                            new MethodCallExpr(new NameExpr(Reflect.class.getSimpleName()), "objectProperty")
-                                    .addArgument(new StringLiteralExpr(mangleName)).addArgument("instance"));
-
-            ifStmt.setThenStmt(
-                    new BlockStmt().addAndGetStatement(fieldSetCallExpr.addArgument(resolveElement)));
-            ifStmt.setElseStmt(new BlockStmt().addAndGetStatement(new MethodCallExpr(
-                    new ClassOrInterfaceType().setName("TemplateUtil").getNameAsExpression(),
-                    "replaceElement").addArgument(instance)
-                    .addArgument(new StringLiteralExpr(element.getSelector()))
-                    .addArgument(getInstanceByElementKind(element, fieldAccessCallExpr))));
-
             boolean isElemento =
                     element.getKind() == DataElementInfo.Kind.ElementoIsElement;
             boolean isCrysknifeIsElement =
@@ -198,41 +148,10 @@ public class DataFieldGenerator {
             // values printed into Java string literals by ui.ftlh
             List<String> roles = getIfRoleValues(element.getField()).stream()
                     .map(TemplatedGeneratorUtils::escapeJavaString).collect(Collectors.toList());
-            io.crysknife.ui.templates.generator.dto.Element elementDto =
-                    new io.crysknife.ui.templates.generator.dto.Element(
-                            TemplatedGeneratorUtils.escapeJavaString(element.getSelector()), mangleName,
-                            element.getType().toString(), element.needsCast(), isElemento,
-                            isCrysknifeIsElement, useBean, roles);
-
-            templateDefinition.getElements().add(elementDto);
+            templateDefinition.getElements().add(new io.crysknife.ui.templates.generator.dto.Element(
+                    TemplatedGeneratorUtils.escapeJavaString(element.getSelector()), mangleName,
+                    element.getType().toString(), isElemento, isCrysknifeIsElement, useBean, roles));
         }
-    }
-
-    MethodCallExpr getFieldAccessCallExpr(DataElementInfo info) {
-        return getFieldAccessCallExpr(info.getField());
-    }
-
-    MethodCallExpr getFieldAccessCallExpr(VariableElement field) {
-        String mangleName = j2CLUtils.getVariableMangledName(field);
-
-        return new MethodCallExpr(
-                new MethodCallExpr(new NameExpr(Js.class.getSimpleName()), "asPropertyMap")
-                        .addArgument("instance"),
-                "get").addArgument(
-                new MethodCallExpr(new NameExpr(Reflect.class.getSimpleName()), "objectProperty")
-                        .addArgument(new StringLiteralExpr(mangleName)).addArgument("instance"));
-    }
-
-    Expression getInstanceByElementKind(DataElementInfo element, Expression instance) {
-        if (element.getKind().equals(DataElementInfo.Kind.IsElement)) {
-            instance = new MethodCallExpr(
-                    new EnclosedExpr(new CastExpr(new ClassOrInterfaceType()
-                            .setName(io.crysknife.client.IsElement.class.getCanonicalName()), instance)),
-                    "getElement");
-        }
-
-        return new EnclosedExpr(new CastExpr(
-                new ClassOrInterfaceType().setName(HTMLElement.class.getCanonicalName()), instance));
     }
 
     private void verifyHTMLElement(String htmlType, String selector, Element element,

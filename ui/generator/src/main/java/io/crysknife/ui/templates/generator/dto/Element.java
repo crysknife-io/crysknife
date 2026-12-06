@@ -23,42 +23,16 @@ public class Element {
   private final String mangledName;
   private final String element;
 
-  private final boolean needCast;
   private final boolean elementoIsElement;
   private final boolean isElement;
   private final boolean useBean;
   private final List<String> roles;
 
-  public Element(String name, String mangledName, String element) {
-    this(name, mangledName, element, false, false, false, false);
-  }
-
-  public Element(String name, String mangledName, String element, boolean needCast) {
-    this(name, mangledName, element, needCast, false, false, false);
-  }
-
-  public Element(String name, String mangledName, String element, boolean needCast,
-      boolean elementoIsElement) {
-    this(name, mangledName, element, needCast, elementoIsElement, false, false);
-  }
-
-  public Element(String name, String mangledName, String element, boolean needCast,
-      boolean elementoIsElement, boolean isElement) {
-    this(name, mangledName, element, needCast, elementoIsElement, isElement, false);
-  }
-
-  public Element(String name, String mangledName, String element, boolean needCast,
-      boolean elementoIsElement, boolean isElement, boolean useBean) {
-    this(name, mangledName, element, needCast, elementoIsElement, isElement, useBean,
-        Collections.emptyList());
-  }
-
-  public Element(String name, String mangledName, String element, boolean needCast,
-      boolean elementoIsElement, boolean isElement, boolean useBean, List<String> roles) {
+  public Element(String name, String mangledName, String element, boolean elementoIsElement,
+      boolean isElement, boolean useBean, List<String> roles) {
     this.name = name;
     this.mangledName = mangledName;
     this.element = element;
-    this.needCast = needCast;
     this.elementoIsElement = elementoIsElement;
     this.isElement = isElement;
     this.useBean = useBean;
@@ -75,10 +49,6 @@ public class Element {
 
   public String getElement() {
     return element;
-  }
-
-  public boolean isNeedCast() {
-    return needCast;
   }
 
   public boolean isElementoIsElement() {

@@ -18,7 +18,6 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 
 import com.google.common.base.Strings;
-import elemental2.dom.HTMLElement;
 
 public class DataElementInfo {
 
@@ -80,10 +79,6 @@ public class DataElementInfo {
 
   public String getStrategy() {
     return strategy;
-  }
-
-  public boolean needsCast() {
-    return kind == Kind.HTMLElement && !type.equals(HTMLElement.class.getName());
   }
 
   @Override

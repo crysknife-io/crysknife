@@ -22,14 +22,9 @@ import java.nio.charset.StandardCharsets;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.type.TypeMirror;
 
-import com.github.javaparser.ast.expr.Expression;
-import com.github.javaparser.ast.expr.MethodCallExpr;
-import com.github.javaparser.ast.expr.NameExpr;
 import elemental2.dom.HTMLElement;
-import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.context.IOCContext;
 import org.jboss.gwt.elemento.processor.context.DataElementInfo;
-import org.jboss.gwt.elemento.processor.context.TemplateContext;
 
 public class TemplatedGeneratorUtils {
 
@@ -37,26 +32,6 @@ public class TemplatedGeneratorUtils {
 
   public TemplatedGeneratorUtils(IOCContext iocContext) {
     this.processingEnvironment = iocContext.getGenerationContext().getProcessingEnvironment();
-  }
-
-  public String getGetRootElementMethodName(DataElementInfo.Kind kind) {
-    if (kind.equals(DataElementInfo.Kind.IsElement)) {
-      return "getElement";
-    } else if (kind.equals(DataElementInfo.Kind.ElementoIsElement)) {
-      return "element";
-    }
-    throw new GenerationException("Unable to find type of " + kind);
-  }
-
-
-  public Expression getInstanceMethodName(DataElementInfo.Kind kind) {
-    return new MethodCallExpr(new NameExpr("instance"), getGetRootElementMethodName(kind));
-  }
-
-
-  public Expression getInstanceCallExpression(TemplateContext templateContext) {
-    DataElementInfo.Kind kind = getDataElementInfoKind(templateContext.getDataElementType());
-    return getInstanceMethodName(kind);
   }
 
   public DataElementInfo.Kind getDataElementInfoKind(TypeMirror dataElementType) {
