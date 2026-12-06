@@ -102,6 +102,7 @@ public class NavigationGraphGenerator {
     public static final String CLASS_NAME = "GeneratedNavigationGraph";
     private final Set<TypeElement> pages;
     private BiMap<String, TypeElement> pageNames = new BiMap<>();
+    private final Map<String, TypeElement> pagePaths = new HashMap<>();
     private IOCContext context;
     private CompilationUnit compilationUnit;
 
@@ -213,6 +214,15 @@ public class NavigationGraphGenerator {
         if (prevPageWithThisName != null) {
             throw new GenerationException("Page names must be unique, but " + prevPageWithThisName
                     + " and " + page + " are both named [" + pageName + "]");
+        }
+
+        // the matcher strips a leading slash, and parameter names do not change what matches
+        String path = getPageURL(page, pageName).replaceFirst("^/", "")
+                .replaceAll("\\{[^}]+\\}", "{}");
+        TypeElement prevPageWithThisPath = pagePaths.put(path, page);
+        if (prevPageWithThisPath != null) {
+            throw new GenerationException("Page paths must be unique, but " + prevPageWithThisPath
+                    + " and " + page + " have the same path [" + path + "]");
         }
 
         String pageImplStmt = generateNewInstanceOfPageImpl(page, pageName, ctor);

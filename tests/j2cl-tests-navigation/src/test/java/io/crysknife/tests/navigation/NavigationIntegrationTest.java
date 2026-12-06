@@ -880,6 +880,26 @@ public class NavigationIntegrationTest {
         assertEquals(1, countOccurrences(log(), "[ItemDetailPage] @PageShown"), log());
     }
 
+    // --- Page paths ---
+
+    /** A literal path is chosen over a pattern with a parameter that also matches it. */
+    @Test
+    void testLiteralPathWinsOverPathParameter() {
+        navigateToHash("items/new/detail");
+        waitForElement("new-item-page");
+        navigateToHash("items/42/detail");
+        waitForElement("item-detail-page");
+    }
+
+    /** Characters of a path that are special in a regular expression match only themselves. */
+    @Test
+    void testPathWithRegexCharactersMatchesLiterally() {
+        navigateToHash("v1.0/c++");
+        waitForElement("version-page");
+        navigateToHash("v1x0/c++");
+        waitForElement("home-page");
+    }
+
     private void waitForParamDisplay(String text) {
         new WebDriverWait(driver, Duration.ofSeconds(10))
             .until(d -> d.findElement(By.id("param-display")).getText().contains(text));

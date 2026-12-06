@@ -1339,6 +1339,9 @@ public class ComponentPage implements IsElement {
   // Anything goes...
 }
 ```
+
+A path may hold path parameters in braces, such as `items/{id}/detail`. Every other character matches only itself, so `v1.0` does not match `v1x0`. Two pages may not have the same path: paths that differ only in a leading slash or in the names of their parameters (`items/{id}` and `/items/{key}`) are reported at compile time. When several paths match a URL, the most specific one wins: the one with fewer parameters, so `items/new` is chosen over `items/{id}`, and then the one with the longer text before its first parameter.
+
 ### 3.4.2. The Default (Starting) Page
 Each application must have exactly one default page. This requirement is enforced at compile time. This default page is displayed when there is no fragment ID present in the browser’s location bar.
 
