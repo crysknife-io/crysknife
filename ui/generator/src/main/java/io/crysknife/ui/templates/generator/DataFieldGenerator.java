@@ -33,6 +33,7 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
+import javax.lang.model.util.Types;
 
 import com.github.javaparser.ast.expr.BinaryExpr;
 import com.github.javaparser.ast.expr.CastExpr;
@@ -92,29 +93,41 @@ public class DataFieldGenerator {
                         throw messages.abort(field, "@%s member must not be static",
                                 DataField.class.getSimpleName());
                     }
+                    TypeMirror fieldType = fieldTypeIn(type, field);
                     DataElementInfo.Kind kind =
-                            templatedGeneratorUtils.getDataElementInfoKind(field.asType());
+                            templatedGeneratorUtils.getDataElementInfoKind(fieldType);
                     if (kind == DataElementInfo.Kind.Custom
-                            && !templatedGeneratorUtils.isAssignable(field.asType(),
+                            && !templatedGeneratorUtils.isAssignable(fieldType,
                                     elemental2.dom.Element.class)) {
                         throw messages.abort(field,
                                 "@%s field of type %s must be an elemental2 Element or an IsElement",
-                                DataField.class.getSimpleName(), field.asType());
+                                DataField.class.getSimpleName(), fieldType);
                     }
 
                     String selector = getSelector(field);
                     verifySelector(selector, field, templateSelector, root);
                     verifyOwnElement(selector, field, templateSelector, root, targets);
 
-                    String typeName = MoreTypes.asTypeElement(field.asType()).getQualifiedName().toString();
+                    String typeName = MoreTypes.asTypeElement(fieldType).getQualifiedName().toString();
                     if (kind == DataElementInfo.Kind.HTMLElement) {
                         verifyHTMLElement(typeName, selector, field, templateSelector, root);
                     }
 
                     String strategy = getStrategy(field);
-                    dataElements.add(new DataElementInfo(field, selector, kind, strategy));
+                    dataElements.add(new DataElementInfo(field, fieldType, selector, kind, strategy));
                 });
         return dataElements;
+    }
+
+    /**
+     * The type of a data field as seen from the bean: {@code T box} of {@code Base<T>} is an
+     * {@code HTMLInputElement} in {@code Page extends Base<HTMLInputElement>}. A type variable the
+     * bean leaves open stands for its bound.
+     */
+    private TypeMirror fieldTypeIn(TypeElement type, VariableElement field) {
+        Types types = processingEnvironment.getTypeUtils();
+        TypeMirror fieldType = types.asMemberOf(MoreTypes.asDeclared(type.asType()), field);
+        return fieldType.getKind() == TypeKind.TYPEVAR ? types.erasure(fieldType) : fieldType;
     }
 
     /** {@code @DataField} fields of the bean and its superclasses, private ones included. */

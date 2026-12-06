@@ -527,6 +527,41 @@ public class TemplateGeneratorTest {
     assertTrue(result.toString(), result.hasError("same template element"));
   }
 
+  /** A data field typed by a type variable of a superclass gets the bean's type argument. */
+  @Test
+  public void genericInheritedDataFieldCompiles() {
+    String base = IMPORTS + "public abstract class Base<T extends HTMLElement> {\n"
+        + "  @DataField protected T box;\n"
+        + "}\n";
+    String source = IMPORTS + "@Singleton " + inline(
+        "<div data-field='root'><input data-field='box'></div>") + "\n"
+        + "public class Page extends Base<HTMLInputElement> implements IsElement<HTMLDivElement> {\n"
+        + "  @Inject @DataField HTMLDivElement root;\n"
+        + "  @Override public HTMLDivElement getElement() { return root; }\n"
+        + "}\n";
+    TemplateTestCompiler.Result result =
+        TemplateTestCompiler.compile(Map.of("App", APP, "Base", base, "Page", source));
+    assertTrue(result.toString(), result.success);
+  }
+
+  /** The type argument is checked against the template tag like any field type. */
+  @Test
+  public void genericInheritedDataFieldWithWrongTagIsReported() {
+    String base = IMPORTS + "public abstract class Base<T extends HTMLElement> {\n"
+        + "  @DataField protected T box;\n"
+        + "}\n";
+    String source = IMPORTS + "@Singleton " + inline(
+        "<div data-field='root'><span data-field='box'></span></div>") + "\n"
+        + "public class Page extends Base<HTMLInputElement> implements IsElement<HTMLDivElement> {\n"
+        + "  @Inject @DataField HTMLDivElement root;\n"
+        + "  @Override public HTMLDivElement getElement() { return root; }\n"
+        + "}\n";
+    TemplateTestCompiler.Result result =
+        TemplateTestCompiler.compile(Map.of("App", APP, "Base", base, "Page", source));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("wrong HTML element"));
+  }
+
   /** A private field of a superclass and a field of the bean with the same name. */
   @Test
   public void inheritedDataFieldForTheSameElementIsReported() {
