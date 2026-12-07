@@ -1363,7 +1363,19 @@ Pages are looked up as CDI beans, so you can inject other CDI beans into fields 
 DefaultPage is just one example of a page role. A page role is simply an interface used to mark @Page types. The main uses for page roles:
 
 Using the Navigation singleton, you can look up all pages that have a specific role.
-If a role is unique (as is the case with DefaultPage) then it should extend UniquePageRole, making it possible to navigate to the page by its role.
+If a role is unique (as is the case with DefaultPage) then it should extend UniquePageRole, making it possible to navigate to the page by its role. At most one page may have a unique role; a second one is reported at compile time.
+
+The built-in unique roles are `DefaultPage`, `PageNotFound` (shown for a URL or page name that matches no page; without one the default page is shown), `LoginPage` and `SecurityError` (see 3.4.7.3).
+
+To go to a page by its role, inject a `TransitionToRole`:
+
+```java
+@Inject TransitionToRole<LoginPage> toLogin;
+
+void onSessionExpired() {
+  toLogin.go();
+}
+```
 
 ### 3.4.4. Page Lifecycle
 
@@ -1438,7 +1450,19 @@ void onOrderSubmitted() {
 }
 ```
 
-When the navigation goes elsewhere on its own, it replaces the entry too. This happens when a security check or a navigation filter redirects a URL the user opened, or when an invalid URL leads to the not-found or default page. Going back then does not land on the URL that redirects again.
+A link to a page is a `TransitionAnchor`: an `<a>` element whose `href` is the URL of the page. A plain click navigates within the application; a click with Ctrl, Cmd, Shift or Alt, or with the middle button, is left to the browser, which opens the URL in a new tab or window. `TransitionAnchorFactory` makes links with state:
+
+```java
+@Inject TransitionAnchorFactory<ItemPage> itemLinks;
+
+HTMLAnchorElement linkTo(Item item) {
+  HTMLAnchorElement link = itemLinks.get("id", item.getId()).getElement();
+  link.textContent = item.getName();
+  return link;
+}
+```
+
+When the navigation goes elsewhere on its own, it replaces the entry too. This happens when a security check or a navigation filter redirects a URL the user opened, when `@PageShowing` redirects with `control.redirect(...)` or `control.redirectToRole(...)`, or when an invalid URL leads to the not-found or default page. Going back then does not land on the URL that redirects again.
 
 ### 3.4.6. Page State (URL Parameters)
 

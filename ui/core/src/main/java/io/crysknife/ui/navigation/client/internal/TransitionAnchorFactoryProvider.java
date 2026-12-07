@@ -14,10 +14,12 @@
 
 package io.crysknife.ui.navigation.client.internal;
 
-import jakarta.inject.Inject;
-import jakarta.inject.Singleton;
+import java.lang.annotation.Annotation;
 
-import io.crysknife.client.IsElement;
+import jakarta.inject.Inject;
+
+import io.crysknife.client.ioc.ContextualTypeProvider;
+import io.crysknife.client.ioc.IOCProvider;
 import io.crysknife.ui.navigation.client.HistoryTokenFactory;
 import io.crysknife.ui.navigation.client.Navigation;
 
@@ -27,18 +29,21 @@ import io.crysknife.ui.navigation.client.Navigation;
  *
  * @author eric.wittmann@redhat.com
  */
-@Singleton
-public class TransitionAnchorFactoryProvider {
+@IOCProvider
+public class TransitionAnchorFactoryProvider implements ContextualTypeProvider<TransitionAnchorFactory> {
 
     @Inject
     Navigation navigation;
+
     @Inject
     HistoryTokenFactory htFactory;
 
+    @Override
     @SuppressWarnings({"rawtypes", "unchecked"})
-    public TransitionAnchorFactory provide(Class<?>[] typeargs) {
-        Class<IsElement> toPageType = (Class<IsElement>) typeargs[0];
-        return new TransitionAnchorFactory<>(navigation, toPageType, htFactory);
+    public TransitionAnchorFactory provide(Class<?>[] typeargs, Annotation[] qualifiers) {
+        if (typeargs.length == 0) {
+            throw new IllegalArgumentException("TransitionAnchorFactory must be parameterized with a page type");
+        }
+        return new TransitionAnchorFactory(navigation, typeargs[0], htFactory);
     }
-
 }

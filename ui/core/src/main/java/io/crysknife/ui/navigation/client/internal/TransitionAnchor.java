@@ -18,12 +18,15 @@ import elemental2.dom.DomGlobal;
 import elemental2.dom.Event;
 import elemental2.dom.EventListener;
 import elemental2.dom.HTMLAnchorElement;
+import elemental2.dom.MouseEvent;
+import io.crysknife.client.IsElement;
 import io.crysknife.client.internal.Assert;
 import io.crysknife.client.internal.collections.ImmutableMultimap;
 import io.crysknife.client.internal.collections.Multimap;
 import io.crysknife.ui.navigation.client.HistoryToken;
 import io.crysknife.ui.navigation.client.HistoryTokenFactory;
 import io.crysknife.ui.navigation.client.Navigation;
+import jsinterop.base.Js;
 
 /**
  * Represents an anchor widget that, when clicked, will navigate the user to another page in the
@@ -36,7 +39,7 @@ import io.crysknife.ui.navigation.client.Navigation;
  * @param <P> The type of the target page ("to page")
  * @author eric.wittmann@redhat.com
  */
-public final class TransitionAnchor<P> implements EventListener {
+public final class TransitionAnchor<P> implements EventListener, IsElement<HTMLAnchorElement> {
 
   private final Navigation navigation;
   private final Class<P> toPageWidgetType;
@@ -91,6 +94,12 @@ public final class TransitionAnchor<P> implements EventListener {
   /**
    * The page this transition goes to.
    */
+  /** The link: add it to the page; its href is the URL of the target page. */
+  @Override
+  public HTMLAnchorElement getElement() {
+    return anchor;
+  }
+
   public Class<P> toPageType() {
     return toPageWidgetType;
   }
@@ -113,6 +122,11 @@ public final class TransitionAnchor<P> implements EventListener {
 
   @Override
   public void handleEvent(Event evt) {
+    MouseEvent mouse = Js.uncheckedCast(evt);
+    if (mouse.button != 0 || mouse.ctrlKey || mouse.metaKey || mouse.shiftKey || mouse.altKey) {
+      // a new tab or window: the browser follows the href
+      return;
+    }
     navigation.goTo(toPageWidgetType, this.state);
     evt.stopPropagation();
     evt.preventDefault();

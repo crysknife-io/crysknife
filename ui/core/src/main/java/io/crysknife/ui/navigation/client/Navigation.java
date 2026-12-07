@@ -340,6 +340,9 @@ public class Navigation {
 
         redirectDepth++;
         if (redirectDepth >= MAXIMUM_REDIRECTS) {
+            // give up this navigation, not every later one
+            redirectDepth = 0;
+            queuedRequests.clear();
             throw new RedirectLoopException("Maximum redirect limit of " + MAXIMUM_REDIRECTS
                     + " reached. " + "Do you have a redirect loop?");
         }
@@ -435,7 +438,7 @@ public class Navigation {
                 }, () -> {
                     locked = false;
                     abandon(request, page);
-                });
+                }, true);
 
                 try {
                     locked = true;

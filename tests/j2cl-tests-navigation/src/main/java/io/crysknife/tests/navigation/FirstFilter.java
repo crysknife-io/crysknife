@@ -40,6 +40,9 @@ public class FirstFilter implements NavigationFilter {
     if ("redirect".equals(mode)) {
       return Redirect.to(PageA.class);
     }
+    if ("loop".equals(mode)) {
+      return Redirect.to(FilteredPage.class);
+    }
     if ("stay".equals(mode)) {
       return Redirect.stay();
     }

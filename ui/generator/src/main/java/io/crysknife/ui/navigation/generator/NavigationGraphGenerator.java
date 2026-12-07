@@ -95,6 +95,7 @@ public class NavigationGraphGenerator {
     private final Set<TypeElement> pages;
     private BiMap<String, TypeElement> pageNames = new BiMap<>();
     private final Map<String, TypeElement> pagePaths = new HashMap<>();
+    private final Map<String, TypeElement> uniqueRoles = new HashMap<>();
     private IOCContext context;
     private CompilationUnit compilationUnit;
 
@@ -183,6 +184,18 @@ public class NavigationGraphGenerator {
         String pageName = getPageName(page);
 
         Set<String> annotatedPageRoles = getRoles(annotation);
+        TypeMirror uniquePageRole = getTypeMirror(UniquePageRole.class);
+        for (String role : annotatedPageRoles) {
+            TypeElement roleType = context.getGenerationContext().getElements().getTypeElement(role);
+            if (roleType != null && isAssignable(roleType.asType(), uniquePageRole)) {
+                TypeElement prevPageWithThisRole = uniqueRoles.put(role, page);
+                if (prevPageWithThisRole != null) {
+                    throw new GenerationException("The role " + roleType.getSimpleName()
+                            + " is unique, but both " + prevPageWithThisRole + " and " + page
+                            + " have it");
+                }
+            }
+        }
 
         TypeElement prevPageWithThisName = pageNames.put(pageName, page);
         if (prevPageWithThisName != null) {

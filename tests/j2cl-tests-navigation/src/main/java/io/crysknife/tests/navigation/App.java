@@ -16,12 +16,19 @@ package io.crysknife.tests.navigation;
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
 
+import elemental2.core.JsArray;
 import elemental2.dom.DomGlobal;
+import elemental2.dom.HTMLAnchorElement;
 import elemental2.dom.HTMLElement;
 import io.crysknife.annotation.Application;
 import io.crysknife.client.internal.collections.Multimap;
+import io.crysknife.ui.navigation.client.DefaultContentDelegation;
+import io.crysknife.ui.navigation.client.LoginPage;
 import io.crysknife.ui.navigation.client.Navigation;
 import io.crysknife.ui.navigation.client.TransitionTo;
+import io.crysknife.ui.navigation.client.TransitionToRole;
+import io.crysknife.ui.navigation.client.internal.DelegationControl;
+import io.crysknife.ui.navigation.client.internal.TransitionAnchorFactory;
 import io.crysknife.ui.security.SecurityContext;
 import io.crysknife.ui.security.UserImpl;
 import jsinterop.annotations.JsFunction;
@@ -42,6 +49,12 @@ public class App {
 
   @Inject
   private NavigationEventLogger navigationEventLogger;
+
+  @Inject
+  private TransitionToRole<LoginPage> toLogin;
+
+  @Inject
+  private TransitionAnchorFactory<PageB> anchorsToB;
 
   @JsFunction
   interface SignIn {
@@ -78,6 +91,25 @@ public class App {
         .setUser(role == null ? null : new UserImpl("alice", role)));
     // sets what FirstFilter does with the Filtered page
     Js.asPropertyMap(DomGlobal.window).set("__filterMode", (Command) mode -> FirstFilter.mode = mode);
+    // goes to the page with the LoginPage role
+    Js.asPropertyMap(DomGlobal.window).set("__toLogin", (Command) ignored -> toLogin.go());
+    // adds a link to PageB with userId=9 to the page
+    Js.asPropertyMap(DomGlobal.window).set("__addAnchor", (Command) text -> {
+      HTMLAnchorElement anchor = anchorsToB.get("userId", "9").getElement();
+      anchor.id = "anchor-b";
+      anchor.textContent = text;
+      DomGlobal.document.body.appendChild(anchor);
+    });
+    // shows and hides pages through a content delegation that logs
+    Js.asPropertyMap(DomGlobal.window).set("__logDelegation",
+        (Command) ignored -> navigation.setContentDelegation(new DefaultContentDelegation() {
+          @Override
+          public void showContent(Object page, HTMLElement container,
+              JsArray<HTMLElement> elements, Object previousPage, DelegationControl control) {
+            NavigationTestLogger.log("[Delegation] show");
+            super.showContent(page, container, elements, previousPage, control);
+          }
+        }));
     // goes to the page with the given name
     Js.asPropertyMap(DomGlobal.window).set("__goTo", (Command) name -> navigation.goTo(name));
     // opens PageB in place of the current history entry

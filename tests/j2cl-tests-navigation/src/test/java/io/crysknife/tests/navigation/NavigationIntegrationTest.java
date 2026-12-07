@@ -842,6 +842,8 @@ public class NavigationIntegrationTest {
         waitForElement("page-a");
 
         navigateToHash("PageC?count=abc");
+        waitForElement("not-found-page");
+        navigateToHash("HomePage");
         waitForElement("home-page");
         clickElement("go-to-a-btn");
         waitForElement("page-a");
@@ -897,7 +899,7 @@ public class NavigationIntegrationTest {
         navigateToHash("v1.0/c++");
         waitForElement("version-page");
         navigateToHash("v1x0/c++");
-        waitForElement("home-page");
+        waitForElement("not-found-page");
     }
 
     // --- Navigation filters ---
@@ -970,7 +972,7 @@ public class NavigationIntegrationTest {
         clickElement("go-to-a-btn");
         waitForElement("page-a");
         navigateToHash("NoSuchPage");
-        waitForElement("home-page");
+        waitForElement("not-found-page");
         js("history.back()");
         waitForElement("page-a");
     }
@@ -1050,6 +1052,183 @@ public class NavigationIntegrationTest {
         new WebDriverWait(driver, Duration.ofSeconds(5))
             .until(d -> log().contains("[Event] PageB"));
         assertTrue(log().contains("[Event] PageB {tag=[a, b], userId=7}"), log());
+    }
+
+    // --- Browser history ---
+
+    /**
+     * Back and forward show the page with the state of the history entry. In a tab of its own:
+     * Chrome keeps 50 history entries, which the tests before fill.
+     */
+    @Test
+    void testBackAndForwardRestoreState() {
+        String tab = driver.getWindowHandle();
+        driver.switchTo().newWindow(org.openqa.selenium.WindowType.TAB);
+        try {
+            loadPage();
+            backAndForward();
+        } finally {
+            driver.close();
+            driver.switchTo().window(tab);
+        }
+    }
+
+    private void backAndForward() {
+        navigateToHash("PageB?userId=1");
+        waitForState("userId=1");
+        navigateToHash("PageB?userId=2");
+        waitForState("userId=2");
+        navigateToHash("PageA");
+        waitForElement("page-a");
+
+        js("history.back()");
+        waitForState("userId=2");
+        js("history.back()");
+        waitForState("userId=1");
+        js("history.forward()");
+        waitForState("userId=2");
+    }
+
+    // --- Opening the application with a URL ---
+
+    @Test
+    void testDeepLinkWithState() {
+        open("PageB?userId=5");
+        waitForState("userId=5");
+        assertEquals(1, countOccurrences(log(), "[PageB] @PageShowing"), log());
+        assertEquals(0, countOccurrences(log(), "[HomePage]"), log());
+    }
+
+    @Test
+    void testDeepLinkWithPathParameter() {
+        open("items/42/detail");
+        waitForParamDisplay("id = [42]");
+    }
+
+    @Test
+    void testDeepLinkToUnknownPage() {
+        open("NoSuchPage");
+        waitForElement("not-found-page");
+        assertEquals("NotFound", hash());
+    }
+
+    @Test
+    void testDeepLinkToDeniedPage() {
+        open("Secured");
+        waitForElement("sign-in-page");
+        assertEquals(0, countOccurrences(log(), "[Secured] created"), log());
+    }
+
+    /** On the first navigation a filter sees no current page. */
+    @Test
+    void testDeepLinkFilterSeesNoCurrentPage() {
+        open("Filtered");
+        waitForElement("filtered-page");
+        assertTrue(log().contains("[Filter] first from null"), log());
+    }
+
+    // --- Navigating to the page shown ---
+
+    /** Going to the page shown again runs its lifecycle once more, hidden before shown. */
+    @Test
+    void testGoToPageShownAgain() {
+        clickElement("go-to-a-btn");
+        waitForElement("page-a");
+        js("window.__goTo('PageA')");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> countOccurrences(log(), "[PageA] @PageShown") == 2);
+        assertEquals(1, countOccurrences(log(), "[PageA] @PageHidden"), log());
+        assertNotNull(driver.findElement(By.id("page-a")));
+        assertEquals("PageA", hash());
+    }
+
+    // --- Redirects ---
+
+    /** A redirect from @PageShowing shows the other page, in place of the URL that was opened. */
+    @Test
+    void testRedirectFromPageShowing() {
+        navigateToHash("Redirecting");
+        waitForElement("page-a");
+        assertEquals("PageA", hash());
+        js("history.back()");
+        waitForElement("home-page");
+    }
+
+    /** After a redirect loop is detected, navigation goes on working. */
+    @Test
+    void testNavigationWorksAfterRedirectLoop() throws InterruptedException {
+        js("window.__filterMode('loop')");
+        navigateToHash("Filtered");
+        Thread.sleep(500);
+        js("window.__filterMode(null)");
+        navigateToHash("PageA");
+        waitForElement("page-a");
+    }
+
+    @Test
+    void testGoToUnknownPageShowsNotFoundPage() {
+        js("window.__goTo('NoSuchPage')");
+        waitForElement("not-found-page");
+    }
+
+    // --- Roles, links, delegation, scopes ---
+
+    @Test
+    void testDenyAllPageIsDeniedEvenToAdmins() {
+        js("window.__signIn('admin')");
+        navigateToHash("Closed");
+        waitForElement("denied-page");
+    }
+
+    @Test
+    void testTransitionToRole() {
+        js("window.__toLogin()");
+        waitForElement("sign-in-page");
+    }
+
+    /** A TransitionAnchor is a link with the URL of its page, and clicking it goes there. */
+    @Test
+    void testTransitionAnchor() {
+        js("window.__addAnchor('to B')");
+        waitForElement("anchor-b");
+        String href = driver.findElement(By.id("anchor-b")).getAttribute("href");
+        assertTrue(href.endsWith("#PageB?userId=9"), href);
+        clickElement("anchor-b");
+        waitForState("userId=9");
+    }
+
+    @Test
+    void testCustomContentDelegation() {
+        js("window.__logDelegation()");
+        clickElement("go-to-a-btn");
+        waitForElement("page-a");
+        assertTrue(log().contains("[Delegation] show"), log());
+    }
+
+    /** A @Dependent page is created for every visit and destroyed when it is left. */
+    @Test
+    void testDependentPageIsCreatedPerVisit() {
+        navigateToHash("Filtered");
+        waitForElement("filtered-page");
+        navigateToHash("HomePage");
+        waitForElement("home-page");
+        navigateToHash("Filtered");
+        waitForElement("filtered-page");
+        assertEquals(2, countOccurrences(log(), "[Filtered] created"), log());
+        assertEquals(1, countOccurrences(log(), "[Filtered] destroyed"), log());
+    }
+
+    private void open(String hash) {
+        driver.get("about:blank");
+        driver.get(baseUrl + "/#" + hash);
+    }
+
+    private void waitForState(String text) {
+        new WebDriverWait(driver, Duration.ofSeconds(10)).until(d -> {
+            java.util.List<org.openqa.selenium.WebElement> display =
+                d.findElements(By.id("state-display"));
+            return !display.isEmpty() && display.get(0).getText().contains(text);
+        });
     }
 
     private void js(String script) {

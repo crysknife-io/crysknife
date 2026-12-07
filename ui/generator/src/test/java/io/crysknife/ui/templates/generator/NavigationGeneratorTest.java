@@ -117,4 +117,118 @@ public class NavigationGeneratorTest {
         "Second", page("public", "Second", "second", "")));
     assertTrue(result.toString(), result.success);
   }
+
+  // ------------------------------------------------------------------ reported mistakes
+
+  /** A page with the given @Page attributes, implementing IsElement, with the given members. */
+  private static String page(String name, String pageAttributes, String members) {
+    return "package test.q;\n"
+        + "import jakarta.inject.Inject;\n"
+        + "import jakarta.inject.Singleton;\n"
+        + "import elemental2.dom.HTMLDivElement;\n"
+        + "import io.crysknife.client.IsElement;\n"
+        + "import io.crysknife.ui.navigation.client.*;\n"
+        + "import io.crysknife.ui.navigation.client.annotation.*;\n"
+        + "import io.crysknife.ui.navigation.client.internal.NavigationControl;\n"
+        + "import io.crysknife.ui.templates.client.annotation.*;\n"
+        + "@Singleton @Page(" + pageAttributes + ")\n"
+        + "@Templated(inline = \"<div data-field='root'></div>\")\n"
+        + "public class " + name + " implements IsElement<HTMLDivElement> {\n"
+        + "  @Inject @DataField HTMLDivElement root;\n"
+        + members
+        + "  @Override public HTMLDivElement getElement() { return root; }\n"
+        + "}\n";
+  }
+
+  private static void assertReported(String message, String first, String second) {
+    TemplateTestCompiler.Result result =
+        TemplateTestCompiler.process(Map.of("App", APP, "First", first, "Second", second));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.failure.contains(message) || result.hasError(message));
+  }
+
+  private static void assertReported(String message, String firstMembers) {
+    assertReported(message, page("First", "path = \"first\"", firstMembers),
+        page("Second", "path = \"second\"", ""));
+  }
+
+  @Test
+  public void pageThatIsNoElementIsReported() {
+    assertReported("must implement io.crysknife.client.IsElement",
+        "package test.q;\n"
+            + "import jakarta.inject.Singleton;\n"
+            + "import io.crysknife.ui.navigation.client.annotation.Page;\n"
+            + "@Singleton @Page(path = \"first\") public class First {}\n",
+        page("Second", "path = \"second\"", ""));
+  }
+
+  @Test
+  public void unsupportedPageStateTypeIsReported() {
+    assertReported("has unsupported type java.util.Date", "  @PageState java.util.Date when;\n");
+  }
+
+  @Test
+  public void unsupportedPageStateListTypeIsReported() {
+    assertReported("unsupported List element type java.lang.Character",
+        "  @PageState java.util.List<Character> chars;\n");
+  }
+
+  @Test
+  public void defaultValueOfListIsReported() {
+    assertReported("defaultValue is not supported for List fields",
+        "  @PageState(defaultValue = \"1\") java.util.List<Integer> ids;\n");
+  }
+
+  @Test
+  public void privatePageStateIsReported() {
+    assertReported("must not be private", "  @PageState private String q;\n");
+  }
+
+  @Test
+  public void finalPageStateIsReported() {
+    assertReported("must not be final", "  @PageState final String q = null;\n");
+  }
+
+  @Test
+  public void lifecycleParameterOfWrongTypeIsReported() {
+    assertReported("may have only parameters of the types HistoryToken",
+        "  @PageShown void shown(NavigationControl control) {}\n");
+  }
+
+  @Test
+  public void lifecycleParameterOfPageHiddenIsReported() {
+    assertReported("may have no parameters", "  @PageHidden void hidden(HistoryToken token) {}\n");
+  }
+
+  @Test
+  public void lifecycleMethodWithResultIsReported() {
+    assertReported("must have a void return type", "  @PageShown String shown() { return null; }\n");
+  }
+
+  @Test
+  public void twoMethodsForOneLifecycleEventAreReported() {
+    assertReported("at most 1 @PageShowing method",
+        "  @PageShowing void a() {}\n  @PageShowing void b() {}\n");
+  }
+
+  @Test
+  public void defaultPageWithPathIsReported() {
+    assertReported("Default Page must not contain any path",
+        page("First", "path = \"first\", role = DefaultPage.class", ""),
+        page("Second", "path = \"second\"", ""));
+  }
+
+  @Test
+  public void twoDefaultPagesAreReported() {
+    assertReported("DefaultPage",
+        page("First", "role = DefaultPage.class", ""),
+        page("Second", "role = DefaultPage.class", ""));
+  }
+
+  @Test
+  public void twoPagesWithOneUniqueRoleAreReported() {
+    assertReported("LoginPage",
+        page("First", "path = \"first\", role = LoginPage.class", ""),
+        page("Second", "path = \"second\", role = LoginPage.class", ""));
+  }
 }
