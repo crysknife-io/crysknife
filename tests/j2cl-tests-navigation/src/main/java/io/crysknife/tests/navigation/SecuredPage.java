@@ -25,10 +25,10 @@ import io.crysknife.ui.navigation.client.annotation.Page;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.client.annotation.Templated;
 
-/** Only for admins: a user without the role must not even get an instance of it. */
+/** Only for admins and editors: a user without either role must not even get an instance of it. */
 @Dependent
 @Page(path = "Secured")
-@RolesAllowed("admin")
+@RolesAllowed({"admin", "editor"})
 @Templated("SecuredPage.html")
 public class SecuredPage implements IsElement<HTMLDivElement> {
 

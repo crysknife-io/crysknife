@@ -56,4 +56,14 @@ public class SecurityContext {
   public boolean isUserInAllRoles(String... roles) {
     return currentUser.hasAllRoles(roles);
   }
+
+  /** Whether the user has at least one of the roles, as {@code @RolesAllowed} requires. */
+  public boolean isUserInAnyRole(String... roles) {
+    for (String role : roles) {
+      if (currentUser.hasRole(role)) {
+        return true;
+      }
+    }
+    return false;
+  }
 }

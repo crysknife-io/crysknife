@@ -428,10 +428,11 @@ public class NavigationGraphGenerator {
             unit.addImport(LoginPage.class);
             String roles = Arrays.stream(rolesAllowed.value())
                     .map(role -> literal(role).toString()).collect(Collectors.joining(", "));
+            // as in Jakarta, any one of the roles is enough
             body = "SecurityContext _secCtx = beanManager.lookupBean(SecurityContext.class)"
                     + ".getInstance();"
                     + "if (!_secCtx.isLoggedIn()) { return LoginPage.class; }"
-                    + "if (!_secCtx.isUserInAllRoles(" + roles + ")) { return SecurityError.class; }"
+                    + "if (!_secCtx.isUserInAnyRole(" + roles + ")) { return SecurityError.class; }"
                     + "return null;";
         }
         node.addMember(StaticJavaParser.parseBodyDeclaration(

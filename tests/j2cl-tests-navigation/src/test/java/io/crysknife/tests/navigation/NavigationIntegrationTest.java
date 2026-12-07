@@ -835,6 +835,14 @@ public class NavigationIntegrationTest {
         assertEquals(1, countOccurrences(log(), "[Secured] destroyed"), log());
     }
 
+    /** @RolesAllowed lets in a user with any one of its roles, as in Jakarta. */
+    @Test
+    void testUserWithAnyOfTheRolesSeesPage() {
+        ((JavascriptExecutor) driver).executeScript("window.__signIn('editor')");
+        navigateToHash("Secured");
+        waitForElement("secured-page");
+    }
+
     /** A state value that fails to parse must not leave the hidden page as the current one. */
     @Test
     void testInvalidPageStatePreviousPageHiddenOnce() {

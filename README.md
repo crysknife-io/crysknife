@@ -1598,7 +1598,7 @@ public class AdminPage implements IsElement<HTMLDivElement> {
 @Templated
 @Singleton
 public class DashboardPage implements IsElement<HTMLDivElement> {
-    // Requires both "user" AND "admin" roles
+    // Requires the "user" OR the "admin" role
 }
 
 @Page(path = "disabled")
@@ -1612,7 +1612,7 @@ public class DisabledPage implements IsElement<HTMLDivElement> {
 
 When a user navigates to a protected page:
 1. If not logged in → redirects to the page with `LoginPage` role
-2. If logged in but missing required roles → redirects to the page with `SecurityError` role
+2. If logged in but without any of the listed roles → redirects to the page with `SecurityError` role. As in Jakarta, one of the roles is enough; `@IfRole` (below) differs and requires all of its roles
 3. `@DenyAll` → always redirects to `SecurityError`, regardless of authentication
 
 The check runs before anything else: the protected page is not created (no `@PostConstruct`), and the page shown so far stays until the redirect target replaces it.
