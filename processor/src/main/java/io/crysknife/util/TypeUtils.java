@@ -181,18 +181,31 @@ public class TypeUtils {
    * superclass/interface. Note that no constructors will be returned. TODO: should this use
    * javax.lang.model.util.Elements.getAllMembers(TypeElement) instead of our own getSuperTypes?
    */
+  /**
+   * The fields of a type and of its supertypes, including a superclass field hidden by a field of
+   * the same name: both are injected.
+   */
   public static Collection<VariableElement> getAllFieldsIn(Elements elements, TypeElement type) {
-    Map<String, VariableElement> fields = new LinkedHashMap<>();
-    ElementFilter.fieldsIn(type.getEnclosedElements())
-        .forEach(field -> fields.put(field.getSimpleName().toString(), field));
-
-    List<TypeElement> alltypes = getSuperTypes(elements, type);
-    for (TypeElement atype : alltypes) {
-      ElementFilter.fieldsIn(atype.getEnclosedElements()).stream()
-          .filter(field -> !fields.containsKey(field.getSimpleName().toString()))
-          .forEach(field -> fields.put(field.getSimpleName().toString(), field));
+    List<VariableElement> fields = new ArrayList<>(ElementFilter.fieldsIn(type.getEnclosedElements()));
+    for (TypeElement atype : getSuperTypes(elements, type)) {
+      for (VariableElement field : ElementFilter.fieldsIn(atype.getEnclosedElements())) {
+        if (!fields.contains(field)) {
+          fields.add(field);
+        }
+      }
     }
-    return fields.values();
+    return fields;
+  }
+
+  /**
+   * The name of a type within its package, nested types joined by '_': {@code Outer_Inner} for
+   * {@code pkg.Outer.Inner}. Generated top-level classes use it so that nested types of the same
+   * simple name do not clash.
+   */
+  public static String getFlatName(TypeElement type) {
+    String qualified = type.getQualifiedName().toString();
+    String pkg = getPackageName(type);
+    return (pkg.isEmpty() ? qualified : qualified.substring(pkg.length() + 1)).replace('.', '_');
   }
 
   /**

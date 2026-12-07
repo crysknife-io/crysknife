@@ -374,10 +374,28 @@ public class GenerationUtils {
     return context.getGenerationContext().getTypes().erasure(mirror);
   }
 
+  /**
+   * The factory field holding the supplier of an injection point: {@code _field_name}, or for a
+   * field declared in a superclass {@code _field_Parent_name}, since a subclass may declare a field
+   * of the same name.
+   */
+  public static String factoryFieldName(InjectableVariableDefinition fieldPoint, String kind) {
+    javax.lang.model.element.VariableElement variable = fieldPoint.getVariableElement();
+    String name = variable.getSimpleName().toString();
+    if (kind.equals("field") && fieldPoint.getEnclosingBeanDefinition() != null) {
+      TypeElement declaring = (TypeElement) variable.getEnclosingElement();
+      TypeElement bean = MoreTypes.asTypeElement(fieldPoint.getEnclosingBeanDefinition().getType());
+      if (!declaring.getQualifiedName().contentEquals(bean.getQualifiedName())) {
+        name = declaring.getQualifiedName().toString().replace('.', '_') + "_" + name;
+      }
+    }
+    return "_" + kind + "_" + name;
+  }
+
   public Expression getFieldAccessorExpression(InjectableVariableDefinition fieldPoint,
       String kind) {
 
-    String varName = "_" + kind + "_" + fieldPoint.getVariableElement().getSimpleName().toString();
+    String varName = factoryFieldName(fieldPoint, kind);
 
     if (fieldPoint.getEnclosingBeanDefinition() instanceof ProducesBeanDefinition) {
       throw new GenerationException(fieldPoint.getVariableElement().getSimpleName().toString());

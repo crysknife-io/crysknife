@@ -250,6 +250,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         List<TypeElement> bundleTypes = new ArrayList<>(
                 iocContext.getTypeElementsByAnnotation(TranslationBundle.class.getCanonicalName()));
         java.util.Map<String, String> bundleVariables = new java.util.LinkedHashMap<>();
+        java.util.Map<String, String> bundleImpls = new java.util.HashMap<>();
         List<String> statements = new ArrayList<>();
 
         for (org.jsoup.nodes.Element element : i18nElements) {
@@ -267,6 +268,8 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
             String bundleQualified = bundleType.getQualifiedName().toString();
             String variable = bundleVariables.computeIfAbsent(bundleQualified,
                     k -> "_i18n" + bundleVariables.size());
+            bundleImpls.put(bundleQualified, io.crysknife.ui.translation.generator
+                    .TranslationBundleGenerator.implQualifiedName(bundleType));
 
             String target;
             if (element == root) {
@@ -286,8 +289,10 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
             statements.add(target + ".textContent = " + variable + "." + methodName + "();");
         }
 
-        bundleVariables.forEach((bundle, variable) -> templateDefinition.getI18n()
-                .add(bundle + "Impl " + variable + " = new " + bundle + "Impl();"));
+        bundleVariables.forEach((bundle, variable) -> {
+            String impl = bundleImpls.get(bundle);
+            templateDefinition.getI18n().add(impl + " " + variable + " = new " + impl + "();");
+        });
         templateDefinition.getI18n().addAll(statements);
     }
 

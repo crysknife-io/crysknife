@@ -31,6 +31,9 @@ public class App {
   io.crysknife.tests.translation.other.TestMessages otherMessages;
 
   @Inject
+  Screens.ScreenMessages screenMessages;
+
+  @Inject
   TranslatedComponent translatedComponent;
 
   @GWT3EntryPoint

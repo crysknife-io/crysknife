@@ -124,10 +124,33 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
     }
   }
 
+  /**
+   * Qualified name of the generated implementation, a top-level class in the bundle's package:
+   * {@code pkg.MsgsImpl}, or {@code pkg.Outer_MsgsImpl} for a nested {@code pkg.Outer.Msgs}.
+   */
+  public static String implQualifiedName(TypeElement bundle) {
+    String pkg = io.crysknife.util.TypeUtils.getPackageName(bundle);
+    String impl = io.crysknife.util.TypeUtils.getFlatName(bundle) + "Impl";
+    return pkg.isEmpty() ? impl : pkg + "." + impl;
+  }
+
+  /**
+   * The name J2CL gives a class in JavaScript, which a .native.js file refers to: J2CL doubles
+   * '_' and turns '$' into '_' ({@code Outer__MsgsImpl} for {@code Outer_MsgsImpl}).
+   */
+  private static String jsClassName(String simpleName) {
+    return simpleName.replace("_", "__").replace("$", "_");
+  }
+
+  private static String implSimpleName(TypeElement bundle) {
+    return io.crysknife.util.TypeUtils.getFlatName(bundle) + "Impl";
+  }
+
   @Override
   public String generateBeanLookupCall(InjectableVariableDefinition fieldPoint) {
     String interfaceName = generationUtils.getActualQualifiedBeanName(fieldPoint);
-    String implName = interfaceName + "Impl";
+    String implName = implQualifiedName(
+        MoreTypes.asTypeElement(generationUtils.erase(fieldPoint.getVariableElement().asType())));
 
     ClassOrInterfaceType type = new ClassOrInterfaceType();
     type.setName(InstanceFactory.class.getCanonicalName());
@@ -282,14 +305,15 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
 
   private void generateImpl(TypeElement bundleInterface, List<ExecutableElement> methods) {
     String pkg = elements.getPackageOf(bundleInterface).getQualifiedName().toString();
-    String simpleName = bundleInterface.getSimpleName().toString();
-    String implName = simpleName + "Impl";
-    String qualifiedImpl = pkg + "." + implName;
+    String implName = implSimpleName(bundleInterface);
+    String qualifiedImpl = implQualifiedName(bundleInterface);
 
     StringBuilder sb = new StringBuilder();
-    sb.append("package ").append(pkg).append(";\n\n");
-    sb.append("public class ").append(implName).append(" implements ").append(simpleName)
-        .append(" {\n\n");
+    if (!pkg.isEmpty()) {
+      sb.append("package ").append(pkg).append(";\n\n");
+    }
+    sb.append("public class ").append(implName).append(" implements ")
+        .append(bundleInterface.getQualifiedName()).append(" {\n\n");
     sb.append("  private final UnsupportedOperationException exception =\n");
     sb.append("      new UnsupportedOperationException(")
         .append("\"must be implemented by crysknife\");\n\n");
@@ -314,8 +338,7 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
 
   private void generateNative(TypeElement bundleInterface, List<ExecutableElement> methods) {
     String pkg = elements.getPackageOf(bundleInterface).getQualifiedName().toString();
-    String simpleName = bundleInterface.getSimpleName().toString();
-    String implName = simpleName + "Impl";
+    String implName = implSimpleName(bundleInterface);
 
     StringBuilder sb = new StringBuilder();
     sb.append("\n\n\n");
@@ -341,7 +364,7 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
         .map(p -> "_" + p.getSimpleName())
         .collect(Collectors.toList());
 
-    sb.append(implName).append(".prototype.").append(mangledName)
+    sb.append(jsClassName(implName)).append(".prototype.").append(mangledName)
         .append(" = function(").append(String.join(", ", paramNames)).append(") {\n");
 
     writeMsg(sb, qualifiedKey, annotation, method);
@@ -449,7 +472,12 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
 
   private URI getSourceFileUri(TypeElement element) {
     String pkg = elements.getPackageOf(element).getQualifiedName().toString();
-    String simpleName = element.getSimpleName().toString() + ".java";
+    // a nested bundle lives in the source file of its top-level class
+    TypeElement topLevel = element;
+    while (topLevel.getEnclosingElement() instanceof TypeElement) {
+      topLevel = (TypeElement) topLevel.getEnclosingElement();
+    }
+    String simpleName = topLevel.getSimpleName().toString() + ".java";
     try {
       FileObject resource = iocContext.getGenerationContext().getProcessingEnvironment()
           .getFiler().getResource(StandardLocation.SOURCE_PATH, pkg, simpleName);

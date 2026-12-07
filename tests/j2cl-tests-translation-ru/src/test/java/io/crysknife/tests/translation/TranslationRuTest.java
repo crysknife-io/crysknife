@@ -125,4 +125,9 @@ public class TranslationRuTest {
         new io.crysknife.tests.translation.other.TestMessagesImpl().otherWelcome());
     assertEquals("Добро пожаловать", messages.welcome());
   }
+
+  @Test
+  public void testNestedBundleRussian() {
+    assertEquals("Настройки Billy", new Screens_ScreenMessagesImpl().settings("Billy"));
+  }
 }

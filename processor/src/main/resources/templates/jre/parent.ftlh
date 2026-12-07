@@ -22,6 +22,16 @@ public class Info {
         }
     }
 
+    /** The field of that name declared by the class of that binary name. */
+    protected Field getField(Class clazz, String name, String declaring) {
+        for (java.lang.reflect.Field field : FieldUtils.getAllFields(clazz)) {
+            if (field.getName().equals(name) && field.getDeclaringClass().getName().equals(declaring)) {
+                return field;
+            }
+        }
+        throw new Error("Error: no field named '" + name + "' declared by " + declaring + " in " + clazz);
+    }
+
     protected Field getField(Class clazz, String name) {
         for (java.lang.reflect.Field field : FieldUtils.getAllFields(clazz)) {
             if (field.getName().equals(name))

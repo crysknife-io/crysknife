@@ -24,6 +24,7 @@ import java.util.Map;
 import jakarta.inject.Named;
 import javax.annotation.processing.FilerException;
 import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.TypeElement;
 import javax.tools.JavaFileObject;
 
 import com.github.javaparser.ast.expr.FieldAccessExpr;
@@ -54,7 +55,8 @@ public class InterceptorGenerator {
   }
 
   public void generate(BeanDefinition beanDefinition) {
-    String clazz = MoreTypes.asTypeElement(beanDefinition.getType()).getSimpleName().toString();
+    // A.Foo and B.Foo of one package get A_FooInfo and B_FooInfo
+    String clazz = TypeUtils.getFlatName(MoreTypes.asTypeElement(beanDefinition.getType()));
     String pkg = beanDefinition.getPackageName();
     List<InterceptorField> fields = new ArrayList<>();
 
@@ -71,7 +73,10 @@ public class InterceptorGenerator {
       String target = getAnnotationValue(beanDefinition, fieldPoint);
       String call = getCall(fieldPoint);
       String field = fieldPoint.getVariableElement().getSimpleName().toString();
-      fields.add(new InterceptorField(target, methodName, field, call));
+      // the declaring class tells a superclass field from a subclass field of the same name
+      String declaring = iocContext.getGenerationContext().getElements().getBinaryName(
+          (TypeElement) fieldPoint.getVariableElement().getEnclosingElement()).toString();
+      fields.add(new InterceptorField(target, methodName, field, call, declaring));
     }
 
     String source = freemarkerTemplateGenerator.toSource(root);
@@ -155,12 +160,20 @@ public class InterceptorGenerator {
     private String method;
     private String field;
     private String clazz;
+    private String declaring;
 
-    InterceptorField(String target, String method, String field, String clazz) {
+    InterceptorField(String target, String method, String field, String clazz,
+        String declaring) {
       this.target = target;
       this.method = method;
       this.field = field;
       this.clazz = clazz;
+      this.declaring = declaring;
+    }
+
+    /** Binary name of the class that declares the field. */
+    public String getDeclaring() {
+      return declaring;
     }
 
     public String getTarget() {
