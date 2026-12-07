@@ -1743,12 +1743,12 @@ public interface AppMessages {
 ```
 
 - `defaultValue` — the default (English) text returned when no locale is active
-- `key` — optional custom message key (defaults to `BundleName.methodName`)
-- Parameterized messages use `{$paramName}` placeholders matching method parameter names
+- `key` — optional custom message key (defaults to the method name); the key used in the `.properties` files. Any characters are allowed (`btn-delete`), but two keys of one bundle that differ only in characters other than letters, digits, `_` and `$` (`btn-delete` and `btn_delete`) fail the build
+- Parameterized messages use `{$paramName}` placeholders named like the method parameters (`{$userName}` for `String userName`; a placeholder that differs only in case also matches)
 
 ### 3.5.2. Providing Translations
 
-Place a `.properties` file alongside the interface with the locale suffix:
+Place a `.properties` (or `.json`) file alongside the interface, named after the bundle with the locale suffix: `AppMessages_ru.properties`, `AppMessages_pt_BR.properties`. A file such as `AppMessagesAdmin_ru.properties` belongs to a bundle named `AppMessagesAdmin`, not to `AppMessages`. Bundles of the same name in different packages keep their own translations:
 
 ```
 # AppMessages_ru.properties

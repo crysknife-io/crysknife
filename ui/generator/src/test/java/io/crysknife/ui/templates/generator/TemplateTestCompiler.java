@@ -56,7 +56,21 @@ final class TemplateTestCompiler {
     return run(sources, false);
   }
 
+  /**
+   * Runs the processor only, with the sources and the given files (such as translation bundles,
+   * keyed by path, e.g. {@code test/q/Msgs_ru.properties}) on the source path, where generators
+   * look for files next to a source.
+   */
+  static Result processWithFiles(Map<String, String> sources, Map<String, String> files) {
+    return run(sources, true, files);
+  }
+
   private static Result run(Map<String, String> sources, boolean procOnly) {
+    return run(sources, procOnly, Map.of());
+  }
+
+  private static Result run(Map<String, String> sources, boolean procOnly,
+      Map<String, String> files) {
     try {
       JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
       DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
@@ -69,6 +83,16 @@ final class TemplateTestCompiler {
           .collect(Collectors.toList());
       // an empty source path keeps javac from compiling the .java files shipped in J2CL jars
       Path noSources = Files.createTempDirectory("crysknife-template-test-src");
+      if (!files.isEmpty()) {
+        for (Map.Entry<String, String> source : sources.entrySet()) {
+          String path = (source.getKey().contains("/") ? "" : "test/q/") + source.getKey()
+              + ".java";
+          write(noSources.resolve(path), source.getValue());
+        }
+        for (Map.Entry<String, String> file : files.entrySet()) {
+          write(noSources.resolve(file.getKey()), file.getValue());
+        }
+      }
       List<String> options = new ArrayList<>(Arrays.asList("-s", out.toString(), "-d",
           out.toString(), "-sourcepath", noSources.toString(), "-classpath",
           System.getProperty("java.class.path")));
@@ -100,6 +124,11 @@ final class TemplateTestCompiler {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private static void write(Path path, String content) throws IOException {
+    Files.createDirectories(path.getParent());
+    Files.writeString(path, content);
   }
 
   private static List<String> messages(DiagnosticCollector<JavaFileObject> diagnostics,
@@ -145,6 +174,16 @@ final class TemplateTestCompiler {
             throw new UncheckedIOException(e);
           }
         }).collect(Collectors.joining("\n"));
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+
+    /** A generated file by its path in the output, e.g. {@code a/B.native.js}, or null. */
+    String generatedFile(String path) {
+      try {
+        Path file = out.resolve(path);
+        return Files.exists(file) ? Files.readString(file) : null;
       } catch (IOException e) {
         throw new UncheckedIOException(e);
       }
