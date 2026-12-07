@@ -14,9 +14,12 @@
 
 package org.treblereel.produces.qualifier;
 
+import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Default;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+
+import io.crysknife.client.ManagedInstance;
 
 /**
  * @author Dmitrii Tikhomirov Created by treblereel 4/26/20
@@ -30,6 +33,10 @@ public class QualifierBeanProducerHolder {
   @Inject
   @Default
   private QualifierBean qualifierBeanDefault;
+
+  @Inject
+  @Any
+  private ManagedInstance<QualifierBean> allQualifierBeans;
 
   @Inject
   @QualifierOne
@@ -46,6 +53,10 @@ public class QualifierBeanProducerHolder {
     this.qualifierBeanConstructor = qualifierBeanConstructor;
     this.qualifierBeanConstructorDefault = qualifierBeanConstructorDefault;
     this.qualifierBeanConstructorQualifierOne = qualifierBeanConstructorQualifierOne;
+  }
+
+  public ManagedInstance<QualifierBean> getAllQualifierBeans() {
+    return allQualifierBeans;
   }
 
   public QualifierBean getQualifierBean() {

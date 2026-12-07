@@ -19,6 +19,9 @@ import org.junit.Test;
 import org.treblereel.AbstractTest;
 
 import java.lang.annotation.Annotation;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 
@@ -62,5 +65,15 @@ public class ProducesNamedBeanHolderTest extends AbstractTest {
         assertEquals("QualifierOne",
                 app.beanManager.lookupBean(QualifierBeanProducerHolder.class).getInstance().getQualifierBeanConstructorQualifierOne().say());
 
+    }
+
+    /** Both producers of the type, one qualified and one not, are distinct beans. */
+    @Test
+    public void testAnyManagedInstanceSeesEveryProducer() {
+        List<String> says = new ArrayList<>();
+        app.beanManager.lookupBean(QualifierBeanProducerHolder.class).getInstance()
+                .getAllQualifierBeans().forEach(bean -> says.add(bean.say()));
+        Collections.sort(says);
+        assertEquals(List.of("Default", "QualifierOne"), says);
     }
 }

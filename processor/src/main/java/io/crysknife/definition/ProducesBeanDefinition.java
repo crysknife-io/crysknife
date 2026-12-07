@@ -46,8 +46,22 @@ public class ProducesBeanDefinition extends BeanDefinition {
     this.qualifiers = qualifiers;
   }
 
+  /**
+   * Adds another producer of this type. A producer method may be processed more than once, so a
+   * method already known (this one or an earlier subtype) is ignored: each producer
+   * method is one bean.
+   */
   public void addSubtype(ProducesBeanDefinition subtype) {
+    String key = key(subtype.method);
+    if (key.equals(key(method)) || subtypes.stream().anyMatch(known -> key.equals(key(known.method)))) {
+      return;
+    }
     subtypes.add(subtype);
+  }
+
+  /** Identifies a method by name: each round and processor may hold its own element for it. */
+  private static String key(ExecutableElement method) {
+    return method.getEnclosingElement() + "#" + method;
   }
 
   public List<ProducesBeanDefinition> getSubtypes() {

@@ -43,6 +43,17 @@ final class ProcessorTestCompiler {
   private ProcessorTestCompiler() {}
 
   static Result compile(Map<String, String> sources) throws IOException {
+    return compile(sources, List.of(new ApplicationProcessor()));
+  }
+
+  /** Runs every crysknife processor, the bean manager's included. */
+  static Result compileAll(Map<String, String> sources) throws IOException {
+    return compile(sources, List.of(new ApplicationProcessor(),
+        new io.crysknife.AfterBurnFactoryProcessor(), new io.crysknife.BeanManagerGeneratorProcessor()));
+  }
+
+  private static Result compile(Map<String, String> sources,
+      List<? extends javax.annotation.processing.Processor> processors) throws IOException {
     JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
     DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
     Path out = Files.createTempDirectory("crysknife-processor-test");
@@ -56,7 +67,7 @@ final class ProcessorTestCompiler {
 
     JavaCompiler.CompilationTask task =
         compiler.getTask(null, null, diagnostics, options, null, units);
-    task.setProcessors(List.of(new ApplicationProcessor()));
+    task.setProcessors(processors);
 
     boolean success;
     String failure = "";
@@ -74,7 +85,7 @@ final class ProcessorTestCompiler {
         .filter(d -> d.getKind() == Diagnostic.Kind.WARNING
             || d.getKind() == Diagnostic.Kind.MANDATORY_WARNING)
         .map(d -> d.getMessage(null)).collect(Collectors.toList());
-    return new Result(success, errors, warnings, failure);
+    return new Result(success, errors, warnings, failure, out);
   }
 
   static final class Result {
@@ -82,12 +93,20 @@ final class ProcessorTestCompiler {
     final List<String> errors;
     final List<String> warnings;
     final String failure;
+    private final Path out;
 
-    private Result(boolean success, List<String> errors, List<String> warnings, String failure) {
+    private Result(boolean success, List<String> errors, List<String> warnings, String failure,
+        Path out) {
       this.success = success;
       this.errors = errors;
       this.warnings = warnings;
       this.failure = failure;
+      this.out = out;
+    }
+
+    /** A generated source, by its path relative to the source output, e.g. {@code a/B.java}. */
+    String generated(String path) throws IOException {
+      return Files.readString(out.resolve(path));
     }
 
     boolean hasWarning(String fragment) {

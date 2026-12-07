@@ -131,7 +131,7 @@ public class MutationObserverGenerator extends IOCGenerator<MethodDefinition> {
                     + target.getEnclosingElement() + " must not be static");
         }
 
-        if (iocContext.getGenerationContext().getTypes().isSubtype(htmlElement, target.asType())) {
+        if (!iocContext.getGenerationContext().getTypes().isSubtype(target.asType(), htmlElement)) {
             throw new GenerationException("MutationObserver target  [" + target.getSimpleName() + " in "
                     + target.getEnclosingElement() + " must be subtype of HTMLElement atm");
         }
