@@ -63,6 +63,9 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
     private final FreemarkerTemplateGenerator freemarkerTemplateConsumereGenerator =
             new FreemarkerTemplateGenerator("observes/consumer.ftlh");
 
+    private final FreemarkerTemplateGenerator freemarkerTemplateDependentObserverGenerator =
+            new FreemarkerTemplateGenerator("observes/dependentObserver.ftlh");
+
     private final FreemarkerTemplateGenerator freemarkerTemplateOnDestroyGenerator =
             new FreemarkerTemplateGenerator("observes/onDestroy.ftlh");
 
@@ -98,7 +101,11 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
         String call = methodCallGenerator.generate(methodDefinition.getBeanDefinition().getType(),
                 methodDefinition.getExecutableElement(), List.of("(" + target + ") _event_"));
 
-        if (!isDependent) {
+        String bean = iocContext.getGenerationContext().getTypes()
+                .erasure(methodDefinition.getBeanDefinition().getType()).toString();
+        if (isDependent) {
+            addDependentObserver(classMetaInfo, bean, consumer, call);
+        } else {
             addConsumerField(classMetaInfo, target, consumer, call);
         }
         addToOnDestroy(classMetaInfo, target, isDependent);
@@ -106,7 +113,7 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
         Priority priority = parameter.getAnnotation(Priority.class);
         int order = priority != null ? priority.value() : ObserverRegistry.DEFAULT_PRIORITY;
         doInitInstance(classMetaInfo, target, instanceOf, qualifiers, order, consumer, isDependent,
-                call);
+                bean);
 
     }
 
@@ -146,6 +153,17 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
         classMetaInfo.addToBody(() -> source);
     }
 
+    private void addDependentObserver(ClassMetaInfo classMetaInfo, String bean, String consumer,
+                                      String call) {
+        Map<String, Object> root = new HashMap<>();
+        root.put("bean", bean);
+        root.put("consumer", consumer);
+        root.put("call", call);
+
+        String source = freemarkerTemplateDependentObserverGenerator.toSource(root);
+        classMetaInfo.addToBody(() -> source);
+    }
+
     private void addToOnDestroy(ClassMetaInfo classMetaInfo, String target, boolean isDependent) {
         Map<String, Object> root = new HashMap<>();
         root.put("target", target);
@@ -176,7 +194,7 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
 
     private void doInitInstance(ClassMetaInfo classMetaInfo, String target, String instanceOf,
                                 String qualifiers, int priority, String consumer,
-                                boolean isDependent, String call) {
+                                boolean isDependent, String bean) {
         Map<String, Object> root = new HashMap<>();
         root.put("target", target);
         root.put("instanceOf", instanceOf);
@@ -184,7 +202,7 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
         root.put("priority", String.valueOf(priority));
         root.put("consumer", consumer);
         root.put("isDependent", isDependent);
-        root.put("call", call);
+        root.put("bean", bean);
 
         String source = freemarkerTemplateSubscribeGenerator.toSource(root);
         classMetaInfo.addToDoInitInstance(() -> source);

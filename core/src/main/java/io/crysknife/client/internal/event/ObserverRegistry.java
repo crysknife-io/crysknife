@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -28,6 +29,7 @@ import jakarta.inject.Named;
 
 import io.crysknife.client.internal.BeanManagerUtil;
 import io.crysknife.client.internal.QualifierUtil;
+import io.crysknife.client.internal.weak.WeakReference;
 
 public class ObserverRegistry {
 
@@ -42,9 +44,8 @@ public class ObserverRegistry {
   private static final String DEFAULT =
       BeanManagerUtil.qualifierToString(QualifierUtil.DEFAULT_ANNOTATION);
 
-  // observed type -> (ownerInstance -> subscriptions), in registration order
-  private final Map<Class<?>, Map<OwnerIdentity, List<Subscription>>> observers =
-      new LinkedHashMap<>();
+  // observed type -> subscriptions, in registration order
+  private final Map<Class<?>, List<Subscription>> observers = new LinkedHashMap<>();
 
   /**
    * Subscribes to events whose runtime class is {@code eventType} or one of its subclasses.
@@ -81,27 +82,53 @@ public class ObserverRegistry {
    */
   public void subscribe(Class<?> eventType, Object ownerInstance, Predicate<Object> accepts,
       Annotation[] qualifiers, int priority, Consumer<Object> callback) {
-    observers.computeIfAbsent(eventType, k -> new LinkedHashMap<>())
-        .computeIfAbsent(new OwnerIdentity(ownerInstance), k -> new ArrayList<>())
-        .add(new Subscription(accepts, qualifiers, priority, callback));
+    add(eventType, new Subscription(ownerInstance, null, accepts, qualifiers, priority,
+        (owner, event) -> callback.accept(event)));
+  }
+
+  /**
+   * Subscribes like {@link #subscribe(Class, Object, Predicate, Annotation[], int, Consumer)}, but
+   * holds the owner weakly: a bean dropped without {@code destroyBean} can be garbage-collected,
+   * and its subscription goes with it. The callback receives the owner, so that it need not hold
+   * it.
+   */
+  public void subscribeWeakly(Class<?> eventType, Object ownerInstance, Predicate<Object> accepts,
+      Annotation[] qualifiers, int priority, BiConsumer<Object, Object> callback) {
+    add(eventType, new Subscription(null, new WeakReference<>(ownerInstance), accepts,
+        qualifiers, priority, callback));
+  }
+
+  /**
+   * Adds a subscription after the last one of the same owner, so that the subscriptions of an
+   * owner stay together, in the order of the owner's first subscription.
+   */
+  private void add(Class<?> eventType, Subscription subscription) {
+    List<Subscription> subscriptions = observers.computeIfAbsent(eventType, k -> new ArrayList<>());
+    Object owner = subscription.owner();
+    for (int i = subscriptions.size() - 1; i >= 0; i--) {
+      if (subscriptions.get(i).isOwnedBy(owner)) {
+        subscriptions.add(i + 1, subscription);
+        return;
+      }
+    }
+    subscriptions.add(subscription);
   }
 
   public void unsubscribe(Class<?> eventType, Object ownerInstance) {
-    Map<OwnerIdentity, List<Subscription>> byOwner = observers.get(eventType);
-    if (byOwner != null) {
-      byOwner.remove(new OwnerIdentity(ownerInstance));
-      if (byOwner.isEmpty()) {
+    List<Subscription> subscriptions = observers.get(eventType);
+    if (subscriptions != null) {
+      subscriptions.removeIf(subscription -> subscription.isOwnedBy(ownerInstance));
+      if (subscriptions.isEmpty()) {
         observers.remove(eventType);
       }
     }
   }
 
   public void unsubscribeAll(Object ownerInstance) {
-    OwnerIdentity owner = new OwnerIdentity(ownerInstance);
-    for (Map<OwnerIdentity, List<Subscription>> byOwner : observers.values()) {
-      byOwner.remove(owner);
+    for (List<Subscription> subscriptions : observers.values()) {
+      subscriptions.removeIf(subscription -> subscription.isOwnedBy(ownerInstance));
     }
-    observers.values().removeIf(Map::isEmpty);
+    observers.values().removeIf(List::isEmpty);
   }
 
   /**
@@ -124,31 +151,40 @@ public class ObserverRegistry {
   public void fire(Class<?> eventType, Object event, Annotation[] qualifiers) {
     Set<String> eventQualifiers = getEventQualifiers(qualifiers);
     List<Class<?>> hierarchy = getTypeHierarchy(event != null ? event.getClass() : eventType);
+    removeCollected();
     List<Subscription> snapshot = new ArrayList<>();
     for (Class<?> type : hierarchy) {
-      Map<OwnerIdentity, List<Subscription>> byOwner = observers.get(type);
-      if (byOwner != null) {
-        byOwner.values().forEach(subscriptions -> subscriptions.stream()
-            .filter(subscription -> subscription.observes(eventQualifiers))
-            .forEach(snapshot::add));
+      List<Subscription> subscriptions = observers.get(type);
+      if (subscriptions != null) {
+        subscriptions.stream().filter(subscription -> subscription.observes(eventQualifiers))
+            .forEach(snapshot::add);
       }
     }
-    for (Map.Entry<Class<?>, Map<OwnerIdentity, List<Subscription>>> entry : observers
-        .entrySet()) {
+    for (Map.Entry<Class<?>, List<Subscription>> entry : observers.entrySet()) {
       if (hierarchy.contains(entry.getKey())) {
         continue;
       }
-      entry.getValue().values()
-          .forEach(subscriptions -> subscriptions.stream()
-              .filter(subscription -> subscription.accepts(event))
-              .filter(subscription -> subscription.observes(eventQualifiers))
-              .forEach(snapshot::add));
+      entry.getValue().stream().filter(subscription -> subscription.accepts(event))
+          .filter(subscription -> subscription.observes(eventQualifiers))
+          .forEach(snapshot::add);
     }
     // stable: observers with equal priority keep the type order above
     snapshot.sort((first, second) -> Integer.compare(first.priority, second.priority));
     for (Subscription subscription : snapshot) {
-      subscription.callback.accept(event);
+      Object owner = subscription.owner();
+      // a weakly held owner may have been collected meanwhile
+      if (owner != null) {
+        subscription.callback.accept(owner, event);
+      }
     }
+  }
+
+  /** Drops the subscriptions of owners that were garbage-collected. */
+  private void removeCollected() {
+    for (List<Subscription> subscriptions : observers.values()) {
+      subscriptions.removeIf(subscription -> subscription.owner() == null);
+    }
+    observers.values().removeIf(List::isEmpty);
   }
 
   private List<Class<?>> getTypeHierarchy(Class<?> type) {
@@ -179,17 +215,31 @@ public class ObserverRegistry {
   }
 
   private static final class Subscription {
+    // one of the two: the owner, or a weak reference to it
+    private final Object owner;
+    private final WeakReference<Object> weakOwner;
     private final Predicate<Object> accepts;
     private final Annotation[] qualifiers;
     private final int priority;
-    private final Consumer<Object> callback;
+    private final BiConsumer<Object, Object> callback;
 
-    private Subscription(Predicate<Object> accepts, Annotation[] qualifiers, int priority,
-        Consumer<Object> callback) {
+    private Subscription(Object owner, WeakReference<Object> weakOwner, Predicate<Object> accepts,
+        Annotation[] qualifiers, int priority, BiConsumer<Object, Object> callback) {
+      this.owner = owner;
+      this.weakOwner = weakOwner;
       this.accepts = accepts;
       this.qualifiers = qualifiers;
       this.priority = priority;
       this.callback = callback;
+    }
+
+    /** The owner, or null once a weakly held owner was garbage-collected. */
+    private Object owner() {
+      return weakOwner != null ? weakOwner.get() : owner;
+    }
+
+    private boolean isOwnedBy(Object candidate) {
+      return owner() == candidate;
     }
 
     private boolean accepts(Object event) {
@@ -204,26 +254,6 @@ public class ObserverRegistry {
         }
       }
       return true;
-    }
-  }
-
-  // Keep insertion order without using the owner's equals/hashCode implementations.
-  private static final class OwnerIdentity {
-
-    private final Object owner;
-
-    private OwnerIdentity(Object owner) {
-      this.owner = owner;
-    }
-
-    @Override
-    public boolean equals(Object other) {
-      return other instanceof OwnerIdentity && owner == ((OwnerIdentity) other).owner;
-    }
-
-    @Override
-    public int hashCode() {
-      return System.identityHashCode(owner);
     }
   }
 }

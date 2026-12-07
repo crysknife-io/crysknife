@@ -718,6 +718,8 @@ public void first(@Observes @Priority(10) PaymentEvent event) { ... }   // notif
 public void last(@Observes @Priority(3000) PaymentEvent event) { ... }  // after observers without @Priority
 ```
 
+An observer method is called on bean instances that already exist. A `@Dependent` instance receives events until it is destroyed or no longer referenced: the event registry does not keep it alive. An `@ApplicationScoped` or `@Singleton` bean is created by the first event it observes, and again by the next event after `BeanManager.destroyBean` destroyed it.
+
 ## 2.8 Lifecycle
 
 The lifecycle of a bean includes its instantiation, initialization, use, and destruction.
