@@ -26,6 +26,9 @@ import java.util.stream.Collectors;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.ExecutableType;
+import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 
@@ -159,7 +162,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
                 + typeElement.getQualifiedName() + "." + method.getSimpleName());
       }
 
-      TypeMirror paramType = method.getParameters().get(0).asType();
+      TypeMirror paramType = memberType(typeElement, method).getParameterTypes().get(0);
       if (paramType.getKind() == TypeKind.ARRAY) {
         throw new io.crysknife.exception.GenerationException(
             "@Bindable class has array property which is not supported: "
@@ -192,27 +195,34 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     List<PropertyInfo> properties = new ArrayList<>();
     // Declaration order keeps the generated code and the order of change events deterministic.
     Map<String, ExecutableElement> getters = new LinkedHashMap<>();
-    Map<String, ExecutableElement> setters = new LinkedHashMap<>();
+    Map<String, List<ExecutableElement>> setters = new LinkedHashMap<>();
 
     for (ExecutableElement method : getAllMethods(typeElement)) {
       String name = method.getSimpleName().toString();
-      if (isGetter(method)) {
-        String propName = extractPropertyName(name, isBoolean(method));
+      if (isGetter(typeElement, method)) {
+        String propName = extractPropertyName(name, isBoolean(typeElement, method));
         getters.put(propName, method);
       } else if (isSetter(method)) {
         String propName = extractPropertyNameFromSetter(name);
-        setters.put(propName, method);
+        setters.computeIfAbsent(propName, k -> new ArrayList<>()).add(method);
       }
     }
 
-    for (Map.Entry<String, ExecutableElement> entry : setters.entrySet()) {
+    for (Map.Entry<String, List<ExecutableElement>> entry : setters.entrySet()) {
       String propName = entry.getKey();
-      ExecutableElement setter = entry.getValue();
       ExecutableElement getter = getters.get(propName);
       if (getter != null) {
+        // types as seen from the model: an inherited Entity<ID>.getId() returns the actual type
+        TypeMirror getterType = memberType(typeElement, getter).getReturnType();
+        ExecutableElement setter = matchingSetter(typeElement, getterType, entry.getValue());
+        if (setter == null) {
+          throw new io.crysknife.exception.GenerationException("@Bindable property "
+              + typeElement.getQualifiedName() + "." + propName + ": no setter takes the type "
+              + getterType + " returned by " + getter.getSimpleName() + "()");
+        }
         accessors.add(getter);
         accessors.add(setter);
-        TypeMirror propType = setter.getParameters().get(0).asType();
+        TypeMirror propType = memberType(typeElement, setter).getParameterTypes().get(0);
         String typeStr = propType.toString();
         String getterName = getter.getSimpleName().toString();
         String capitalizedName =
@@ -260,7 +270,8 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         }
 
         properties
-            .add(new PropertyInfo(propName, typeStr, typeLiteral, proxyType, getterName,
+            .add(new PropertyInfo(propName, typeStr, getterType.toString(), typeLiteral, proxyType,
+                getterName,
                 capitalizedName, isBindable, isList, observable, isCollection, isMap,
                 defaultConverter, elementBindable, elementType));
       }
@@ -311,6 +322,33 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         && MoreTypes.asTypeElement(args.get(0)).getAnnotation(Bindable.class) != null;
   }
 
+  private ExecutableType memberType(TypeElement model, ExecutableElement method) {
+    return (ExecutableType) types.asMemberOf((DeclaredType) model.asType(), method);
+  }
+
+  /**
+   * The setter whose parameter has the getter's type, or the same type boxed or unboxed
+   * ({@code int getAge()} with {@code setAge(Integer)}); other overloads are model methods.
+   */
+  private ExecutableElement matchingSetter(TypeElement model, TypeMirror getterType,
+      List<ExecutableElement> candidates) {
+    ExecutableElement boxedMatch = null;
+    for (ExecutableElement setter : candidates) {
+      TypeMirror paramType = memberType(model, setter).getParameterTypes().get(0);
+      if (types.isSameType(paramType, getterType)) {
+        return setter;
+      }
+      if (boxedMatch == null && types.isSameType(boxed(paramType), boxed(getterType))) {
+        boxedMatch = setter;
+      }
+    }
+    return boxedMatch;
+  }
+
+  private TypeMirror boxed(TypeMirror type) {
+    return type.getKind().isPrimitive() ? types.boxedClass((PrimitiveType) type).asType() : type;
+  }
+
   private TypeMirror erasure(String qualifiedName) {
     return types.erasure(elements.getTypeElement(qualifiedName).asType());
   }
@@ -328,12 +366,12 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     return getAllMethods(typeElement).stream().filter(this::isSetter).collect(Collectors.toList());
   }
 
-  private boolean isGetter(ExecutableElement method) {
+  private boolean isGetter(TypeElement model, ExecutableElement method) {
     String name = method.getSimpleName().toString();
     return method.getParameters().isEmpty()
         && method.getReturnType().getKind() != TypeKind.VOID
         && ((name.startsWith("get") && name.length() > 3)
-            || (name.startsWith("is") && name.length() > 2 && isBoolean(method)));
+            || (name.startsWith("is") && name.length() > 2 && isBoolean(model, method)));
   }
 
   private boolean isSetter(ExecutableElement method) {
@@ -342,8 +380,8 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         && method.getReturnType().getKind() == TypeKind.VOID;
   }
 
-  private boolean isBoolean(ExecutableElement method) {
-    TypeMirror returnType = method.getReturnType();
+  private boolean isBoolean(TypeElement model, ExecutableElement method) {
+    TypeMirror returnType = memberType(model, method).getReturnType();
     return returnType.getKind() == TypeKind.BOOLEAN
         || returnType.toString().equals("java.lang.Boolean");
   }
@@ -369,6 +407,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
   public static class PropertyInfo {
     private final String name;
     private final String type;
+    private final String getterType;
     private final String typeLiteral;
     private final String proxyType;
     private final String getterName;
@@ -382,12 +421,14 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
     private final boolean elementBindable;
     private final String elementType;
 
-    public PropertyInfo(String name, String type, String typeLiteral, String proxyType,
+    public PropertyInfo(String name, String type, String getterType, String typeLiteral,
+        String proxyType,
         String getterName, String capitalizedName, boolean bindable, boolean list,
         String observable, boolean collection, boolean map, String defaultConverter,
         boolean elementBindable, String elementType) {
       this.name = name;
       this.type = type;
+      this.getterType = getterType;
       this.typeLiteral = typeLiteral;
       this.proxyType = proxyType;
       this.getterName = getterName;
@@ -406,8 +447,14 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
       return name;
     }
 
+    /** The setter's parameter type, which is the property type. */
     public String getType() {
       return type;
+    }
+
+    /** The getter's return type: the property type, or it boxed or unboxed. */
+    public String getGetterType() {
+      return getterType;
     }
 
     /**

@@ -1,7 +1,7 @@
 <#-- Snapshot of every property of the target, taken before a delegated method runs. -->
 <#macro snapshot>
 <#list properties as prop>
-        Object bindable$old_${prop.name} = target.${prop.getterName}();
+        Object bindable$old_${prop.name} = bindable$target.${prop.getterName}();
 <#if prop.collection>
         Object bindable$items_${prop.name} = bindable$old_${prop.name} == null ? null
             : new java.util.ArrayList<>((java.util.Collection<?>) bindable$old_${prop.name});
@@ -14,7 +14,7 @@
 <#-- Publishes the properties a delegated method changed. -->
 <#macro publish>
 <#list properties as prop>
-            Object bindable$new_${prop.name} = target.${prop.getterName}();
+            Object bindable$new_${prop.name} = bindable$target.${prop.getterName}();
 <#if prop.bindable>
             if (bindable$old_${prop.name} != bindable$new_${prop.name}) {
                 bindable$fire("${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
@@ -47,7 +47,7 @@ import io.crysknife.ui.databinding.internal.PropertyListener;
 
 public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 
-    private ${bean} target;
+    private ${bean} bindable$target;
     private final java.util.List<PropertyListener> bindable$listeners = new java.util.ArrayList<>();
 
 <#list properties as prop>
@@ -58,7 +58,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 </#list>
 
     public ${proxy}(${bean} target) {
-        this.target = target;
+        this.bindable$target = target;
     }
 
     private void bindable$fire(String property, Object oldValue, Object newValue) {
@@ -68,6 +68,13 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         }
     }
 
+<#if delegates?has_content>
+    @SuppressWarnings("unchecked")
+    private static <V> V bindable$raw(V value) {
+        return value instanceof BindableProxy ? (V) ((BindableProxy<?>) value).unwrap() : value;
+    }
+
+</#if>
     private void bindable$fireCollection(String property) {
         Object current = getPropertyValue(property);
         bindable$fire(property, current, current);
@@ -91,28 +98,28 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 <#list properties as prop>
 <#if prop.bindable>
     @Override
-    public ${prop.type?no_esc} ${prop.getterName}() {
-        if (target == null) {
+    public ${prop.getterType?no_esc} ${prop.getterName}() {
+        if (bindable$target == null) {
             return super.${prop.getterName}();
         }
-        ${prop.type?no_esc} raw = target.${prop.getterName}();
+        ${prop.getterType?no_esc} raw = bindable$target.${prop.getterName}();
         if (raw == null) return null;
         // the declared type's factory: the value may be a non-bindable subclass
-        return (${prop.type?no_esc}) io.crysknife.ui.databinding.internal.BindableProxyRegistry.proxyFor(raw, ${prop.typeLiteral?no_esc}.class);
+        return (${prop.getterType?no_esc}) io.crysknife.ui.databinding.internal.BindableProxyRegistry.proxyFor(raw, ${prop.typeLiteral?no_esc}.class);
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public void set${prop.capitalizedName}(${prop.type?no_esc} value) {
-        if (target == null) {
+        if (bindable$target == null) {
             super.set${prop.capitalizedName}(value);
             return;
         }
         if (value instanceof BindableProxy) {
             value = (${prop.type?no_esc}) ((BindableProxy<?>) value).unwrap();
         }
-        ${prop.type?no_esc} oldValue = target.${prop.getterName}();
-        target.set${prop.capitalizedName}(value);
+        ${prop.getterType?no_esc} oldValue = bindable$target.${prop.getterName}();
+        bindable$target.set${prop.capitalizedName}(value);
         if (oldValue != value) {
             bindable$fire("${prop.name}", oldValue, value);
         }
@@ -121,11 +128,11 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 <#elseif prop.observable??>
     @Override
     @SuppressWarnings({"unchecked", "rawtypes"})
-    public ${prop.type?no_esc} ${prop.getterName}() {
-        if (target == null) {
+    public ${prop.getterType?no_esc} ${prop.getterName}() {
+        if (bindable$target == null) {
             return super.${prop.getterName}();
         }
-        ${prop.type?no_esc} raw = target.${prop.getterName}();
+        ${prop.getterType?no_esc} raw = bindable$target.${prop.getterName}();
         if (raw == null) return null;
         if (_observable_${prop.name} == null || _observable_${prop.name}.unwrap() != raw) {
             _observable_${prop.name} = new ${prop.observable}(
@@ -137,12 +144,12 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 
     @Override
     public void set${prop.capitalizedName}(${prop.type?no_esc} value) {
-        if (target == null) {
+        if (bindable$target == null) {
             super.set${prop.capitalizedName}(value);
             return;
         }
-        ${prop.type?no_esc} oldValue = target.${prop.getterName}();
-        target.set${prop.capitalizedName}(value);
+        ${prop.getterType?no_esc} oldValue = bindable$target.${prop.getterName}();
+        bindable$target.set${prop.capitalizedName}(value);
         if (oldValue != value) {
             _observable_${prop.name} = null;
             bindable$fire("${prop.name}", oldValue, value);
@@ -151,21 +158,21 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 
 <#else>
     @Override
-    public ${prop.type?no_esc} ${prop.getterName}() {
-        if (target == null) {
+    public ${prop.getterType?no_esc} ${prop.getterName}() {
+        if (bindable$target == null) {
             return super.${prop.getterName}();
         }
-        return target.${prop.getterName}();
+        return bindable$target.${prop.getterName}();
     }
 
     @Override
     public void set${prop.capitalizedName}(${prop.type?no_esc} value) {
-        if (target == null) {
+        if (bindable$target == null) {
             super.set${prop.capitalizedName}(value);
             return;
         }
-        ${prop.type?no_esc} oldValue = target.${prop.getterName}();
-        target.set${prop.capitalizedName}(value);
+        ${prop.getterType?no_esc} oldValue = bindable$target.${prop.getterName}();
+        bindable$target.set${prop.capitalizedName}(value);
         if (!java.util.Objects.equals(oldValue, value)) {
             bindable$fire("${prop.name}", oldValue, value);
         }
@@ -177,7 +184,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 <#list delegates as method>
     @Override
     ${method.signature?no_esc} {
-        if (target == null) {
+        if (bindable$target == null) {
             <#if !method.returnsVoid>return </#if>super.${method.call?no_esc};
 <#if method.returnsVoid>
             return;
@@ -185,7 +192,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
         }
 <@snapshot/>
         try {
-            <#if !method.returnsVoid>return </#if>target.${method.call?no_esc};
+            <#if !method.returnsVoid>return </#if>bindable$target.${method.targetCall?no_esc};
         } finally {
 <@publish/>
         }
@@ -194,29 +201,29 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 </#list>
     @Override
     public String toString() {
-        return target == null ? super.toString() : target.toString();
+        return bindable$target == null ? super.toString() : bindable$target.toString();
     }
 
 <#if overridesEquals>
     @Override
     public boolean equals(Object other) {
-        if (target == null) {
+        if (bindable$target == null) {
             return super.equals(other);
         }
-        return target.equals(other instanceof BindableProxy ? ((BindableProxy<?>) other).unwrap() : other);
+        return bindable$target.equals(other instanceof BindableProxy ? ((BindableProxy<?>) other).unwrap() : other);
     }
 
 </#if>
 <#if overridesHashCode>
     @Override
     public int hashCode() {
-        return target == null ? super.hashCode() : target.hashCode();
+        return bindable$target == null ? super.hashCode() : bindable$target.hashCode();
     }
 
 </#if>
     @Override
     public ${bean} unwrap() {
-        return target;
+        return bindable$target;
     }
 
     @Override
@@ -227,7 +234,7 @@ public class ${proxy} extends ${bean} implements BindableProxy<${bean}> {
 <#if prop.bindable || prop.observable??>
                 return ${prop.getterName}();
 <#else>
-                return target.${prop.getterName}();
+                return bindable$target.${prop.getterName}();
 </#if>
 </#list>
             default:

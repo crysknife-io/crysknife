@@ -166,6 +166,7 @@ final class ModelMethods {
     List<? extends TypeMirror> paramTypes = type.getParameterTypes();
     List<String> declarations = new ArrayList<>();
     List<String> names = new ArrayList<>();
+    List<String> targetArgs = new ArrayList<>();
     for (int i = 0; i < params.size(); i++) {
       String paramType = paramTypes.get(i).toString();
       if (method.isVarArgs() && i == params.size() - 1 && paramType.endsWith("[]")) {
@@ -174,6 +175,10 @@ final class ModelMethods {
       String paramName = params.get(i).getSimpleName().toString();
       declarations.add(paramType + " " + paramName);
       names.add(paramName);
+      // the model reads another instance's private fields directly: give it the real object,
+      // not a proxy, whose own fields are an unused copy
+      targetArgs.add(mayBeModel(paramTypes.get(i)) ? "bindable$raw(" + paramName + ")"
+          : paramName);
     }
 
     String throwsClause = type.getThrownTypes().isEmpty() ? ""
@@ -183,7 +188,15 @@ final class ModelMethods {
     return new DelegateInfo(modifier + typeParameters + type.getReturnType() + " "
         + method.getSimpleName() + "(" + String.join(", ", declarations) + ")" + throwsClause,
         method.getSimpleName() + "(" + String.join(", ", names) + ")",
+        method.getSimpleName() + "(" + String.join(", ", targetArgs) + ")",
         type.getReturnType().getKind() == TypeKind.VOID);
+  }
+
+  /** Whether an argument of this type can be the model, and so a proxy of it. */
+  private boolean mayBeModel(TypeMirror paramType) {
+    TypeKind kind = paramType.getKind();
+    return (kind == TypeKind.DECLARED || kind == TypeKind.TYPEVAR)
+        && types.isAssignable(types.erasure(model.asType()), types.erasure(paramType));
   }
 
   private static String typeParameter(TypeParameterElement parameter) {
@@ -199,11 +212,13 @@ final class ModelMethods {
   public static final class DelegateInfo {
     private final String signature;
     private final String call;
+    private final String targetCall;
     private final boolean returnsVoid;
 
-    DelegateInfo(String signature, String call, boolean returnsVoid) {
+    DelegateInfo(String signature, String call, String targetCall, boolean returnsVoid) {
       this.signature = signature;
       this.call = call;
+      this.targetCall = targetCall;
       this.returnsVoid = returnsVoid;
     }
 
@@ -215,6 +230,14 @@ final class ModelMethods {
     /** Invocation without receiver, e.g. {@code find(type)}. */
     public String getCall() {
       return call;
+    }
+
+    /**
+     * Invocation on the target, with arguments that may be proxies of the model unwrapped, e.g.
+     * {@code copyFrom(bindable$raw(other))}.
+     */
+    public String getTargetCall() {
+      return targetCall;
     }
 
     public boolean isReturnsVoid() {

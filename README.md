@@ -1876,16 +1876,17 @@ Requirements for `@Bindable` classes (checked at compile time unless noted):
 * A nested class must be `static` and not `private`
 * Instance fields must be `private`, and methods callable from outside must not be `final` (see below)
 * Must be a CDI bean (e.g. `@Dependent`): the proxy is registered by the bean's factory, so `DataBinder.forType()` fails for a class the container does not know (runtime error)
-* Properties follow JavaBean convention (getter/setter pairs)
+* Properties follow JavaBean convention (getter/setter pairs), also when inherited from a generic superclass (`Entity<Long>` gives a `Long id`). The setter must take the getter's type, boxed or unboxed (`int getAge()` with `setAge(Integer)` is fine); other overloads of the setter (`setAge(String)`) are ordinary model methods, and a getter with setters none of which matches fails the build
 
 The generated proxy is a subclass of the model that forwards every call to the wrapped model instance:
 * setters publish the change to bound elements and handlers;
 * other methods (business methods such as `rename(...)` or `addTag(...)`) run on the real model, and the property changes they make are published when they return, also when they throw. Changes are detected by comparing every property before and after the call (`equals()` for values, reference and content for lists);
+* an argument of a model method that may be the model's type (`copyFrom(Contact other)`, `Object`, a type variable) is unwrapped if it is a proxy, so code that reads `other.name` directly sees the real state;
 * `toString()` always runs on the model; `equals()` and `hashCode()` too if the model overrides them (the argument of `equals()` is unwrapped if it is a proxy).
 
-This is why fields must be private and methods non-final: a field read or a final method called on the proxy would see the proxy's own, unused copy of the state. The model's constructor also runs once for the proxy itself (Java requires the `super()` call), so keep it free of side effects.
+This is why fields must be private and methods non-final: a field read or a final method called on the proxy would see the proxy's own, unused copy of the state. The model's constructor also runs once for the proxy itself (Java requires the `super()` call), so keep it free of side effects. The model's own code cannot tell a proxy from the model either: `model.equals(proxy)` is false when the model's `equals()` compares classes or fields of the argument, so compare through the proxy or unwrap first.
 
-Methods called on a nested bean or list obtained through a non-getter method (e.g. `Address primary()`) are not tracked: use getters to reach nested beans. Getters return the shared proxy of a nested bean, and lists, sets and collections of `@Bindable` beans hand out the shared proxies of their elements (they still store the raw objects).
+Methods called on a nested bean or list obtained through a non-getter method (e.g. `Address primary()`) are not tracked: use getters to reach nested beans. Getters return the shared proxy of a nested bean (created for the object's own `@Bindable` class, so a `HomeAddress` read through `Address getAddress()` is the same proxy that `DataBinder.forModel(home)` returns), and lists, sets and collections of `@Bindable` beans hand out the shared proxies of their elements (they still store the raw objects).
 
 Collection and map properties:
 * must be declared as `List`, `Set`, `Collection` or `Map`. Their getter wraps the value, so mutations through it (`getModel().getRoles().add("admin")`, `getScores().merge(...)`, removals from a map's `keySet()`/`values()`/`entrySet()`, `Map.Entry.setValue`) are published as a change of the property. Mutations that leave the content unchanged publish nothing;

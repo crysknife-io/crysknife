@@ -86,10 +86,26 @@ public final class BindableProxyRegistry {
     }
     BindableProxy<?> proxy = proxies.get(rawOrProxy);
     if (proxy == null) {
-      proxy = lookup(bindableType).proxyFactory.apply(rawOrProxy);
+      proxy = lookup(mostSpecific(rawOrProxy.getClass(), bindableType)).proxyFactory
+          .apply(rawOrProxy);
       proxies.set(rawOrProxy, proxy);
     }
     return (BindableProxy<T>) proxy;
+  }
+
+  /**
+   * The object's nearest {@code @Bindable} class, which may be a subclass of {@code bindableType}:
+   * an object has one proxy, and a proxy of the subclass also serves callers that ask for the
+   * superclass, while a proxy of the superclass cannot be cast to the subclass.
+   */
+  private static Class<?> mostSpecific(Class<?> objectType, Class<?> bindableType) {
+    for (Class<?> type = objectType; type != null && type != bindableType;
+        type = type.getSuperclass()) {
+      if (factories.containsKey(type)) {
+        return type;
+      }
+    }
+    return bindableType;
   }
 
   private static Registration lookup(Class<?> modelType) {
