@@ -33,6 +33,12 @@ public class ${bean}Info extends Info {
             try {
                 String fieldName = "${field.field}";
                 Field field = getField(joinPoint.getTarget().getClass(), fieldName);
+                field.setAccessible(true);
+                // set once: creating the bean on every read would give a @Dependent field a new
+                // instance (and a @PostConstruct call) each time
+                if (field.get(joinPoint.getTarget()) != null) {
+                    return;
+                }
                 Optional<IOCBeanDef<?>> beanDef = beanManager.lookupBeanDefinition(joinPoint.getTarget());
                 if(beanDef.isPresent()) {
                     Optional<BeanFactory> factory = ((SyncBeanDefImpl) beanDef.get()).getFactory();
