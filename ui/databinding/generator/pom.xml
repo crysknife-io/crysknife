@@ -59,6 +59,11 @@
       <groupId>io.crysknife.ui</groupId>
       <artifactId>crysknife-ui-databinding-api</artifactId>
     </dependency>
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
   <build>
     <resources>

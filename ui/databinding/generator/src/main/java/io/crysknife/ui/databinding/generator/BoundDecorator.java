@@ -196,16 +196,25 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
   }
 
   private VariableDefinition findBinderField(BeanDefinition bean) {
-    return bean.getFields().stream()
+    List<VariableDefinition> binders = bean.getFields().stream()
         .filter(f -> {
           TypeMirror erasedType = types.erasure(f.getVariableElement().asType());
           return erasedType.toString().equals(
               "io.crysknife.ui.databinding.api.DataBinder");
         })
-        .findFirst()
-        .orElseThrow(() -> new GenerationException(
-            "@Bound field requires @Inject DataBinder<?> field in "
-                + bean.getQualifiedName()));
+        .collect(java.util.stream.Collectors.toList());
+    if (binders.isEmpty()) {
+      throw new GenerationException(
+          "@Bound field requires @Inject DataBinder<?> field in " + bean.getQualifiedName());
+    }
+    if (binders.size() > 1) {
+      // which binder a @Bound field belongs to would be a guess
+      throw new GenerationException("@Bound fields require exactly one DataBinder field in "
+          + bean.getQualifiedName() + ", found " + binders.stream()
+              .map(f -> f.getVariableElement().getSimpleName().toString())
+              .collect(java.util.stream.Collectors.joining(", ")));
+    }
+    return binders.get(0);
   }
 
   private TypeElement extractModelType(VariableDefinition binderField,
@@ -257,6 +266,8 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
             "@Bound field '" + boundFieldName + "' references property '"
                 + property + "' which does not exist in "
                 + modelType.getQualifiedName()
+                + ": a property needs a getter and a setter, and is named after them with a"
+                + " lower-case first letter, e.g. 'uRL' for getURL() and setURL()"
                 + " (in " + parentBean.getQualifiedName() + ")");
       }
     }
@@ -283,7 +294,14 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     }
   }
 
+  /**
+   * Whether the bindable proxy of {@code type} has the property: like the proxy, it needs a getter
+   * and a setter, and its name is theirs with the first letter in lower case.
+   */
   private boolean hasProperty(TypeElement type, String propertyName) {
+    if (!isProxyPropertyName(propertyName) || findGetter(type, propertyName) == null) {
+      return false;
+    }
     String capitalizedName =
         propertyName.substring(0, 1).toUpperCase() + propertyName.substring(1);
     String setterName = "set" + capitalizedName;
@@ -299,24 +317,51 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
   }
 
   private TypeElement findPropertyType(TypeElement type, String propertyName) {
+    if (!isProxyPropertyName(propertyName)) {
+      return null;
+    }
+    ExecutableElement getter = findGetter(type, propertyName);
+    if (getter == null) {
+      return null;
+    }
+    TypeMirror returnType = memberReturnType(type, getter);
+    return returnType.getKind() == TypeKind.DECLARED
+        ? MoreTypes.asTypeElement(types.erasure(returnType))
+        : null;
+  }
+
+  /** The proxy names a property after its accessors with the first letter in lower case. */
+  private static boolean isProxyPropertyName(String propertyName) {
+    char first = propertyName.charAt(0);
+    return Character.toLowerCase(first) == first;
+  }
+
+  /** {@code getX()}, or {@code isX()} returning a boolean, as the proxy recognizes getters. */
+  private ExecutableElement findGetter(TypeElement type, String propertyName) {
     String capitalizedName =
         propertyName.substring(0, 1).toUpperCase() + propertyName.substring(1);
-    String getterName = "get" + capitalizedName;
-    String boolGetterName = "is" + capitalizedName;
-
     for (ExecutableElement method : getAllMethods(type)) {
       String name = method.getSimpleName().toString();
-      if ((name.equals(getterName) || name.equals(boolGetterName))
-          && method.getParameters().isEmpty()
-          && method.getReturnType().getKind() != TypeKind.VOID) {
-        TypeMirror returnType = method.getReturnType();
-        if (returnType.getKind() == TypeKind.DECLARED) {
-          return MoreTypes.asTypeElement(types.erasure(returnType));
+      if (!method.getParameters().isEmpty() || method.getReturnType().getKind() == TypeKind.VOID) {
+        continue;
+      }
+      if (name.equals("get" + capitalizedName)) {
+        return method;
+      }
+      if (name.equals("is" + capitalizedName)) {
+        TypeMirror returnType = memberReturnType(type, method);
+        if (returnType.getKind() == TypeKind.BOOLEAN
+            || returnType.toString().equals("java.lang.Boolean")) {
+          return method;
         }
-        return null;
       }
     }
     return null;
+  }
+
+  private TypeMirror memberReturnType(TypeElement type, ExecutableElement method) {
+    return ((javax.lang.model.type.ExecutableType) types
+        .asMemberOf(MoreTypes.asDeclared(type.asType()), method)).getReturnType();
   }
 
   private List<ExecutableElement> getAllMethods(TypeElement typeElement) {

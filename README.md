@@ -1963,6 +1963,8 @@ public class ContactForm implements IsElement<HTMLDivElement> {
 
 When `property` is not specified in `@Bound`, the field name is used as the property name.
 
+The property must be one the model's proxy has: a getter (`getX()`, or `isX()` returning a boolean) and a setter, named after them with a lower-case first letter, such as `uRL` for `getURL()` and `setURL()`. A bean with `@Bound` fields has exactly one `DataBinder` field, which they are bound by. Both are checked at compile time.
+
 A `@Bound` field must be an elemental2 `HTMLElement`, a `ListComponent` (see below) or a component implementing `HasValue` (checked at compile time). Elements are read and written according to their kind:
 
 | Element | Value | Updates the model on |
