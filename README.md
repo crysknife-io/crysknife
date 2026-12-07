@@ -1870,7 +1870,6 @@ To make a model class eligible for data binding, annotate it with `@Bindable`. T
 
 ```java
 @Bindable
-@Dependent
 public class Contact {
     private String name = "";
     private String email = "";
@@ -1901,7 +1900,7 @@ Requirements for `@Bindable` classes (checked at compile time unless noted):
 * Must have a non-private no-arg constructor
 * A nested class must be `static` and not `private`
 * Instance fields must be `private`, and methods callable from outside must not be `final` (see below)
-* Must be a CDI bean (e.g. `@Dependent`): the proxy is registered by the bean's factory, so `DataBinder.forType()` fails for a class the container does not know (runtime error)
+* Needs no scope annotation: a `@Bindable` class without one is a `@Dependent` bean, whose factory registers the proxy
 * Properties follow JavaBean convention (getter/setter pairs), also when inherited from a generic superclass (`Entity<Long>` gives a `Long id`). The setter must take the getter's type, boxed or unboxed (`int getAge()` with `setAge(Integer)` is fine); other overloads of the setter (`setAge(String)`) are ordinary model methods, and a getter with setters none of which matches fails the build
 
 The generated proxy is a subclass of the model that forwards every call to the wrapped model instance:
@@ -2031,7 +2030,6 @@ Bind to properties of nested beans using dot-notation, at any depth (`address.st
 
 ```java
 @Bindable
-@Dependent
 public class Address {
     private String city = "";
     private String zip = "";

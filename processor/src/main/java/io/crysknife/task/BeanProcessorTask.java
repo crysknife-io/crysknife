@@ -181,10 +181,33 @@ public class BeanProcessorTask implements Task {
           iocContext
               .getTypeElementsByAnnotation(iocGeneratorMetaCollectionEntry.getKey().annotation)
               .stream().map(e -> iocContext.getGenerationContext().getTypes().erasure(e.asType()))
+              .peek(this::processUnscopedDecoratedType)
               .forEach(type -> iocContext.getBean(type).getDecorators()
                   .addAll(iocGeneratorMetaCollectionEntry.getValue().stream()
                       .map(em -> (IOCGenerator<BeanDefinition>) em).collect(Collectors.toSet())));
         });
+  }
+
+  /**
+   * A concrete class with a class decorator, such as a {@code @Bindable} model, but no scope is a
+   * {@code @Dependent} bean, like an unscoped class with an injection point.
+   */
+  private void processUnscopedDecoratedType(TypeMirror type) {
+    if (iocContext.getBeans().containsKey(type)) {
+      return;
+    }
+    TypeElement typeElement = MoreTypes.asTypeElement(type);
+    if (!typeElement.getKind().isClass()
+        || typeElement.getModifiers().contains(Modifier.ABSTRACT)) {
+      return;
+    }
+    if (typeElement.getAnnotation(io.crysknife.annotation.CircularDependency.class) != null) {
+      throw new GenerationException("@CircularDependency bean " + typeElement.getQualifiedName()
+          + " must be @ApplicationScoped or @Singleton");
+    }
+    IOCGenerator dependentGenerator = iocContext.getGenerator(Dependent.class.getCanonicalName(),
+        MoreTypes.asTypeElement(objectTypeMirror), WiringElementType.BEAN).get();
+    processBean(typeElement).ifPresent(bean -> bean.setIocGenerator(dependentGenerator));
   }
 
   private void processMethodDecorators() {

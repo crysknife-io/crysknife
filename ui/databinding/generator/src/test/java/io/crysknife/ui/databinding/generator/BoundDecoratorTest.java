@@ -64,6 +64,16 @@ public class BoundDecoratorTest {
     assertTrue(result.toString(), result.success);
   }
 
+  /** A model needs no scope: it becomes a @Dependent bean, like an unscoped class with @Inject. */
+  @Test
+  public void testModelWithoutScopeIsAccepted() {
+    DataBindingTestCompiler.Result result = process(
+        model("").replace("@Bindable @jakarta.enterprise.context.Dependent", "@Bindable"), form(
+        "  @Inject DataBinder<Model> binder;\n"
+            + "  @Inject @Bound HTMLInputElement name;\n"));
+    assertTrue(result.toString(), result.success);
+  }
+
   /** A setter without a getter is not a property of the proxy. */
   @Test
   public void testWriteOnlyPropertyIsReported() {

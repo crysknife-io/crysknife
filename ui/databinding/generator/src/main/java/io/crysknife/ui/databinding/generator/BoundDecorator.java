@@ -211,7 +211,7 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
       // which binder a @Bound field belongs to would be a guess
       throw new GenerationException("@Bound fields require exactly one DataBinder field in "
           + bean.getQualifiedName() + ", found " + binders.stream()
-              .map(f -> f.getVariableElement().getSimpleName().toString())
+              .map(f -> f.getVariableElement().getSimpleName().toString()).sorted()
               .collect(java.util.stream.Collectors.joining(", ")));
     }
     return binders.get(0);
