@@ -1435,7 +1435,7 @@ A page has at most one method of each kind; it returns `void` and may take these
 
 The `HistoryToken` is the address the page is shown or updated with, handy for keys not known at compile time. A method that takes the `NavigationControl` decides when navigation goes on: the page is shown (or hidden) only once it calls `control.proceed()`, so it can wait for data or ask the user first. Without that parameter navigation proceeds right after the method returns.
 
-While a `@PageHiding` method holds the navigation, the URL keeps showing the current page, also when the user opened another URL; it changes once the method calls `control.proceed()`. A method that never proceeds keeps the user on the page.
+While a `@PageHiding` method holds the navigation, the URL keeps showing the current page, also when the user opened another URL; it changes once the method calls `control.proceed()`. A method that never proceeds keeps the user on the page. The requested page is created before `@PageHiding` is called; if it is `@Dependent` and is not shown after all, it is destroyed: when another navigation takes the place of the held one, whose control then does nothing, or when the method redirects or interrupts.
 
 `Navigation.updateState(state)` changes the state of the current page without showing it again: it calls `@PageUpdate` and puts the new state in the URL, in a new history entry, so a reload keeps it.
 

@@ -1025,6 +1025,60 @@ public class NavigationIntegrationTest {
         waitForElement("lifecycle-page");
     }
 
+    /**
+     * A navigation that takes the place of one held by @PageHiding destroys the @Dependent page
+     * created for the held one, and the held control no longer shows it.
+     */
+    @Test
+    void testSupersededHeldNavigationDestroysItsPage() throws InterruptedException {
+        navigateToHash("Lifecycle");
+        waitForElement("lifecycle-page");
+        js("window.__holdHiding()");
+        js("window.__goTo('DependentTargetPage')");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> log().contains("[DependentTarget] created #"));
+        String id = createdId();
+
+        js("window.__goTo('PageA')");
+        waitForElement("page-a");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> log().contains("[DependentTarget] destroyed #" + id));
+
+        js("window.__proceed()");
+        Thread.sleep(200);
+        assertTrue(driver.findElements(By.id("dependent-target-page")).isEmpty(), log());
+        assertTrue(!log().contains("[DependentTarget] shown"), log());
+        assertEquals("PageA", hash());
+    }
+
+    /** A held @PageHiding that redirects destroys the @Dependent page created for the request. */
+    @Test
+    void testRedirectedHeldNavigationDestroysItsPage() {
+        navigateToHash("Lifecycle");
+        waitForElement("lifecycle-page");
+        js("window.__holdHiding()");
+        js("window.__goTo('DependentTargetPage')");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> log().contains("[DependentTarget] created #"));
+        String id = createdId();
+
+        js("window.__redirectHeld()");
+        waitForElement("page-a");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> log().contains("[DependentTarget] destroyed #" + id));
+        assertTrue(!log().contains("[DependentTarget] shown"), log());
+    }
+
+    private String createdId() {
+        String log = log();
+        int at = log.indexOf("[DependentTarget] created #") + "[DependentTarget] created #".length();
+        int end = at;
+        while (end < log.length() && Character.isDigit(log.charAt(end))) {
+            end++;
+        }
+        return log.substring(at, end);
+    }
+
     /** updateState puts the new state in the URL, so a reload keeps it. */
     @Test
     void testUpdateStateChangesUrl() {

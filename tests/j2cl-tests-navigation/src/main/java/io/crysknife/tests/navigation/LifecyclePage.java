@@ -66,6 +66,8 @@ public class LifecyclePage implements IsElement<HTMLDivElement> {
     Js.asPropertyMap(DomGlobal.window).set("__proceed", (Proceed) () -> held.proceed());
     // the next @PageHiding waits for __proceed()
     Js.asPropertyMap(DomGlobal.window).set("__holdHiding", (Proceed) () -> holdHiding = true);
+    // the held @PageHiding redirects to PageA instead
+    Js.asPropertyMap(DomGlobal.window).set("__redirectHeld", (Proceed) () -> held.redirect(PageA.class));
   }
 
   /** With x=hold the page is shown only once a test calls __proceed(). */

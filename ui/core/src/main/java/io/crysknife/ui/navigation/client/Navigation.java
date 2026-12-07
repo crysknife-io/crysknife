@@ -88,6 +88,8 @@ public class Navigation {
     private Object currentPage;
     private JsArray<HTMLElement> currentElements;
     private HistoryToken currentToken;
+    // the navigation waiting for the current page's @PageHiding to let go, if any
+    private Held held;
     private ContentDelegation contentDelegation = new DefaultContentDelegation();
     private PageNavigationErrorHandler navigationErrorHandler;
     @Inject
@@ -351,18 +353,9 @@ public class Navigation {
 
     private <P> void handleQueuedRequests(Request<P> request, boolean fireEvent) {
         if (queuedRequests.isEmpty()) {
-            // No new navigation requests were recorded in the lifecycle methods.
-            // This is the page which has to be displayed and the browser's history
-            // can be updated.
+            // No new navigation requests were recorded in the lifecycle methods: this is the page
+            // to display, and the URL already shows it.
             redirectDepth = 0;
-            if (!hash().equals(request.state.toString())
-                    && currentToken.equals(request.state.toString())) {
-                HashChangeEvent.HashChangeEventEventInitDictType eventEventInitDictType =
-                        HashChangeEvent.HashChangeEventEventInitDictType.create();
-                eventEventInitDictType.setNewURL(request.state.toString());
-                eventEventInitDictType.setOldURL(hash());
-                window.dispatchEvent(new HashChangeEvent("hashchange", eventEventInitDictType));
-            }
         } else {
             // Process all navigation requests captured in the lifecycle methods.
             while (queuedRequests.size() != 0) {
@@ -419,7 +412,16 @@ public class Navigation {
                 // the current page may hold the navigation: until it lets go, the URL shows it
                 writeUrl(currentToken, true);
             }
+            // a navigation still held by @PageHiding gives way to this one
+            if (held != null) {
+                held.cancel();
+            }
+            Held thisHeld = new Held(() -> request.pageNode.destroy(page));
+            held = thisHeld;
             Runnable runnable = () -> {
+                if (!thisHeld.release()) {
+                    return;
+                }
                 // the current page lets go: the URL shows the new one
                 currentToken = request.state;
                 writeUrl(request.state, request.replace || request.fromUrl);
@@ -455,8 +457,14 @@ public class Navigation {
                     locked = false;
                 }
             };
-            Runnable interrupt = () -> hideCurrentPage(null,
-                    new NavigationControl(Navigation.this, () -> setCurrentNode(null)));
+            Runnable interrupt = () -> {
+                if (thisHeld.release()) {
+                    // the page created for this navigation is not shown
+                    request.pageNode.destroy(page);
+                    hideCurrentPage(null,
+                            new NavigationControl(Navigation.this, () -> setCurrentNode(null)));
+                }
+            };
 
             NavigationControl control = new NavigationControl(Navigation.this, runnable, interrupt);
             if (currentNode != null && currentPage != null) {
@@ -720,6 +728,38 @@ public class Navigation {
             this.state = state;
             this.replace = replace;
             this.fromUrl = fromUrl;
+        }
+    }
+
+    /**
+     * A navigation waiting for the current page's {@code @PageHiding} to proceed. Another navigation
+     * cancels it: the page created for it is destroyed, and its control does nothing any more.
+     */
+    private class Held {
+
+        private final Runnable destroyPage;
+        private boolean done;
+
+        private Held(Runnable destroyPage) {
+            this.destroyPage = destroyPage;
+        }
+
+        /** @return true if the navigation goes on, false if another one took its place */
+        private boolean release() {
+            if (done) {
+                return false;
+            }
+            done = true;
+            if (held == this) {
+                held = null;
+            }
+            return true;
+        }
+
+        private void cancel() {
+            if (release()) {
+                destroyPage.run();
+            }
         }
     }
 
