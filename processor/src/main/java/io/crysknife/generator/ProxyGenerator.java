@@ -17,13 +17,21 @@ package io.crysknife.generator;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
+import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.TypeParameterElement;
+import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
 
 import com.google.auto.common.MoreTypes;
 import io.crysknife.annotation.CircularDependency;
@@ -92,16 +100,39 @@ public class ProxyGenerator extends IOCGenerator<BeanDefinition> {
 
         root.put("constructorParams", params);
 
-        Set<Method> methods = TypeUtils
-                .getAllMethodsIn(elements, MoreTypes.asTypeElement(beanDefinition.getType())).stream()
-                .filter(elm -> !elm.getModifiers().contains(javax.lang.model.element.Modifier.STATIC))
-                .filter(elm -> !elm.getModifiers().contains(javax.lang.model.element.Modifier.PRIVATE))
-                .filter(elm -> !elm.getModifiers().contains(javax.lang.model.element.Modifier.ABSTRACT))
-                .filter(elm -> !elm.getModifiers().contains(javax.lang.model.element.Modifier.NATIVE))
-                .filter(elm -> !elm.getModifiers().contains(javax.lang.model.element.Modifier.FINAL))
-                .filter(elm -> !OBJECT_METHODS.contains(elm.getSimpleName().toString()))
-                .map(this::addMethod).collect(Collectors.toSet());
-        root.put("methods", methods);
+        DeclaredType beanType = MoreTypes.asDeclared(beanDefinition.getType());
+        TypeElement beanElement = MoreTypes.asTypeElement(beanType);
+        String beanPackage = elements.getPackageOf(beanElement).getQualifiedName().toString();
+        Map<String, Method> methods = new LinkedHashMap<>();
+        boolean finalEqualsOrHashCode = false;
+        for (ExecutableElement elm : TypeUtils.getAllMethodsIn(elements, beanElement)) {
+            Set<Modifier> modifiers = elm.getModifiers();
+            if (isEqualsOrHashCode(elm)) {
+                if (modifiers.contains(Modifier.FINAL)) {
+                    finalEqualsOrHashCode = true;
+                }
+                continue;
+            }
+            if (modifiers.contains(Modifier.STATIC) || modifiers.contains(Modifier.PRIVATE)
+                    || modifiers.contains(Modifier.ABSTRACT) || modifiers.contains(Modifier.NATIVE)
+                    || modifiers.contains(Modifier.FINAL)
+                    || OBJECT_METHODS.contains(elm.getSimpleName().toString())) {
+                continue;
+            }
+            // a protected or package-private method of a superclass in another package cannot be
+            // called on the delegate from the proxy, which is in the bean's package
+            if (!modifiers.contains(Modifier.PUBLIC) && !beanPackage.equals(elements
+                    .getPackageOf(elm.getEnclosingElement()).getQualifiedName().toString())) {
+                continue;
+            }
+            ExecutableType member = (ExecutableType) types.asMemberOf(beanType, elm);
+            String signature = elm.getSimpleName() + member.getParameterTypes().stream()
+                    .map(t -> types.erasure(t).toString()).collect(Collectors.joining(",", "(", ")"));
+            // the bean's own methods come first, so an overridden method is kept once
+            methods.putIfAbsent(signature, addMethod(elm, member));
+        }
+        root.put("delegateEquals", !finalEqualsOrHashCode);
+        root.put("methods", methods.values());
 
         String source = freemarkerTemplateGenerator.toSource(root);
         classMetaInfo.addToBody(() -> source);
@@ -111,20 +142,39 @@ public class ProxyGenerator extends IOCGenerator<BeanDefinition> {
         System.out.println("Validating " + beanDefinition.getType());
     }
 
-    private Method addMethod(ExecutableElement elm) {
+    private static boolean isEqualsOrHashCode(ExecutableElement elm) {
+        String name = elm.getSimpleName().toString();
+        List<? extends VariableElement> params = elm.getParameters();
+        return (name.equals("hashCode") && params.isEmpty()) || (name.equals("equals")
+                && params.size() == 1 && params.get(0).asType().toString().equals("java.lang.Object"));
+    }
+
+    private Method addMethod(ExecutableElement elm, ExecutableType member) {
         Method method = new Method();
         method.name = elm.getSimpleName().toString();
-        method.returnType = elm.getReturnType().toString();
-        method.isVoid = elm.getReturnType().toString().equals("void");
-        method.parameters = elm.getParameters().stream()
-                .map(p -> (p.asType().getKind().equals(TypeKind.TYPEVAR) ? "Object" : p.asType().toString())
-                        + " " + p.getSimpleName().toString())
-                .collect(Collectors.joining(","));
-
-        method.parametersNames = elm.getParameters().stream().map(p -> p.getSimpleName().toString())
-                .collect(Collectors.joining(","));
-
+        method.typeParameters = elm.getTypeParameters().isEmpty() ? ""
+                : elm.getTypeParameters().stream().map(this::typeParameter)
+                        .collect(Collectors.joining(", ", "<", "> "));
+        method.returnType = member.getReturnType().toString();
+        method.isVoid = member.getReturnType().getKind().equals(TypeKind.VOID);
+        List<? extends VariableElement> params = elm.getParameters();
+        List<String> parameters = new ArrayList<>();
+        for (int i = 0; i < params.size(); i++) {
+            parameters.add(member.getParameterTypes().get(i) + " " + params.get(i).getSimpleName());
+        }
+        method.parameters = String.join(", ", parameters);
+        method.parametersNames = params.stream().map(p -> p.getSimpleName().toString())
+                .collect(Collectors.joining(", "));
+        method.thrownTypes = member.getThrownTypes().isEmpty() ? ""
+                : member.getThrownTypes().stream().map(TypeMirror::toString)
+                        .collect(Collectors.joining(", ", " throws ", ""));
         return method;
+    }
+
+    private String typeParameter(TypeParameterElement parameter) {
+        List<String> bounds = parameter.getBounds().stream().map(TypeMirror::toString)
+                .filter(b -> !b.equals("java.lang.Object")).collect(Collectors.toList());
+        return parameter.getSimpleName() + (bounds.isEmpty() ? "" : " extends " + String.join(" & ", bounds));
     }
 
     public static class Method {
@@ -134,6 +184,16 @@ public class ProxyGenerator extends IOCGenerator<BeanDefinition> {
         private String parameters;
 
         private String parametersNames;
+        private String typeParameters;
+        private String thrownTypes;
+
+        public String getTypeParameters() {
+            return typeParameters;
+        }
+
+        public String getThrownTypes() {
+            return thrownTypes;
+        }
 
         public String getName() {
             return name;

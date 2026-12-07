@@ -91,7 +91,16 @@ public abstract class BeanFactory<T> implements InstanceFactory<T> {
 
   }
 
-  void onDestroyInternal(T instance) {
+  /**
+   * The instance that {@code ref}, the object the bean manager handed out, stands for: the one the
+   * factory initialized and destroys.
+   */
+  protected T destroyTarget(T ref) {
+    return ref;
+  }
+
+  void onDestroyInternal(T ref) {
+    T instance = destroyTarget(ref);
     onDestroy(instance);
     Set<Object> deps = dependentBeans.get(instance);
     dependentBeans.delete(instance);

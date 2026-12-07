@@ -568,6 +568,31 @@ public class TemplateIntegrationTest {
             "Expected @OnDetach in log after navigating away, got: " + log);
     }
 
+    // ==================== Circular dependencies ====================
+
+    /**
+     * The proxy of a circular dependency delegates generic, inherited and throwing methods,
+     * equals and hashCode, and is destroyed through the bean it wraps.
+     */
+    @Test
+    void testCircularDependencyProxy() {
+        openPage("CyclePage", "cycle-page");
+        assertEquals(String.join("\n",
+            "equalsSelf=true",
+            "equalsBean=true",
+            "hashCode=true",
+            "firstOf=a",
+            "max=7",
+            "value=v/v",
+            "describe=edge",
+            "cycle=true",
+            "load=loaded x",
+            "checked=empty name",
+            "destroyed=1",
+            "recreated=true"),
+            driver.findElement(By.id("cycle-result")).getText().trim());
+    }
+
     // ==================== Template roots ====================
 
     /** A bean without getElement() must get the template's root tag, not a {@code <div>}. */

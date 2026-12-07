@@ -314,6 +314,30 @@ public class MyBean {
 
 As for other types, beans with a qualifier are not candidates for an unqualified injection point, `@Typed` restricts the candidates, a `@Specializes` bean replaces the bean it specializes, and a single `@Alternative` wins over other candidates. If no bean matches, or more than one does, the build fails with an "Unsatisfied dependency" or "Ambiguous dependency" error.
 
+### 2.4.2 Circular dependencies
+
+Two `@ApplicationScoped` or `@Singleton` beans that inject each other through their constructors are allowed when both are annotated with `@io.crysknife.annotation.CircularDependency`. Each is injected and looked up as a generated subclass, a proxy that forwards method calls to the bean, which is created once the cycle is resolved.
+
+```java
+@ApplicationScoped
+@CircularDependency
+public class Orders {
+    @Inject
+    public Orders(Customers customers) { ... }
+}
+
+@ApplicationScoped
+@CircularDependency
+public class Customers {
+    @Inject
+    public Customers(Orders orders) { ... }
+}
+```
+
+The proxy forwards the bean's non-private methods, its inherited ones included, generic methods and methods that throw checked exceptions alike, and `equals` and `hashCode`: the proxy is equal to itself and to the bean. `BeanManager.destroyBean` takes the proxy and destroys the bean, calling its `@PreDestroy` methods; the next lookup creates a new proxy and bean.
+
+Final methods cannot be forwarded and run on the proxy, whose fields are not initialized: avoid them in such beans. Neither can protected and package-private methods declared in a superclass in another package. Inside the bean, `this` is the bean, not the proxy: the bean's own `equals` compares with the proxy as written, by identity unless it is overridden.
+
 ## 2.5 Qualifiers
 
 Qualifiers in CDI are annotations that help to disambiguate beans and injections points, especially when there are multiple implementations or instances of a bean type. They provide a way to differentiate or qualify which bean you want to be injected in a particular use case.

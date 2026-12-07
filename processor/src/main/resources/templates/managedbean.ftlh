@@ -106,7 +106,7 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
     public ${bean} getInstance() {
         <#if isProxy>
         if (instance == null) {
-          createInstance();
+          createInstanceInternal();
           initDelegate();
         }
         <#else>
