@@ -120,7 +120,7 @@ public class InterceptorGenerator {
         if (named != null) {
           call.addArgument(new MethodCallExpr(
               new NameExpr("io.crysknife.client.internal.QualifierUtil"), "createNamed")
-                  .addArgument(new StringLiteralExpr(
+                  .addArgument(new StringLiteralExpr().setString(
                       fieldPoint.getVariableElement().getAnnotation(Named.class).value())));
         }
       }

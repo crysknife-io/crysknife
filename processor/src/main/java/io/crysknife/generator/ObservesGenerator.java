@@ -30,6 +30,7 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeMirror;
 
+import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.google.auto.common.MoreElements;
 import io.crysknife.client.internal.QualifierUtil;
 import io.crysknife.client.internal.event.EventManager;
@@ -164,8 +165,8 @@ public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
                         .add(generationUtils.createQualifierExpression(qualifier).toString()));
         Named named = parameter.getAnnotation(Named.class);
         if (named != null) {
-            qualifiers.add(QualifierUtil.class.getCanonicalName() + ".createNamed(\""
-                    + named.value() + "\")");
+            qualifiers.add(QualifierUtil.class.getCanonicalName() + ".createNamed("
+                    + new StringLiteralExpr().setString(named.value()) + ")");
         }
         if (parameter.getAnnotation(Default.class) != null) {
             qualifiers.add(QualifierUtil.class.getCanonicalName() + ".DEFAULT_ANNOTATION");

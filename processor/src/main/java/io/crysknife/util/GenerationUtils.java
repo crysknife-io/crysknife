@@ -135,7 +135,7 @@ public class GenerationUtils {
         "get").addArgument(
             new MethodCallExpr(new NameExpr(Reflect.class.getSimpleName()), "objectProperty")
                 .addArgument(
-                    new StringLiteralExpr(j2CLUtils.getVariableMangledName(field)))
+                    new StringLiteralExpr().setString(j2CLUtils.getVariableMangledName(field)))
                 .addArgument("instance"));
   }
 
@@ -276,7 +276,7 @@ public class GenerationUtils {
                             .addArgument("instance").addArgument(
                                 new MethodCallExpr(new NameExpr(Reflect.class.getCanonicalName()),
                                     "objectProperty")
-                                        .addArgument(new StringLiteralExpr(
+                                        .addArgument(new StringLiteralExpr().setString(
                                             j2CLUtils.getMethodMangledName(method)))
                                         .addArgument("instance"))),
                 "bind").addArgument("instance");
@@ -300,7 +300,7 @@ public class GenerationUtils {
     MethodCallExpr getDeclaredMethod =
         new MethodCallExpr(new NameExpr(MethodUtils.class.getCanonicalName()), "getMatchingMethod");
     getDeclaredMethod.addArgument(method.getEnclosingElement().toString() + ".class");
-    getDeclaredMethod.addArgument(new StringLiteralExpr(method.getSimpleName().toString()));
+    getDeclaredMethod.addArgument(new StringLiteralExpr().setString(method.getSimpleName().toString()));
 
     method.getParameters().forEach(param -> {
       getDeclaredMethod.addArgument(param.asType().toString() + ".class");
@@ -392,7 +392,7 @@ public class GenerationUtils {
         j2CLUtils.getVariableMangledName(fieldPoint.getVariableElement());
     MethodCallExpr reflect =
         new MethodCallExpr(new NameExpr(Reflect.class.getSimpleName()), "objectProperty")
-            .addArgument(new StringLiteralExpr(jsFieldName))
+            .addArgument(new StringLiteralExpr().setString(jsFieldName))
             .addArgument(new FieldAccessExpr(new ThisExpr(), "instance"));
 
     LambdaExpr lambda = new LambdaExpr();

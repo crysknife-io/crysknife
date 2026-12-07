@@ -242,7 +242,7 @@ public class IOCProviderTask implements Task {
                     qualifiersExpression
                             .add(new MethodCallExpr(new NameExpr("io.crysknife.client.internal.QualifierUtil"),
                                     "createNamed")
-                                    .addArgument(new StringLiteralExpr(
+                                    .addArgument(new StringLiteralExpr().setString(
                                             Objects.requireNonNull(fieldPoint.getVariableElement().getAnnotation(Named.class)).value())));
                 }
 

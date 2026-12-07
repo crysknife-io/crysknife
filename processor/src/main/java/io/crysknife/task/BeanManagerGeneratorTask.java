@@ -552,7 +552,7 @@ public class BeanManagerGeneratorTask implements Task {
       Named named = bean.getAnnotation(Named.class);
       if (named != null) {
         qualifiersExpression.add(new MethodCallExpr(new NameExpr("QualifierUtil"), "createNamed")
-            .addArgument(new StringLiteralExpr(bean.getAnnotation(Named.class).value())));
+            .addArgument(new StringLiteralExpr().setString(bean.getAnnotation(Named.class).value())));
       }
 
       if (bean.getAnnotation(Specializes.class) != null) {
