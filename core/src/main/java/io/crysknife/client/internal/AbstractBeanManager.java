@@ -52,6 +52,10 @@ public abstract class AbstractBeanManager implements BeanManager {
   private final WeakMap<Object, BeanFactory> pool = new WeakMap<>();
   private final Map<String, Class> beansByBeanName = new HashMap<>();
 
+  // resolved lookups without qualifiers and with only @Default; a registration clears them
+  private final Map<Class, SyncBeanDef> resolved = new HashMap<>();
+  private final Map<Class, SyncBeanDef> resolvedDefault = new HashMap<>();
+
   private final Predicate<SyncBeanDefImpl> isTyped =
       syncBeanDef -> syncBeanDef.getTyped().isPresent();
   private final Predicate<SyncBeanDefImpl> isNotTyped =
@@ -69,6 +73,8 @@ public abstract class AbstractBeanManager implements BeanManager {
 
   @Override
   public void register(final SyncBeanDefImpl beanDefinition) {
+    resolved.clear();
+    resolvedDefault.clear();
     BeanDefinitionHolder holder =
         beans.computeIfAbsent(beanDefinition.getType(), k -> new BeanDefinitionHolder());
     for (Class<?> superType : (Collection<Class<?>>) beanDefinition.getAssignableTypes()) {
@@ -127,6 +133,15 @@ public abstract class AbstractBeanManager implements BeanManager {
 
   @Override
   public <T> SyncBeanDef<T> lookupBean(final Class<T> type) {
+    SyncBeanDef<T> bean = resolved.get(type);
+    if (bean == null) {
+      bean = resolve(type);
+      resolved.put(type, bean);
+    }
+    return bean;
+  }
+
+  private <T> SyncBeanDef<T> resolve(final Class<T> type) {
     Collection<IOCBeanDef<T>> candidates = doLookupBean(type, QualifierUtil.DEFAULT_ANNOTATION);
 
     if (candidates.size() > 1) {
@@ -146,6 +161,18 @@ public abstract class AbstractBeanManager implements BeanManager {
 
   @Override
   public <T> SyncBeanDef<T> lookupBean(final Class<T> type, Annotation... qualifiers) {
+    if (qualifiers.length != 1 || !isDefault(qualifiers)) {
+      return resolve(type, qualifiers);
+    }
+    SyncBeanDef<T> bean = resolvedDefault.get(type);
+    if (bean == null) {
+      bean = resolve(type, qualifiers);
+      resolvedDefault.put(type, bean);
+    }
+    return bean;
+  }
+
+  private <T> SyncBeanDef<T> resolve(final Class<T> type, Annotation... qualifiers) {
     Collection<IOCBeanDef<T>> candidates = doLookupBean(type, qualifiers);
 
     if (candidates.size() > 1) {
