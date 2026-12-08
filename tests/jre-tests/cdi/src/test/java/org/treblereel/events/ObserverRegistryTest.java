@@ -323,6 +323,37 @@ public class ObserverRegistryTest {
   static class MarkedChildEvent extends ChildEvent implements Marker {
   }
 
+  @Test
+  public void testObserverQualifierIsRenderedOnce() {
+    List<String> log = new ArrayList<>();
+    CountingTag observed = new CountingTag();
+    registry.subscribe(SimpleEvent.class, new Object(), null, new Annotation[] {observed},
+        e -> log.add("tagged"));
+
+    registry.fire(SimpleEvent.class, new SimpleEvent(), new Annotation[] {new CountingTag()});
+    int rendered = observed.renders;
+    registry.fire(SimpleEvent.class, new SimpleEvent(), new Annotation[] {new CountingTag()});
+    registry.fire(SimpleEvent.class, new SimpleEvent());
+
+    assertEquals(2, log.size());
+    assertEquals(rendered, observed.renders);
+  }
+
+  @interface Tag {
+  }
+
+  /** A qualifier that counts how often it is turned into a key. */
+  private static class CountingTag implements Tag {
+
+    private int renders;
+
+    @Override
+    public Class<? extends Annotation> annotationType() {
+      renders++;
+      return Tag.class;
+    }
+  }
+
   interface Marker {
   }
 

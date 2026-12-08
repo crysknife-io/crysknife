@@ -17,6 +17,7 @@ package io.crysknife.client.internal.event;
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -151,23 +152,42 @@ public class ObserverRegistry {
   public void fire(Class<?> eventType, Object event, Annotation[] qualifiers) {
     Set<String> eventQualifiers = getEventQualifiers(qualifiers);
     List<Class<?>> hierarchy = getTypeHierarchy(event != null ? event.getClass() : eventType);
-    removeCollected();
+    // one pass: drops the subscriptions of collected owners and picks the notified ones, the
+    // observers of the event's classes by position in the hierarchy, the others after them
+    List<List<Subscription>> byClass = new ArrayList<>(hierarchy.size());
+    for (int i = 0; i < hierarchy.size(); i++) {
+      byClass.add(null);
+    }
+    List<Subscription> others = new ArrayList<>();
+    Iterator<Map.Entry<Class<?>, List<Subscription>>> entries = observers.entrySet().iterator();
+    while (entries.hasNext()) {
+      Map.Entry<Class<?>, List<Subscription>> entry = entries.next();
+      int position = hierarchy.indexOf(entry.getKey());
+      List<Subscription> picked = position >= 0 ? new ArrayList<>() : others;
+      Iterator<Subscription> subscriptions = entry.getValue().iterator();
+      while (subscriptions.hasNext()) {
+        Subscription subscription = subscriptions.next();
+        if (subscription.owner() == null) {
+          subscriptions.remove();
+        } else if ((position >= 0 || subscription.accepts(event))
+            && subscription.observes(eventQualifiers)) {
+          picked.add(subscription);
+        }
+      }
+      if (entry.getValue().isEmpty()) {
+        entries.remove();
+      }
+      if (position >= 0) {
+        byClass.set(position, picked);
+      }
+    }
     List<Subscription> snapshot = new ArrayList<>();
-    for (Class<?> type : hierarchy) {
-      List<Subscription> subscriptions = observers.get(type);
-      if (subscriptions != null) {
-        subscriptions.stream().filter(subscription -> subscription.observes(eventQualifiers))
-            .forEach(snapshot::add);
+    for (List<Subscription> picked : byClass) {
+      if (picked != null) {
+        snapshot.addAll(picked);
       }
     }
-    for (Map.Entry<Class<?>, List<Subscription>> entry : observers.entrySet()) {
-      if (hierarchy.contains(entry.getKey())) {
-        continue;
-      }
-      entry.getValue().stream().filter(subscription -> subscription.accepts(event))
-          .filter(subscription -> subscription.observes(eventQualifiers))
-          .forEach(snapshot::add);
-    }
+    snapshot.addAll(others);
     // stable: observers with equal priority keep the type order above
     snapshot.sort((first, second) -> Integer.compare(first.priority, second.priority));
     for (Subscription subscription : snapshot) {
@@ -177,14 +197,6 @@ public class ObserverRegistry {
         subscription.callback.accept(owner, event);
       }
     }
-  }
-
-  /** Drops the subscriptions of owners that were garbage-collected. */
-  private void removeCollected() {
-    for (List<Subscription> subscriptions : observers.values()) {
-      subscriptions.removeIf(subscription -> subscription.owner() == null);
-    }
-    observers.values().removeIf(List::isEmpty);
   }
 
   private List<Class<?>> getTypeHierarchy(Class<?> type) {
@@ -220,6 +232,8 @@ public class ObserverRegistry {
     private final WeakReference<Object> weakOwner;
     private final Predicate<Object> accepts;
     private final Annotation[] qualifiers;
+    // the qualifier keys, computed on the first fire
+    private String[] qualifierKeys;
     private final int priority;
     private final BiConsumer<Object, Object> callback;
 
@@ -248,8 +262,15 @@ public class ObserverRegistry {
 
     // keys are computed on fire, once the qualifier member renderers are registered
     private boolean observes(Set<String> eventQualifiers) {
-      for (Annotation qualifier : qualifiers) {
-        if (!eventQualifiers.contains(BeanManagerUtil.qualifierToString(qualifier))) {
+      if (qualifierKeys == null) {
+        String[] keys = new String[qualifiers.length];
+        for (int i = 0; i < qualifiers.length; i++) {
+          keys[i] = BeanManagerUtil.qualifierToString(qualifiers[i]);
+        }
+        qualifierKeys = keys;
+      }
+      for (String key : qualifierKeys) {
+        if (!eventQualifiers.contains(key)) {
           return false;
         }
       }
