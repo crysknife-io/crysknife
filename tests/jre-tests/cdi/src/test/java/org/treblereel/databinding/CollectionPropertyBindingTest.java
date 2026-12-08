@@ -127,6 +127,23 @@ public class CollectionPropertyBindingTest extends AbstractTest {
     assertEquals(List.of("notes"), events);
   }
 
+  @Test
+  public void testBusinessMethodLeavingMapUnchangedFiresNothing() {
+    model().putScore("a", 1);
+    record();
+    model().putScore("a", 1);
+    assertEquals(List.of(), events);
+  }
+
+  @Test
+  public void testBusinessMethodLeavingSetUnchangedFiresNothing() {
+    model().addRole("admin");
+    model().addRole("user");
+    record();
+    model().addRole("admin");
+    assertEquals(List.of(), events);
+  }
+
   // --- replacement ---
 
   @Test

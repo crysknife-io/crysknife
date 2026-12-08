@@ -1,12 +1,14 @@
-<#-- Snapshot of every property of the target, taken before a delegated method runs. -->
+<#-- Snapshot of every property of the target, taken before a delegated method runs. The items of
+     a collection or map are copied only if someone listens: nobody else sees a change in place. -->
 <#macro snapshot>
+        boolean bindable$watched = !bindable$listeners.isEmpty();
 <#list properties as prop>
         Object bindable$old_${prop.name} = bindable$target.${prop.getterName}();
 <#if prop.collection>
-        Object bindable$items_${prop.name} = bindable$old_${prop.name} == null ? null
+        java.util.List<?> bindable$items_${prop.name} = !bindable$watched || bindable$old_${prop.name} == null ? null
             : new java.util.ArrayList<>((java.util.Collection<?>) bindable$old_${prop.name});
 <#elseif prop.map>
-        Object bindable$items_${prop.name} = bindable$old_${prop.name} == null ? null
+        java.util.Map<?, ?> bindable$items_${prop.name} = !bindable$watched || bindable$old_${prop.name} == null ? null
             : new java.util.HashMap<>((java.util.Map<?, ?>) bindable$old_${prop.name});
 </#if>
 </#list>
@@ -25,11 +27,11 @@
                 _observable_${prop.name} = null;
 </#if>
                 bindable$fire("${prop.name}", bindable$old_${prop.name}, bindable$new_${prop.name});
-            } else if (bindable$new_${prop.name} != null && !java.util.Objects.equals(bindable$items_${prop.name},
+            } else if (bindable$items_${prop.name} != null && !io.crysknife.ui.databinding.internal.Snapshots.same(
 <#if prop.collection>
-                    new java.util.ArrayList<>((java.util.Collection<?>) bindable$new_${prop.name}))) {
+                    bindable$items_${prop.name}, (java.util.Collection<?>) bindable$new_${prop.name})) {
 <#else>
-                    new java.util.HashMap<>((java.util.Map<?, ?>) bindable$new_${prop.name}))) {
+                    bindable$items_${prop.name}, (java.util.Map<?, ?>) bindable$new_${prop.name})) {
 </#if>
                 bindable$fireCollection("${prop.name}");
             }

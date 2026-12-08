@@ -18,6 +18,7 @@ import java.util.List;
 
 import elemental2.dom.HTMLInputElement;
 import io.crysknife.ui.databinding.api.DataBinder;
+import io.crysknife.ui.databinding.internal.BindableProxyRegistry;
 import org.junit.Test;
 import org.treblereel.AbstractTest;
 
@@ -156,5 +157,44 @@ public class BusinessMethodBindingTest extends AbstractTest {
     DataBinder.forType(Person.class);
 
     assertEquals(before + 2, Person.constructed);
+  }
+
+  @Test
+  public void testMethodOfUnwatchedModelCopiesNoCollection() {
+    Person raw = john();
+    CountingList tags = new CountingList();
+    raw.setTags(tags);
+    Person proxy = (Person) BindableProxyRegistry.proxyFor(raw);
+
+    proxy.addTag("vip");
+
+    assertEquals(List.of("vip"), raw.getTags());
+    assertEquals(0, tags.copies);
+  }
+
+  @Test
+  public void testMethodOfWatchedModelCopiesCollectionOnce() {
+    Person raw = john();
+    CountingList tags = new CountingList();
+    raw.setTags(tags);
+    DataBinder<Person> binder = DataBinder.forModel(raw);
+    List<String> events = recordEvents(binder);
+
+    binder.getModel().addTag("vip");
+
+    assertEquals(List.of("tags"), events);
+    assertEquals(1, tags.copies);
+  }
+
+  /** A list that counts how often it is copied. */
+  private static class CountingList extends ArrayList<String> {
+
+    private int copies;
+
+    @Override
+    public Object[] toArray() {
+      copies++;
+      return super.toArray();
+    }
   }
 }
