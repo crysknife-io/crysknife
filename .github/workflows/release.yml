@@ -1,34 +1,57 @@
 name: Release to Maven Central
 
+# Pushing a tag such as v0.13 publishes the io.crysknife artifacts as version 0.13.
+# The version comes from the tag; the POMs in the repository stay at the development version.
 on:
-  release:
-    types: [published]
+  push:
+    tags: [ 'v[0-9]*' ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+    - uses: actions/checkout@v7
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-          server-id: central
-          server-username: MAVEN_USERNAME
-          server-password: MAVEN_PASSWORD
-          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
-          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+    - name: Read the version from the tag
+      id: version
+      shell: bash
+      run: |
+        version="${GITHUB_REF_NAME#v}"
+        if [[ ! "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+          echo "Tag $GITHUB_REF_NAME does not name a release version (expected v<major>.<minor>[.<patch>])" >&2
+          exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Set version from tag
-        run: mvn versions:set -DnewVersion=${{ github.event.release.tag_name }} -DgenerateBackupPoms=false
+    - name: Set up JDK 21
+      uses: actions/setup-java@v6
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+        cache: maven
+        server-id: central
+        server-username: MAVEN_USERNAME
+        server-password: MAVEN_PASSWORD
+        gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+        gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
-      - name: Deploy to Maven Central
-        run: mvn deploy -Prelease -DskipTests
-        env:
-          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
-          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
-          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+    # bom and internal-bom have no parent, so every module is set, not only the children of the root.
+    - name: Set the release version
+      run: mvn -B org.codehaus.mojo:versions-maven-plugin:2.18.0:set "-DnewVersion=${{ steps.version.outputs.version }}" "-DprocessAllModules=true" "-DgenerateBackupPoms=false"
+
+    # The test modules are built against the release too (crysknife.version), but are not published:
+    # tests/pom.xml sets skipPublishing, the test modules without a parent set maven.deploy.skip.
+    - name: Build, sign and publish
+      run: mvn -B -P release deploy "-DskipTests" "-Dcrysknife.version=${{ steps.version.outputs.version }}" "-DautoPublish=true" "-DwaitUntil=published" "-DdeploymentName=crysknife ${{ steps.version.outputs.version }}"
+      env:
+        MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+        MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+        MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}

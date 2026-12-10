@@ -19,7 +19,7 @@
   <properties>
     <maven.deploy.skip>true</maven.deploy.skip>
     <maven.install.skip>true</maven.install.skip>
-    <central.publishing.skip>true</central.publishing.skip>
+    <skipPublishing>true</skipPublishing>
     <gpg.skip>true</gpg.skip>
   </properties>
 
