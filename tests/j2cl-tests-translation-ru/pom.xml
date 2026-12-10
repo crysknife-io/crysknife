@@ -6,7 +6,7 @@
 
     <groupId>io.crysknife.tests</groupId>
     <artifactId>j2cl-tests-translation-ru</artifactId>
-    <version>0.12</version>
+    <version>9999-SNAPSHOT</version>
     <name>Crysknife :: Tests :: J2CL :: Translation RU</name>
     <description>J2CL browser tests for TranslationBundle with Russian locale via XTB</description>
 

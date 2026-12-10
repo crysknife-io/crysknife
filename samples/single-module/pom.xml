@@ -16,7 +16,7 @@
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
 
-        <crysknife.version>0.12</crysknife.version>
+        <crysknife.version>9999-SNAPSHOT</crysknife.version>
         <j2cl.platform.version>20261107-1</j2cl.platform.version>
         <j2cl.processors.version>0.12</j2cl.processors.version>
     </properties>

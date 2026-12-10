@@ -5,12 +5,12 @@
   <parent>
     <groupId>io.crysknife</groupId>
     <artifactId>crysknife-parent</artifactId>
-    <version>0.12</version>
+    <version>9999-SNAPSHOT</version>
   </parent>
 
   <artifactId>tests-parent</artifactId>
   <groupId>io.crysknife.tests</groupId>
-  <version>0.12</version>
+  <version>9999-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <name>Crysknife :: Tests</name>
@@ -19,7 +19,7 @@
   <properties>
     <maven.deploy.skip>true</maven.deploy.skip>
     <maven.install.skip>true</maven.install.skip>
-    <central.publishing.skip>true</central.publishing.skip>
+    <skipPublishing>true</skipPublishing>
     <gpg.skip>true</gpg.skip>
   </properties>
 

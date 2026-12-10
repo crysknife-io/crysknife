@@ -7,7 +7,7 @@
     <parent>
         <groupId>io.crysknife.tests</groupId>
         <artifactId>j2cl-tests-rest-parent</artifactId>
-        <version>0.12</version>
+        <version>9999-SNAPSHOT</version>
     </parent>
 
     <artifactId>j2cl-tests-rest-client</artifactId>
