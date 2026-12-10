@@ -143,9 +143,13 @@ public class TemplateParser {
         return elements;
     }
 
-    private static final Pattern FIRST_TAG =
-            Pattern.compile("^\\s*(?:<!--.*?-->\\s*|<!DOCTYPE[^>]*>\\s*)*<([a-zA-Z][a-zA-Z0-9-]*)",
-                    Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+    /**
+     * The first tag after leading comments and a doctype. A comment ends at its first
+     * {@code -->} and nothing matched is given back, so the template is scanned once.
+     */
+    private static final Pattern FIRST_TAG = Pattern.compile(
+            "^\\s*+(?:(?><!--.*?-->)\\s*+|<!DOCTYPE[^>]*+>\\s*+)*+<([a-zA-Z][a-zA-Z0-9-]*)",
+            Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
 
     private static String firstTagName(String html) {
         Matcher matcher = FIRST_TAG.matcher(html);

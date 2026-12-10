@@ -364,6 +364,31 @@ public class TemplateGeneratorTest {
     assertTrue(result.generatedSources().contains("cell text"));
   }
 
+  @Test
+  public void tableRowAfterCommentsAndDoctypeIsFound() {
+    List<org.jsoup.nodes.Element> elements = TemplateParser.topLevelElements(
+        "  <!-- a <td> in a comment -->\n<!-- another -->\n<!doctype html>\n<TR><td>x</td></TR>");
+    assertEquals(1, elements.size());
+    assertEquals("tr", elements.get(0).normalName());
+  }
+
+  /** Finding the first tag must not recurse once for each comment before it. */
+  @Test
+  public void tableRowAfterThousandsOfCommentsIsFound() {
+    List<org.jsoup.nodes.Element> elements = TemplateParser.topLevelElements(
+        "<!-- note -->\n".repeat(20000) + "<tr><td>x</td></tr>");
+    assertEquals(1, elements.size());
+    assertEquals("tr", elements.get(0).normalName());
+  }
+
+  /** Comments that never reach a tag have many ways to be split; none may be tried twice. */
+  @Test(timeout = 10000)
+  public void commentsWithoutATagAreScannedOnce() {
+    String comments = "<!--" + "--><!--".repeat(20000);
+    assertTrue(TemplateParser.topLevelElements(comments).isEmpty());
+    assertTrue(TemplateParser.topLevelElements(comments + "--> text").isEmpty());
+  }
+
   // ------------------------------------------------------------------ stylesheets
 
   @Test
