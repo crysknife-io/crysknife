@@ -16,7 +16,7 @@
     <name>Crysknife Sample :: Security Demo :: Client</name>
 
     <properties>
-        <crysknife.version>0.12</crysknife.version>
+        <crysknife.version>9999-SNAPSHOT</crysknife.version>
         <j2cl.platform.version>20261107-1</j2cl.platform.version>
         <j2cl.processors.version>0.12</j2cl.processors.version>
     </properties>

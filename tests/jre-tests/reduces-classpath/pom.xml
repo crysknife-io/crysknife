@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>io.crysknife</groupId>
     <artifactId>reduces-classpath-parent</artifactId>
-    <version>0.12</version>
+    <version>9999-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>Crysknife :: Tests :: JRE :: Reduced Classpath</name>
