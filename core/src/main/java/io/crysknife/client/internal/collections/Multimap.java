@@ -102,4 +102,32 @@ public class Multimap<K, V> {
     holder.get(key).clear();
   }
 
+  /** Two multimaps are equal if they map the same keys to equal lists of values. */
+  @Override
+  public boolean equals(Object obj) {
+    if (this == obj) {
+      return true;
+    }
+    if (!(obj instanceof Multimap)) {
+      return false;
+    }
+    return nonEmpty().equals(((Multimap<?, ?>) obj).nonEmpty());
+  }
+
+  @Override
+  public int hashCode() {
+    return nonEmpty().hashCode();
+  }
+
+  /** The entries with values: a key whose values were all removed does not count. */
+  private Map<K, List<V>> nonEmpty() {
+    Map<K, List<V>> result = new HashMap<>();
+    holder.forEach((key, values) -> {
+      if (!values.isEmpty()) {
+        result.put(key, values);
+      }
+    });
+    return result;
+  }
+
 }

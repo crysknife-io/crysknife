@@ -59,6 +59,11 @@
             <version>${crysknife.version}</version>
         </dependency>
         <dependency>
+            <groupId>io.crysknife.ui</groupId>
+            <artifactId>crysknife-ui-security-api</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.treblereel.j2cl.processors</groupId>
             <artifactId>annotations</artifactId>
             <version>${org.treblereel.j2cl.processors.version}</version>
@@ -165,6 +170,10 @@
                     <webappDirectory>${project.build.directory}/gwt/launcherDir/${project.artifactId}/</webappDirectory>
                     <compilationLevel>ADVANCED</compilationLevel>
                     <annotationProcessorMode>IGNORE_MAVEN</annotationProcessorMode>
+                    <defines>
+                        <!-- entries without a trailing slash, to test that they match whole hosts and path segments -->
+                        <crysknife.trustedtype.script.url.allowlist>https://cdn.example.com, https://lib.example.org/v1</crysknife.trustedtype.script.url.allowlist>
+                    </defines>
                 </configuration>
             </plugin>
         </plugins>

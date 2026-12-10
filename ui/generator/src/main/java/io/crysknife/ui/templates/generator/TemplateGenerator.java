@@ -56,7 +56,6 @@ import org.jboss.gwt.elemento.processor.context.EventHandlerInfo;
 import org.jboss.gwt.elemento.processor.context.TemplateContext;
 import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
-import static com.google.auto.common.MoreTypes.asElement;
 
 @Generator
 public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
@@ -69,6 +68,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
     private final DataFieldProcessor dataFieldProcessor;
     private final StylesheetProcessor stylesheetProcessor;
     private final EventHandlerTemplatedProcessor eventHandlerTemplatedProcessor;
+    private final TemplateMessages messages;
 
     private final FreemarkerTemplateGenerator freemarkerTemplateGenerator =
             new FreemarkerTemplateGenerator("ui.ftlh");
@@ -79,12 +79,15 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         TemplatedGeneratorUtils templatedGeneratorUtils = new TemplatedGeneratorUtils(iocContext);
 
         this.templateValidator = new TemplateValidator(iocContext);
-        this.templateParser = new TemplateParser(iocContext, treeLogger);
+        TemplateMessages messages = new TemplateMessages(iocContext, treeLogger);
+        this.messages = messages;
+        this.templateParser = new TemplateParser(iocContext, messages);
         this.dataFieldGenerator = new DataFieldGenerator(iocContext, j2CLUtils,
-                templatedGeneratorUtils, treeLogger);
+                templatedGeneratorUtils, messages);
         this.dataFieldProcessor = new DataFieldProcessor(iocContext, treeLogger);
-        this.stylesheetProcessor = new StylesheetProcessor(iocContext, templatedGeneratorUtils);
-        this.eventHandlerTemplatedProcessor = new EventHandlerTemplatedProcessor(iocContext);
+        this.stylesheetProcessor = new StylesheetProcessor(iocContext, templatedGeneratorUtils, messages);
+        this.eventHandlerTemplatedProcessor =
+                new EventHandlerTemplatedProcessor(iocContext, messages);
         this.isElement = iocContext.getGenerationContext().getProcessingEnvironment().getElementUtils()
                 .getTypeElement(IsElement.class.getCanonicalName());
     }
@@ -131,7 +134,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
     private void setAndInitTemplate(ClassMetaInfo classMetaInfo, BeanDefinition beanDefinition,
                                     TemplateDefinition templateDefinition) {
         TypeElement type = MoreTypes.asTypeElement(beanDefinition.getType());
-        String isElementTypeParameter = templateParser.getIsElementTypeParameter(type.getInterfaces());
+        String isElementTypeParameter = templateParser.getIsElementTypeParameter(type.asType());
         Templated templated = type.getAnnotation(Templated.class);
 
         TemplateContext context = new TemplateContext(TypeSimplifier.packageNameOf(type),
@@ -149,6 +152,7 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
 
         org.jsoup.nodes.Element root = templateParser.parseTemplate(type, templateSelector);
         context.setRoot(templateParser.createRootElementInfo(root, type.toString()));
+        setRootTag(type, isElementTypeParameter, root, templateDefinition);
 
         List<DataElementInfo> dataElements =
                 dataFieldGenerator.discoverDataFields(type, templateSelector, root);
@@ -172,16 +176,35 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
                       TemplateContext templateContext, TemplateDefinition templateDefinition,
                       org.jsoup.nodes.Element root) {
         addImports(builder);
-        stylesheetProcessor.processStylesheet(builder, templateContext, templateDefinition);
+        stylesheetProcessor.processStylesheet(MoreTypes.asTypeElement(beanDefinition.getType()),
+                builder, templateContext, templateDefinition);
 
         setAttributes(templateContext, templateDefinition);
-        setInnerHTML(templateContext, templateDefinition);
+        setTemplateHtml(templateContext, templateDefinition);
 
         dataFieldGenerator.generateCode(templateContext, templateDefinition);
         eventHandlerTemplatedProcessor.generateEventCode(beanDefinition, templateContext,
                 templateDefinition);
-        processI18nKeys(builder, root);
+        processI18nKeys(MoreTypes.asTypeElement(beanDefinition.getType()), templateDefinition, root);
         processOnDestroy(builder);
+    }
+
+    /**
+     * A root created by the generator (the bean has no getElement()) gets the template root's tag,
+     * which must fit the element type of {@code IsElement<E>}.
+     */
+    private void setRootTag(TypeElement type, String isElementTypeParameter,
+                            org.jsoup.nodes.Element root, TemplateDefinition templateDefinition) {
+        String tag = root.tagName().toLowerCase(java.util.Locale.ROOT);
+        templateDefinition.setRootTag(tag);
+        if (templateDefinition.isInitRootElement()) {
+            Set<String> tags = Elemental2TagMapping.HTML_ELEMENTS.get(isElementTypeParameter);
+            if (!tags.isEmpty() && !tags.contains(tag)) {
+                throw messages.abort(type,
+                        "The template root <%s> does not match IsElement<%s>, expected one of %s",
+                        tag, isElementTypeParameter, tags);
+            }
+        }
     }
 
     private void addImports(ClassMetaInfo builder) {
@@ -194,11 +217,12 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
         builder.addImport(EventHandlerRegistration.class);
     }
 
-    private void setInnerHTML(TemplateContext templateContext,
+    private void setTemplateHtml(TemplateContext templateContext,
                               TemplateDefinition templateDefinition) {
         if (templateContext.getRoot().getInnerHtml() != null
                 && !templateContext.getRoot().getInnerHtml().isEmpty()) {
-            templateDefinition.setHtml(templateContext.getRoot().getInnerHtml());
+            templateDefinition.setHtml(TemplatedGeneratorUtils
+                    .javaStringExpression(templateContext.getRoot().getInnerHtml()));
         }
     }
 
@@ -206,100 +230,128 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
                                TemplateDefinition templateDefinition) {
         templateContext.getRoot().getAttributes().stream()
                 .map(attr -> new io.crysknife.ui.templates.generator.dto.Attribute(attr.getKey(),
-                        attr.getValue().replaceAll("\\s+", " ").trim()))
+                        TemplatedGeneratorUtils.escapeJavaString(attr.getValue())))
                 .forEach(a -> templateDefinition.getAttributes().add(a));
     }
 
-    private void processI18nKeys(ClassMetaInfo classMetaInfo, org.jsoup.nodes.Element root) {
+    /**
+     * Translates elements with a {@code data-i18n-key="Bundle.method"} attribute. The text is set
+     * in the fresh copy of the template, before any data field is replaced, so a nested component
+     * that uses the same name can never receive it. {@code Bundle} is the simple or the qualified
+     * name of a {@code @TranslationBundle} interface.
+     */
+    private void processI18nKeys(TypeElement type, TemplateDefinition templateDefinition,
+                                 org.jsoup.nodes.Element root) {
         org.jsoup.select.Elements i18nElements = root.select("[data-i18n-key]");
         if (i18nElements.isEmpty()) {
             return;
         }
 
-        Set<TypeElement> bundleTypes =
-                iocContext.getTypeElementsByAnnotation(TranslationBundle.class
-                                .getCanonicalName());
-        List<String> bundleClasses = new ArrayList<>();
-        for (TypeElement te : bundleTypes) {
-            bundleClasses.add(te.getQualifiedName().toString());
-        }
+        List<TypeElement> bundleTypes = new ArrayList<>(
+                iocContext.getTypeElementsByAnnotation(TranslationBundle.class.getCanonicalName()));
+        java.util.Map<String, String> bundleVariables = new java.util.LinkedHashMap<>();
+        java.util.Map<String, String> bundleImpls = new java.util.HashMap<>();
+        List<String> statements = new ArrayList<>();
 
         for (org.jsoup.nodes.Element element : i18nElements) {
             String key = element.attr("data-i18n-key");
-            int dotIndex = key.indexOf('.');
+            int dotIndex = key.lastIndexOf('.');
             if (dotIndex <= 0 || dotIndex == key.length() - 1) {
-                throw new GenerationException(
-                        "Invalid data-i18n-key format: '" + key
-                                + "'. Expected 'BundleName.methodName'");
+                throw messages.abort(type,
+                        "Invalid data-i18n-key '%s', expected 'BundleName.methodName'", key);
             }
-            String bundleSimpleName = key.substring(0, dotIndex);
+            String bundleName = key.substring(0, dotIndex);
             String methodName = key.substring(dotIndex + 1);
+            TypeElement bundleType = findBundle(type, bundleTypes, bundleName, key);
+            verifyBundleMethod(type, bundleType, methodName, key);
 
-            // Find the bundle class
-            String bundleQualified = null;
-            for (String candidate : bundleClasses) {
-                if (candidate.endsWith("." + bundleSimpleName)
-                        || candidate.equals(bundleSimpleName)) {
-                    bundleQualified = candidate;
-                    break;
+            String bundleQualified = bundleType.getQualifiedName().toString();
+            String variable = bundleVariables.computeIfAbsent(bundleQualified,
+                    k -> "_i18n" + bundleVariables.size());
+            bundleImpls.put(bundleQualified, io.crysknife.ui.translation.generator
+                    .TranslationBundleGenerator.implQualifiedName(bundleType));
+
+            String target;
+            if (element == root) {
+                target = "instance.getElement()";
+            } else {
+                String identifier = element.attr("data-field");
+                if (identifier.isEmpty()) {
+                    identifier = element.attr("id");
                 }
-            }
-            if (bundleQualified == null) {
-                throw new GenerationException(
-                        "Unknown TranslationBundle: " + bundleSimpleName
-                                + " referenced in data-i18n-key='" + key + "'");
-            }
-
-            // Verify method exists and has no parameters
-            TypeElement bundleType = iocContext.getGenerationContext().getElements()
-                    .getTypeElement(bundleQualified);
-            boolean methodFound = false;
-            for (javax.lang.model.element.Element enclosed : bundleType.getEnclosedElements()) {
-                if (enclosed.getKind() == javax.lang.model.element.ElementKind.METHOD
-                        && enclosed.getSimpleName().toString().equals(methodName)) {
-                    ExecutableElement execMethod = (ExecutableElement) enclosed;
-                    if (!execMethod.getParameters().isEmpty()) {
-                        throw new GenerationException(
-                                "data-i18n-key cannot reference method '" + methodName
-                                        + "' with parameters; use @Inject instead");
-                    }
-                    methodFound = true;
-                    break;
+                if (identifier.isEmpty()) {
+                    throw messages.abort(type,
+                            "Element with data-i18n-key='%s' must have a data-field or an id", key);
                 }
+                target = "((elemental2.dom.Element) TemplateUtil.resolveElement(instance.getElement(), \""
+                        + TemplatedGeneratorUtils.escapeJavaString(identifier) + "\"))";
             }
-            if (!methodFound) {
-                throw new GenerationException(
-                        "No method '" + methodName + "' on TranslationBundle " + bundleSimpleName);
-            }
-
-            // Generate: element.textContent = new BundleImpl().method();
-            String dataFieldId = element.attr("data-field");
-            if (dataFieldId == null || dataFieldId.isEmpty()) {
-                dataFieldId = element.attr("id");
-            }
-            if (dataFieldId == null || dataFieldId.isEmpty()) {
-                throw new GenerationException(
-                        "Element with data-i18n-key='" + key
-                                + "' must have either data-field or id attribute");
-            }
-            String implQualified = bundleQualified + "Impl";
-            String stmt =
-                    "((elemental2.dom.HTMLElement) TemplateUtil.resolveElement(instance.getElement(), \""
-                            + dataFieldId + "\")).textContent = new " + implQualified + "()."
-                            + methodName + "();";
-            classMetaInfo.addToDoInitInstance(() -> stmt);
+            statements.add(target + ".textContent = " + variable + "." + methodName + "();");
         }
+
+        bundleVariables.forEach((bundle, variable) -> {
+            String impl = bundleImpls.get(bundle);
+            templateDefinition.getI18n().add(impl + " " + variable + " = new " + impl + "();");
+        });
+        templateDefinition.getI18n().addAll(statements);
+    }
+
+    private TypeElement findBundle(TypeElement type, List<TypeElement> bundleTypes,
+                                   String bundleName, String key) {
+        List<TypeElement> matches = new ArrayList<>();
+        for (TypeElement candidate : bundleTypes) {
+            String qualified = candidate.getQualifiedName().toString();
+            if (qualified.equals(bundleName) || qualified.endsWith("." + bundleName)) {
+                matches.add(candidate);
+            }
+        }
+        if (matches.isEmpty()) {
+            throw messages.abort(type, "Unknown @%s %s in data-i18n-key='%s'",
+                    TranslationBundle.class.getSimpleName(), bundleName, key);
+        }
+        if (matches.size() > 1) {
+            throw messages.abort(type,
+                    "data-i18n-key='%s' matches several @%s interfaces: %s; use the qualified name",
+                    key, TranslationBundle.class.getSimpleName(), matches.stream()
+                            .map(t -> t.getQualifiedName().toString()).sorted()
+                            .collect(java.util.stream.Collectors.joining(", ")));
+        }
+        return matches.get(0);
+    }
+
+    private void verifyBundleMethod(TypeElement type, TypeElement bundleType, String methodName,
+                                    String key) {
+        for (ExecutableElement method : ElementFilter.methodsIn(bundleType.getEnclosedElements())) {
+            if (method.getSimpleName().contentEquals(methodName)) {
+                if (!method.getParameters().isEmpty()) {
+                    throw messages.abort(type,
+                            "data-i18n-key='%s' cannot reference method '%s' with parameters; "
+                                    + "inject %s and call it instead",
+                            key, methodName, bundleType.getSimpleName());
+                }
+                return;
+            }
+        }
+        throw messages.abort(type, "No method '%s' on @%s %s (data-i18n-key='%s')", methodName,
+                TranslationBundle.class.getSimpleName(), bundleType.getQualifiedName(), key);
     }
 
     private void processOnDestroy(ClassMetaInfo builder) {
         builder.addToOnDestroy((Supplier<String>) () -> "eventHandlerRegistration.clear(instance);");
     }
 
+    /** Whether the bean or one of its superclasses implements getElement(). */
     private boolean hasGetElement(BeanDefinition beanDefinition) {
-        return ElementFilter
-                .methodsIn(asElement(beanDefinition.getType()).getEnclosedElements()).stream()
-                .map(MoreElements::asExecutable)
-                .filter(method -> method.getSimpleName().toString().equals("getElement"))
-                .anyMatch(method -> method.getParameters().isEmpty());
+        for (TypeElement type = MoreTypes.asTypeElement(beanDefinition.getType()); type != null;
+             type = DataFieldGenerator.superclass(type)) {
+            boolean declared = ElementFilter.methodsIn(type.getEnclosedElements()).stream()
+                    .filter(method -> method.getSimpleName().contentEquals("getElement"))
+                    .anyMatch(method -> method.getParameters().isEmpty()
+                            && !method.getModifiers().contains(Modifier.ABSTRACT));
+            if (declared) {
+                return true;
+            }
+        }
+        return false;
     }
 }

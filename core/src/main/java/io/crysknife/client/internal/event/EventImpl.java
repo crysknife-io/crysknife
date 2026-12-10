@@ -13,20 +13,32 @@
  */
 package io.crysknife.client.internal.event;
 
+import java.lang.annotation.Annotation;
+
 import jakarta.enterprise.event.Event;
 
 public class EventImpl<T> implements Event<T> {
 
   private final Class<?> eventType;
   private final ObserverRegistry registry;
+  private final Annotation[] qualifiers;
 
   public EventImpl(Class<?> eventType, ObserverRegistry registry) {
+    this(eventType, registry, new Annotation[0]);
+  }
+
+  /**
+   * @param qualifiers the qualifiers of the fired events, those of the {@code Event} injection
+   *        point
+   */
+  public EventImpl(Class<?> eventType, ObserverRegistry registry, Annotation[] qualifiers) {
     this.eventType = eventType;
     this.registry = registry;
+    this.qualifiers = qualifiers;
   }
 
   @Override
   public void fire(T event) {
-    registry.fire(eventType, event);
+    registry.fire(eventType, event, qualifiers);
   }
 }

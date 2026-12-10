@@ -78,7 +78,7 @@ public class URLPatternMatcher {
 
       // Append any string literal that may occur in the URL path
       // before the next parameter.
-      sb.append(urlTemplate, endOfPreviousPattern, startOfNextPattern);
+      sb.append(escapeRegex(urlTemplate.substring(endOfPreviousPattern, startOfNextPattern)));
 
       // Append regex for matching the parameter value
       sb.append(URLPattern.urlSafe);
@@ -87,12 +87,25 @@ public class URLPatternMatcher {
     }
 
     // Append any remaining trailing string literals
-    sb.append(urlTemplate, endOfPreviousPattern, urlTemplate.length());
+    sb.append(escapeRegex(urlTemplate.substring(endOfPreviousPattern)));
 
     // Ensure matching at end of line
     sb.append("$");
 
     return new URLPattern(new JsRegExp(sb.toString()), paramList, urlTemplate);
+  }
+
+  /** Escapes a literal part of a path, so that "." or "+" match only themselves. */
+  private static String escapeRegex(String literal) {
+    StringBuilder escaped = new StringBuilder();
+    for (int i = 0; i < literal.length(); i++) {
+      char ch = literal.charAt(i);
+      if ("\\^$.|?*+()[]{}".indexOf(ch) >= 0) {
+        escaped.append('\\');
+      }
+      escaped.append(ch);
+    }
+    return escaped.toString();
   }
 
   private static void addParamName(List<String> paramList, RegExpResult mr) {
@@ -205,18 +218,43 @@ public class URLPatternMatcher {
   }
 
   /**
+   * A pattern with fewer parameters is more specific; with as many, the one whose first parameter
+   * comes later, and then the one that comes first by template, so the choice never depends on
+   * the order of the map.
+   */
+  private static boolean moreSpecific(URLPattern a, URLPattern b) {
+    int params = a.getParamList().size() - b.getParamList().size();
+    if (params != 0) {
+      return params < 0;
+    }
+    int prefix = literalPrefix(a) - literalPrefix(b);
+    if (prefix != 0) {
+      return prefix > 0;
+    }
+    return a.toString().compareTo(b.toString()) < 0;
+  }
+
+  private static int literalPrefix(URLPattern pattern) {
+    int brace = pattern.toString().indexOf('{');
+    return brace < 0 ? pattern.toString().length() : brace;
+  }
+
+  /**
    * @return The name of the page to which the given user-entered URL corresponds.
    */
   public String getPageName(String typedURL) {
     if (typedURL.isEmpty()) {
       return this.defaultPageName;
     }
+    // "items/new" and "items/{id}" both match "items/new": the most specific pattern wins
+    Map.Entry<URLPattern, String> best = null;
     for (final Map.Entry<URLPattern, String> urlMatcher : pageMap.entrySet()) {
-      if (urlMatcher.getKey().matches(typedURL)) {
-        return urlMatcher.getValue();
+      if (urlMatcher.getKey().matches(typedURL)
+          && (best == null || moreSpecific(urlMatcher.getKey(), best.getKey()))) {
+        best = urlMatcher;
       }
     }
-    return null;
+    return best == null ? null : best.getValue();
 
   }
 

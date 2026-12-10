@@ -25,21 +25,40 @@
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <meta name="description" content="Crysknife is a compile-time Jakarta CDI dependency injection framework for J2CL. Build type-safe web apps in pure Java with HTML templates, navigation, events, and more.">
         <meta http-equiv="Content-Security-Policy"
-              content="require-trusted-types-for 'script'; trusted-types crysknife default">
+              content="require-trusted-types-for 'script'; trusted-types crysknife prism">
 
         <link rel="stylesheet" href="https://unpkg.com/@patternfly/patternfly@6.5.2/patternfly.min.css">
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css">
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/themes/prism-tomorrow.min.css"
+              integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
         <link rel="stylesheet" href="css/app.css">
 
         <script>window.Prism = window.Prism || {}; Prism.manual = true;</script>
         <script src='demo.js' defer></script>
-        <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js" defer></script>
-        <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-java.min.js" defer></script>
+        <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/prism.min.js" defer
+                integrity="sha384-Cn/s7dpCMIb2rgIjtCYcpcv3LPJjUciybJ5G/sGMK025lFiqdJ4pRgUEgIcolGuJ" crossorigin="anonymous"></script>
+        <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-java.min.js" defer
+                integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
         <script>
             document.addEventListener('DOMContentLoaded', function() {
+                // Prism writes its output with innerHTML. Instead of a pass-through 'default' policy,
+                // a 'prism' policy, reachable only from this hook, accepts Prism's token markup alone:
+                // <span class="..."> around escaped text. Anything else is rejected and the block
+                // stays plain text. The CSP lists 'prism' but not 'default', so neither can be replaced.
                 if (window.trustedTypes && trustedTypes.createPolicy) {
-                    try { trustedTypes.createPolicy('default', { createHTML: function(s) { return s; } }); }
-                    catch(e) {}
+                    (function() {
+                        var SPAN_OPEN = /<span class="[\w\- ]+">/g;
+                        var policy = trustedTypes.createPolicy('prism', {
+                            createHTML: function(s) {
+                                if (s.replace(SPAN_OPEN, '').replace(/<\/span>/g, '').indexOf('<') !== -1) {
+                                    throw new TypeError('prism policy: not Prism token markup');
+                                }
+                                return s;
+                            }
+                        });
+                        Prism.hooks.add('before-insert', function(env) {
+                            env.highlightedCode = policy.createHTML(env.highlightedCode);
+                        });
+                    })();
                 }
                 function processBlock(pre, lang) {
                     pre.setAttribute('data-highlighted', 'yes');
@@ -58,7 +77,8 @@
                     pre.textContent = '';
                     pre.className = 'language-' + lang;
                     pre.appendChild(code);
-                    Prism.highlightElement(code);
+                    try { Prism.highlightElement(code); }
+                    catch (e) { console.warn('Code block left unhighlighted:', e.message); }
                 }
                 function highlightCode() {
                     document.querySelectorAll('pre.prettyprint:not([data-highlighted])').forEach(function(pre) {

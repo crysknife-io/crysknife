@@ -47,4 +47,10 @@ public interface TestMessages {
 
   @TranslationKey(defaultValue = "&lt;b&gt;{$arg}&lt;/b&gt; &amp;", unescapeHtmlEntities = true)
   String unescapedHtml(String arg);
+
+  @TranslationKey(defaultValue = "Hi {$userName}")
+  String hiUser(String userName);
+
+  @TranslationKey(defaultValue = "Remove", key = "btn-remove")
+  String removeButton();
 }

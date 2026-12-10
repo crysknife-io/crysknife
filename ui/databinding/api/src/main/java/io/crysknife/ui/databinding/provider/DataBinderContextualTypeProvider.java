@@ -38,6 +38,10 @@ public class DataBinderContextualTypeProvider implements ContextualTypeProvider<
   @SuppressWarnings("unchecked")
   @Override
   public DataBinder provide(Class<?>[] typeargs, Annotation[] qualifiers) {
+    if (typeargs == null || typeargs.length == 0 || typeargs[0] == null) {
+      throw new IllegalStateException("DataBinder injection point must declare the model type,"
+          + " e.g. @Inject DataBinder<User> binder");
+    }
     return DataBinder.forType(typeargs[0]);
   }
 }

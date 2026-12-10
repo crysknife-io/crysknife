@@ -37,7 +37,7 @@ import io.crysknife.ui.templates.client.annotation.Templated;
  */
 @Singleton
 @Page(path = "dependent")
-@Templated(value = "dependentbeans.html", stylesheet = "DependentBeans.gss")
+@Templated(value = "dependentbeans.html", stylesheet = "DependentBeans.css")
 public class DependentBeans implements IsElement<HTMLDivElement> {
 
     @DataField

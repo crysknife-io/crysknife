@@ -108,4 +108,26 @@ public class TranslationRuTest {
     assertEquals("Удалить",
         el.textContent);
   }
+
+  @Test
+  public void testCamelCasePlaceholderRussian() {
+    assertEquals("Привет Billy", messages.hiUser("Billy"));
+  }
+
+  @Test
+  public void testKeyWithHyphenRussian() {
+    assertEquals("Убрать", messages.removeButton());
+  }
+
+  @Test
+  public void testSameBundleNameInAnotherPackageKeepsItsTranslation() {
+    assertEquals("Добро пожаловать (other)",
+        new io.crysknife.tests.translation.other.TestMessagesImpl().otherWelcome());
+    assertEquals("Добро пожаловать", messages.welcome());
+  }
+
+  @Test
+  public void testNestedBundleRussian() {
+    assertEquals("Настройки Billy", new Screens_ScreenMessagesImpl().settings("Billy"));
+  }
 }

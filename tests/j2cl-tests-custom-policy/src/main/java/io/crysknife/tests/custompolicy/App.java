@@ -14,22 +14,26 @@
 
 package io.crysknife.tests.custompolicy;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.inject.Inject;
+
 import elemental2.dom.DomGlobal;
-import elemental2.dom.HTMLDivElement;
 import io.crysknife.annotation.Application;
-import io.crysknife.ui.common.client.SafeHtmlUtils;
 import org.treblereel.j2cl.processors.annotations.GWT3EntryPoint;
 
 @Application
 public class App {
 
+  @Inject
+  PolicyComponent component;
+
   @GWT3EntryPoint
   public void onModuleLoad() {
     new AppBootstrap(this).initialize();
+  }
 
-    HTMLDivElement div = (HTMLDivElement) DomGlobal.document.createElement("div");
-    div.id = "trusted-types-result";
-    SafeHtmlUtils.setInnerHTML(div, "<span>policy-ok</span>");
-    DomGlobal.document.body.appendChild(div);
+  @PostConstruct
+  public void init() {
+    DomGlobal.document.body.appendChild(component.getElement());
   }
 }

@@ -26,6 +26,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.Dependent;
@@ -180,18 +181,31 @@ public class TypeUtils {
    * superclass/interface. Note that no constructors will be returned. TODO: should this use
    * javax.lang.model.util.Elements.getAllMembers(TypeElement) instead of our own getSuperTypes?
    */
+  /**
+   * The fields of a type and of its supertypes, including a superclass field hidden by a field of
+   * the same name: both are injected.
+   */
   public static Collection<VariableElement> getAllFieldsIn(Elements elements, TypeElement type) {
-    Map<String, VariableElement> fields = new LinkedHashMap<>();
-    ElementFilter.fieldsIn(type.getEnclosedElements())
-        .forEach(field -> fields.put(field.getSimpleName().toString(), field));
-
-    List<TypeElement> alltypes = getSuperTypes(elements, type);
-    for (TypeElement atype : alltypes) {
-      ElementFilter.fieldsIn(atype.getEnclosedElements()).stream()
-          .filter(field -> !fields.containsKey(field.getSimpleName().toString()))
-          .forEach(field -> fields.put(field.getSimpleName().toString(), field));
+    List<VariableElement> fields = new ArrayList<>(ElementFilter.fieldsIn(type.getEnclosedElements()));
+    for (TypeElement atype : getSuperTypes(elements, type)) {
+      for (VariableElement field : ElementFilter.fieldsIn(atype.getEnclosedElements())) {
+        if (!fields.contains(field)) {
+          fields.add(field);
+        }
+      }
     }
-    return fields.values();
+    return fields;
+  }
+
+  /**
+   * The name of a type within its package, nested types joined by '_': {@code Outer_Inner} for
+   * {@code pkg.Outer.Inner}. Generated top-level classes use it so that nested types of the same
+   * simple name do not clash.
+   */
+  public static String getFlatName(TypeElement type) {
+    String qualified = type.getQualifiedName().toString();
+    String pkg = getPackageName(type);
+    return (pkg.isEmpty() ? qualified : qualified.substring(pkg.length() + 1)).replace('.', '_');
   }
 
   /**
@@ -264,6 +278,61 @@ public class TypeUtils {
   /**
    * @url {https://github.com/hibernate/hibernate-metamodelgen/blob/master/src/main/java/org/hibernate/jpamodelgen/util/TypeUtils.java}
    */
+  /**
+   * @return true if {@code element} is annotated with an annotation of the same type as
+   *         {@code annotation} and with equal member values, default values included
+   */
+  public static boolean hasEqualAnnotation(Elements elements, Element element,
+      AnnotationMirror annotation) {
+    for (AnnotationMirror candidate : element.getAnnotationMirrors()) {
+      if (isEqualAnnotation(elements, candidate, annotation)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Compares two annotations by type and member values, default values included.
+   */
+  public static boolean isEqualAnnotation(Elements elements, AnnotationMirror first,
+      AnnotationMirror second) {
+    return first.getAnnotationType().toString().equals(second.getAnnotationType().toString())
+        && getMemberValues(elements, first).equals(getMemberValues(elements, second));
+  }
+
+  private static Map<String, String> getMemberValues(Elements elements,
+      AnnotationMirror annotation) {
+    Map<String, String> values = new TreeMap<>();
+    getMembersWithValues(annotation).forEach(
+        (member, value) -> values.put(member.getSimpleName().toString(), value.toString()));
+    return values;
+  }
+
+  /**
+   * Returns every member of the annotation type, in declaration order, with its explicit value or
+   * else its default value. Unlike {@link Elements#getElementValuesWithDefaults}, the result never
+   * holds a member twice: javac may key an explicit value and a default under different instances
+   * of the same member.
+   */
+  public static Map<ExecutableElement, AnnotationValue> getMembersWithValues(
+      AnnotationMirror annotation) {
+    Map<String, AnnotationValue> explicit = new LinkedHashMap<>();
+    annotation.getElementValues()
+        .forEach((member, value) -> explicit.put(member.getSimpleName().toString(), value));
+
+    Map<ExecutableElement, AnnotationValue> result = new LinkedHashMap<>();
+    for (ExecutableElement member : ElementFilter
+        .methodsIn(annotation.getAnnotationType().asElement().getEnclosedElements())) {
+      AnnotationValue value = explicit.getOrDefault(member.getSimpleName().toString(),
+          member.getDefaultValue());
+      if (value != null) {
+        result.put(member, value);
+      }
+    }
+    return result;
+  }
+
   public static boolean containsAnnotation(Element element, String... annotations) {
     assert element != null;
     assert annotations != null;

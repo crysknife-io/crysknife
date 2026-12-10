@@ -26,11 +26,45 @@ public final class ElementAccessors {
   private ElementAccessors() {
   }
 
+  /**
+   * Returns an accessor that updates the model on {@code change} (when the user commits the value,
+   * e.g. on blur) instead of on every keystroke ({@code input}). Other event types are kept.
+   */
+  public static ElementAccessor updateOnChange(ElementAccessor accessor) {
+    if (!"input".equals(accessor.getChangeEventType())) {
+      return accessor;
+    }
+    return new ElementAccessor() {
+      @Override
+      public Object getValue(HTMLElement element) {
+        return accessor.getValue(element);
+      }
+
+      @Override
+      public void setValue(HTMLElement element, Object value) {
+        accessor.setValue(element, value);
+      }
+
+      @Override
+      public boolean hasValue(HTMLElement element) {
+        return accessor.hasValue(element);
+      }
+
+      @Override
+      public String getChangeEventType() {
+        return "change";
+      }
+    };
+  }
+
   public static ElementAccessor forElement(HTMLElement element) {
-    String tagName = element.tagName.toUpperCase();
+    String tagName = element.tagName == null ? "" : element.tagName.toUpperCase();
     switch (tagName) {
       case "INPUT":
         String type = element.getAttribute("type");
+        if ("radio".equalsIgnoreCase(type) && element.hasAttribute("value")) {
+          return RadioAccessor.INSTANCE;
+        }
         if ("checkbox".equalsIgnoreCase(type) || "radio".equalsIgnoreCase(type)) {
           return CheckboxAccessor.INSTANCE;
         }

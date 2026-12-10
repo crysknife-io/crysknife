@@ -23,11 +23,14 @@ public class TemplateDefinition {
   private final List<Element> elements = new ArrayList<>();
 
   private final List<Event> events = new ArrayList<>();
+  /** Statements that set translated text in the template copy, before any replacement. */
+  private final List<String> i18n = new ArrayList<>();
   private final String bean;
   private String html;
   private String rootElementPropertyName;
   private boolean initRootElement;
   private String css;
+  private String rootTag = "div";
 
   public TemplateDefinition(String bean) {
     this.bean = bean;
@@ -44,6 +47,10 @@ public class TemplateDefinition {
 
   public List<Event> getEvents() {
     return events;
+  }
+
+  public List<String> getI18n() {
+    return i18n;
   }
 
   public String getHtml() {
@@ -82,4 +89,13 @@ public class TemplateDefinition {
     return bean;
   }
 
+
+  /** Tag of the template's root element, used when the generator creates the root. */
+  public String getRootTag() {
+    return rootTag;
+  }
+
+  public void setRootTag(String rootTag) {
+    this.rootTag = rootTag;
+  }
 }

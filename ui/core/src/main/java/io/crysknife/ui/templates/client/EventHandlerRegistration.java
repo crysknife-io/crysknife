@@ -15,34 +15,63 @@
 package io.crysknife.ui.templates.client;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
+import io.crysknife.client.internal.weak.WeakMap;
+
+/**
+ * DOM listeners and other subscriptions of the templated beans of one factory, released when a
+ * bean is destroyed. Beans are told apart by identity, so beans that are {@code equals()} keep
+ * separate registrations. The registrations are weak in the bean: a {@code @Dependent} bean that is
+ * never destroyed is not kept alive by its factory.
+ */
 public class EventHandlerRegistration {
 
-  private final Map<Object, List<EventHandlerHolder>> handlers = new HashMap<>();
+  private final WeakMap<Object, List<EventHandlerHolder>> handlers = new WeakMap<>();
+  private final WeakMap<Object, List<Runnable>> cleanups = new WeakMap<>();
 
   public void add(Object instance, EventHandlerHolder handler) {
-    handlers.computeIfAbsent(instance, k -> new ArrayList<>()).add(handler.attach());
+    listOf(handlers, instance).add(handler.attach());
+  }
+
+  /** Runs {@code cleanup} when {@code instance} is destroyed. */
+  public void onClear(Object instance, Runnable cleanup) {
+    listOf(cleanups, instance).add(cleanup);
   }
 
   public void remove(Object key, EventHandlerHolder handler) {
-    if (handlers.containsKey(key)) {
-      handlers.get(key).remove(handler.remove());
+    List<EventHandlerHolder> list = handlers.get(key);
+    if (list != null) {
+      list.remove(handler.remove());
     }
   }
 
   public void clear(Object instance) {
-    if (instance == null || !handlers.containsKey(instance)) {
+    if (instance == null) {
       return;
     }
-    List<EventHandlerHolder> handlers = this.handlers.get(instance);
-    for (EventHandlerHolder eventHandlerHolder : handlers) {
-      eventHandlerHolder.remove();
+    List<EventHandlerHolder> list = handlers.get(instance);
+    handlers.delete(instance);
+    if (list != null) {
+      for (EventHandlerHolder eventHandlerHolder : list) {
+        eventHandlerHolder.remove();
+      }
     }
-    handlers.clear();
-    this.handlers.remove(instance);
+    List<Runnable> runs = cleanups.get(instance);
+    cleanups.delete(instance);
+    if (runs != null) {
+      for (Runnable cleanup : runs) {
+        cleanup.run();
+      }
+    }
   }
 
+  private static <V> List<V> listOf(WeakMap<Object, List<V>> map, Object instance) {
+    List<V> list = map.get(instance);
+    if (list == null) {
+      list = new ArrayList<>();
+      map.set(instance, list);
+    }
+    return list;
+  }
 }

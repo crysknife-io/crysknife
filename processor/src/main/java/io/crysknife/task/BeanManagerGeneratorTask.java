@@ -23,8 +23,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Supplier;
 
+import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.enterprise.inject.Default;
 import jakarta.enterprise.inject.Instance;
@@ -34,9 +36,11 @@ import jakarta.inject.Named;
 import jakarta.inject.Provider;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
+import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.MirroredTypesException;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.ElementFilter;
 import javax.tools.JavaFileObject;
 
 import com.github.javaparser.ast.CompilationUnit;
@@ -150,7 +154,46 @@ public class BeanManagerGeneratorTask implements Task {
 
       }
 
+      registerQualifierMembers();
+
       return clazz;
+    }
+
+    /**
+     * Registers member renderers for every qualifier with members that is used on a bean, an
+     * injection point, a producer or an observed event parameter, before any bean is registered
+     * or looked up.
+     */
+    private void registerQualifierMembers() {
+      Map<String, TypeElement> withMembers = new TreeMap<>();
+      for (BeanDefinition bean : iocContext.getBeans().values()) {
+        List<Element> annotated = new ArrayList<>();
+        annotated.add(MoreTypes.asTypeElement(bean.getType()));
+        bean.getFields().forEach(field -> annotated.add(field.getVariableElement()));
+        bean.getConstructorParams().forEach(param -> annotated.add(param.getVariableElement()));
+        if (bean instanceof ProducesBeanDefinition) {
+          annotated.add(((ProducesBeanDefinition) bean).getMethod());
+        }
+        ElementFilter.methodsIn(MoreTypes.asTypeElement(bean.getType()).getEnclosedElements())
+            .forEach(method -> method.getParameters().stream()
+                .filter(param -> param.getAnnotation(Observes.class) != null)
+                .forEach(annotated::add));
+        for (Element element : annotated) {
+          for (AnnotationMirror qualifier : TypeUtils
+              .getAllElementQualifierAnnotations(iocContext, element)) {
+            TypeElement type = MoreTypes.asTypeElement(qualifier.getAnnotationType());
+            if (!ElementFilter.methodsIn(type.getEnclosedElements()).isEmpty()) {
+              withMembers.put(type.getQualifiedName().toString(), type);
+            }
+          }
+        }
+      }
+      init.getBody().ifPresent(body -> {
+        int index = 0;
+        for (TypeElement type : withMembers.values()) {
+          body.addStatement(index++, generationUtils.createQualifierMembersRegistration(type));
+        }
+      });
     }
 
     private void initClass() {
@@ -509,7 +552,7 @@ public class BeanManagerGeneratorTask implements Task {
       Named named = bean.getAnnotation(Named.class);
       if (named != null) {
         qualifiersExpression.add(new MethodCallExpr(new NameExpr("QualifierUtil"), "createNamed")
-            .addArgument(new StringLiteralExpr(bean.getAnnotation(Named.class).value())));
+            .addArgument(new StringLiteralExpr().setString(bean.getAnnotation(Named.class).value())));
       }
 
       if (bean.getAnnotation(Specializes.class) != null) {

@@ -124,7 +124,8 @@ public class IOCProviderTask implements Task {
                 context.getGenerationContext().getTypes().erasure(iface));
     }
 
-    private class ProviderStatelessIOCGenerator
+    /** Generates the lookup of a type provided by an {@code @IOCProvider}. */
+    class ProviderStatelessIOCGenerator
             extends IOCGenerator<io.crysknife.definition.BeanDefinition> {
 
         private final TypeElement type;
@@ -142,6 +143,11 @@ public class IOCProviderTask implements Task {
         @Override
         public void register() {
 
+        }
+
+        /** Whether the provider receives the injection point's qualifiers (ContextualTypeProvider). */
+        boolean receivesQualifiers() {
+            return isContextualTypeProvider(iface);
         }
 
         @Override
@@ -236,7 +242,7 @@ public class IOCProviderTask implements Task {
                     qualifiersExpression
                             .add(new MethodCallExpr(new NameExpr("io.crysknife.client.internal.QualifierUtil"),
                                     "createNamed")
-                                    .addArgument(new StringLiteralExpr(
+                                    .addArgument(new StringLiteralExpr().setString(
                                             Objects.requireNonNull(fieldPoint.getVariableElement().getAnnotation(Named.class)).value())));
                 }
 

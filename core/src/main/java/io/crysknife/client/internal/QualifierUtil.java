@@ -19,6 +19,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.inject.Alternative;
@@ -94,6 +95,27 @@ public class QualifierUtil {
           }
         }
       };
+
+  // qualifier type name -> renders the member values; filled by the generated BeanManagerImpl
+  private static final Map<String, Function<Annotation, String>> MEMBERS = new HashMap<>();
+
+  /**
+   * Registers how to render the member values of a qualifier type, so qualifiers can be compared
+   * by their members without reflection (unavailable in J2CL).
+   */
+  public static void registerMembers(final Class<? extends Annotation> qualifier,
+      final Function<Annotation, String> members) {
+    MEMBERS.put(qualifier.getName(), members);
+  }
+
+  /**
+   * @return the rendered member values of the qualifier, or null if its type has no registered
+   *         members
+   */
+  public static String membersToString(final Annotation qualifier) {
+    Function<Annotation, String> members = MEMBERS.get(qualifier.annotationType().getName());
+    return members == null ? null : members.apply(qualifier);
+  }
 
   public static boolean isSameType(final Annotation a1, final Annotation a2) {
     return !(a1 == null || a2 == null) && a1.annotationType().equals(a2.annotationType());

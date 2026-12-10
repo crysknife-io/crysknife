@@ -33,11 +33,16 @@ public class SecurityContext {
 
   public void setUser(User user) {
     this.currentUser = user != null ? user : User.ANONYMOUS;
-    changeListeners.forEach(Runnable::run);
+    // a copy, so listeners may unsubscribe while being notified
+    new ArrayList<>(changeListeners).forEach(Runnable::run);
   }
 
   public void addChangeListener(Runnable listener) {
     changeListeners.add(listener);
+  }
+
+  public void removeChangeListener(Runnable listener) {
+    changeListeners.remove(listener);
   }
 
   public boolean isLoggedIn() {
@@ -50,5 +55,15 @@ public class SecurityContext {
 
   public boolean isUserInAllRoles(String... roles) {
     return currentUser.hasAllRoles(roles);
+  }
+
+  /** Whether the user has at least one of the roles, as {@code @RolesAllowed} requires. */
+  public boolean isUserInAnyRole(String... roles) {
+    for (String role : roles) {
+      if (currentUser.hasRole(role)) {
+        return true;
+      }
+    }
+    return false;
   }
 }

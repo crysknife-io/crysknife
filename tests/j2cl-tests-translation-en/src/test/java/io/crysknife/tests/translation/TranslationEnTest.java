@@ -100,4 +100,15 @@ public class TranslationEnTest {
     assertNotNull(el);
     assertEquals("Delete", el.textContent);
   }
+
+  /**
+   * The translation goes to the element of the outer template, not to the element of the same
+   * name that a nested component brings in before it.
+   */
+  @Test
+  public void testI18nKeyIsNotTakenByNestedComponent() {
+    assertEquals("Cancel", DomGlobal.document.getElementById("caption").textContent);
+    assertEquals("nested caption",
+        DomGlobal.document.getElementById("nested-caption").textContent);
+  }
 }

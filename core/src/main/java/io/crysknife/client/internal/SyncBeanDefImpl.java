@@ -20,7 +20,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -151,20 +150,8 @@ public class SyncBeanDefImpl<T> implements SyncBeanDef<T> {
     return typed;
   }
 
-  @Override
-  public int hashCode() {
-    return Objects.hash(actualType);
-  }
-
-  @Override
-  public boolean equals(Object o) {
-    if (this == o)
-      return true;
-    if (!(o instanceof SyncBeanDefImpl))
-      return false;
-    SyncBeanDefImpl<?> that = (SyncBeanDefImpl<?>) o;
-    return Objects.equals(actualType, that.actualType);
-  }
+  // Identity: a type may have several beans (producers with different qualifiers), and each
+  // registration is a bean of its own.
 
   @Override
   public String toString() {

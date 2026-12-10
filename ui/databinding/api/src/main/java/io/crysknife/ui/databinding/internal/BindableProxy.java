@@ -23,13 +23,36 @@ package io.crysknife.ui.databinding.internal;
  */
 public interface BindableProxy<T> {
 
-  void setTarget(T target);
 
   T unwrap();
 
-  BindingAgent getBindingAgent();
+  /** Adds a listener notified of every property change this proxy publishes. */
+  void addPropertyListener(PropertyListener listener);
+
+  void removePropertyListener(PropertyListener listener);
+
+  /** The number of listeners currently added; used to check that bindings leave none behind. */
+  int propertyListenerCount();
 
   Object getPropertyValue(String propertyName);
 
   void setPropertyValue(String propertyName, Object value);
+
+  /**
+   * Returns the declared type of a property (primitive types as their primitive class literal),
+   * resolving dot-notation paths through nested {@code @Bindable} types, or {@code null} if unknown.
+   */
+  default Class<?> getPropertyType(String propertyPath) {
+    return null;
+  }
+
+  /**
+   * Returns a default converter that needs compile-time knowledge of the property type (enums),
+   * resolving dot-notation paths, or {@code null}. Other default converters are chosen from
+   * {@link #getPropertyType(String)}.
+   */
+  default io.crysknife.ui.databinding.api.Converter<?, ?> getDefaultConverter(
+      String propertyPath) {
+    return null;
+  }
 }

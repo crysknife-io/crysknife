@@ -89,7 +89,6 @@
                 <includes>
                     <include>**/*.html</include>
                     <include>**/*.css</include>
-                    <include>**/*.less</include>
                     <include>**/*.properties</include>
                 </includes>
             </resource>

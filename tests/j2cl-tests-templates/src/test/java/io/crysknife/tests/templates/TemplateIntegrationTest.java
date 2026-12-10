@@ -28,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -38,6 +39,29 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TemplateIntegrationTest {
+
+    /** Every page of the suite runs under Trusted Types enforcement with the default policy name. */
+    static final String CSP = "require-trusted-types-for 'script'; trusted-types crysknife";
+
+    /**
+     * Policy set for a page loaded with {@code ?csp=<variant>}: users that do not opt into Trusted
+     * Types, or only restrict policy names, must not be affected by the crysknife policy.
+     */
+    static String cspFor(String query) {
+        String variant = query == null ? "" : query.replaceFirst("^.*\\bcsp=([^&]*).*$", "$1");
+        switch (variant) {
+            case "none":
+                return null;
+            case "names":
+                return "trusted-types other-policy";
+            case "enforced-other":
+                return "require-trusted-types-for 'script'; trusted-types other-policy";
+            case "strict-style":
+                return CSP + "; style-src 'self'";
+            default:
+                return CSP;
+        }
+    }
 
     private static ChromeDriver driver;
     private static HttpServer server;
@@ -65,6 +89,10 @@ public class TemplateIntegrationTest {
                 byte[] data = Files.readAllBytes(file);
                 String contentType = guessContentType(path);
                 exchange.getResponseHeaders().set("Content-Type", contentType);
+                String csp = cspFor(exchange.getRequestURI().getQuery());
+                if (contentType.startsWith("text/html") && csp != null) {
+                    exchange.getResponseHeaders().set("Content-Security-Policy", csp);
+                }
                 exchange.sendResponseHeaders(200, data.length);
                 try (OutputStream os = exchange.getResponseBody()) {
                     os.write(data);
@@ -79,7 +107,9 @@ public class TemplateIntegrationTest {
 
         ChromeOptions options = new ChromeOptions();
         options.addArguments("--headless=new", "--window-size=1920,1200",
-            "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu");
+            "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu",
+            // window.gc() for the tests that check that beans are collected
+            "--js-flags=--expose-gc");
         driver = new ChromeDriver(options);
         driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(30));
         driver.manage().timeouts().scriptTimeout(Duration.ofSeconds(15));
@@ -127,6 +157,30 @@ public class TemplateIntegrationTest {
         String cls = driver.findElement(By.id("basic-page")).getAttribute("class");
         assertTrue(cls != null && cls.contains("basic-root-class"),
             "Root element should have class from template, got: " + cls);
+    }
+
+    @Test
+    void testMultiLineRootAttributesArePreserved() {
+        navigateToHash("MultiLineAttributes");
+        waitForElement("multi-line-page");
+        WebElement root = driver.findElement(By.id("multi-line-page"));
+
+        assertEquals(java.util.Arrays.asList("fixed", "left-0", "top-0", "z-20", "h-full", "w-60",
+                "-translate-x-full", "border-r", "border-gray-200", "bg-white/90", "backdrop-blur",
+                "shadow-xl", "transition-transform", "duration-300"),
+            java.util.Arrays.asList(root.getAttribute("class").trim().split("\\s+")));
+        assertEquals("say \"hi\" \\ back\\nslash", root.getAttribute("title"));
+    }
+
+    @Test
+    void testLineBreaksInTemplateContentArePreserved() {
+        navigateToHash("MultiLineAttributes");
+        waitForElement("multi-line-page");
+
+        assertEquals("first second", ((JavascriptExecutor) driver).executeScript(
+            "return Array.from(document.getElementById('multi-line-child').classList).join(' ')"));
+        assertEquals("line one\nline two", ((JavascriptExecutor) driver).executeScript(
+            "return document.getElementById('multi-line-pre').textContent"));
     }
 
     @Test
@@ -263,6 +317,20 @@ public class TemplateIntegrationTest {
             + "return el ? el.id : null;");
         assertEquals("tpl-wins", templateWinsId,
             "USE_TEMPLATE field should have template id, not bean id");
+    }
+
+    /** Under both strategies the bean's classes and the template's are merged, without repeats. */
+    @Test
+    void testClassesOfBeanAndTemplateAreMerged() {
+        navigateToHash("MixedStrategy");
+        waitForElement("mixed-strategy-page");
+        new WebDriverWait(driver, Duration.ofSeconds(5))
+            .until(d -> !d.findElements(By.id("bean-empty-div")).isEmpty());
+
+        assertEquals("bean-wins-class tpl-wins-class", js(
+            "return document.querySelector('[data-field=templateWins]').className"));
+        assertEquals("bean-empty-class tpl-class", js(
+            "return document.querySelector('[data-field=beanEmpty]').className"));
     }
 
     // ==================== EventHandler ====================
@@ -431,6 +499,24 @@ public class TemplateIntegrationTest {
             "Explicit stylesheet should set border-width to 2px");
     }
 
+    /**
+     * A strict style-src blocks injected {@code <style>} elements; template CSS is installed as an
+     * adopted stylesheet, which style-src does not govern, so it still applies.
+     */
+    @Test
+    void testTemplateCssAppliesUnderStrictStyleSrc() {
+        driver.get(baseUrl + "/?csp=strict-style");
+        waitForElement("basic-page");
+        openPage("AutoStylePage", "auto-style-page");
+        assertEquals("rgb(0, 128, 0)",
+            js("return getComputedStyle(document.getElementById('auto-styled-element')).color"));
+        openPage("ExplicitStylePage", "explicit-style-page");
+        assertEquals("2px", js("return getComputedStyle("
+            + "document.getElementById('explicit-styled-element')).borderTopWidth"));
+        assertEquals(0L, js("return Array.from(document.head.querySelectorAll('style'))"
+            + ".filter(s => s.textContent.includes('styled-element')).length"));
+    }
+
     // ==================== Lifecycle ====================
 
     @Test
@@ -482,7 +568,314 @@ public class TemplateIntegrationTest {
             "Expected @OnDetach in log after navigating away, got: " + log);
     }
 
+    // ==================== Circular dependencies ====================
+
+    /**
+     * The proxy of a circular dependency delegates generic, inherited and throwing methods,
+     * equals and hashCode, and is destroyed through the bean it wraps.
+     */
+    @Test
+    void testCircularDependencyProxy() {
+        openPage("CyclePage", "cycle-page");
+        assertEquals(String.join("\n",
+            "equalsSelf=true",
+            "equalsBean=true",
+            "hashCode=true",
+            "firstOf=a",
+            "max=7",
+            "value=v/v",
+            "describe=edge",
+            "cycle=true",
+            "load=loaded x",
+            "checked=empty name",
+            "destroyed=1",
+            "recreated=true"),
+            driver.findElement(By.id("cycle-result")).getText().trim());
+    }
+
+    // ==================== Template roots ====================
+
+    /** A bean without getElement() must get the template's root tag, not a {@code <div>}. */
+    @Test
+    void testFormRootKeepsItsTag() {
+        openPage("RootTags", "root-tags-page");
+        assertEquals("FORM", js("return document.getElementById('form-root-input')"
+            + ".parentElement.tagName"));
+    }
+
+    @Test
+    void testSelectRootKeepsItsOptions() {
+        openPage("RootTags", "root-tags-page");
+        assertEquals("SELECT", js("var o = document.querySelector('#root-tags-page option');"
+            + " return o ? o.parentElement.tagName : 'no option element'"));
+        assertEquals(2L, js("return document.querySelectorAll('#root-tags-page option').length"));
+    }
+
+    // ==================== Composition ====================
+
+    /** Placeholder content must not be appended to a component that has its own markup. */
+    @Test
+    void testPlaceholderContentNotAppendedToComponent() {
+        openPage("CompositionPage", "composition-page");
+        String text = (String) js("return document.getElementById('child-content')"
+            + ".parentElement.textContent");
+        assertTrue(text.contains("Child component rendered"), text);
+        assertTrue(!text.contains("Child placeholder"),
+            "placeholder text leaked into the child component: " + text);
+    }
+
+    /** An outer data-field must not resolve to an element inside a nested component. */
+    @Test
+    void testOuterDataFieldNotShadowedByNestedComponent() {
+        openPage("ShadowedField", "shadowed-page");
+        clickElement("outer-save");
+        assertEquals("outer-save", driver.findElement(By.id("shadowed-result")).getText());
+        assertEquals(1L, js("return document.querySelectorAll('#inner-save-component button')"
+            + ".length"));
+        assertEquals("inner-save", js("return document.querySelector("
+            + "'#inner-save-component button').id"));
+    }
+
+    // ==================== Data field names ====================
+
+    @Test
+    void testDataFieldNameStartingWithDigit() {
+        openPage("OddName", "odd-name-page");
+        assertEquals("first-resolved", driver.findElement(By.id("odd-first")).getText());
+    }
+
+    @Test
+    void testDataFieldNameWithDot() {
+        openPage("OddName", "odd-name-page");
+        assertEquals("dotted-resolved", driver.findElement(By.id("odd-dotted")).getText());
+    }
+
+    // ==================== Inheritance ====================
+
+    @Test
+    void testEventHandlerDeclaredInSuperclass() {
+        openPage("InheritedHandler", "inherited-handler-page");
+        clickElement("inherited-btn");
+        new WebDriverWait(driver, Duration.ofSeconds(3)).until(
+            d -> d.findElement(By.id("log")).getText().contains("[Inheritance] base-click"));
+    }
+
+    @Test
+    void testPrivateDataFieldOfSuperclass() {
+        openPage("InheritedPrivateField", "inherited-private-page");
+        assertEquals("from-private-field",
+            driver.findElement(By.id("inherited-private-label")).getText());
+    }
+
+    /** An inherited getElement() must keep returning the bean's own root field. */
+    @Test
+    void testInheritedGetElementKeepsRootField() {
+        openPage("InheritedGetElement", "inherited-get-element-page");
+        assertEquals("yes", driver.findElement(By.id("inherited-get-element-page"))
+            .getAttribute("data-root-field"));
+    }
+
+    // ==================== Event handler bookkeeping ====================
+
+    /** Destroying one bean must not detach the handlers of another bean that is equal() to it. */
+    @Test
+    void testHandlersOfEqualBeansAreKeptApart() {
+        openPage("EqualHandlers", "equal-handlers-page");
+        clickElement("equal-second");
+        new WebDriverWait(driver, Duration.ofSeconds(3)).until(
+            d -> d.findElement(By.id("log")).getText().contains("[EqualComponent] click:second"));
+    }
+
+    /** @EventHandler and @IfRole on SVG data fields: the element is an Element, not an HTMLElement. */
+    @Test
+    void testEventHandlersOnSvgElements() {
+        openPage("SvgEvents", "svg-events-page");
+        js("document.getElementById('svg-dot')"
+            + ".dispatchEvent(new MouseEvent('click', {bubbles: true}));"
+            + "document.getElementById('svg-icon').dispatchEvent(new MouseEvent('mouseover'));");
+        WebElement root = driver.findElement(By.id("svg-events-page"));
+        assertEquals("1", root.getAttribute("data-dot-clicks"));
+        // the click on the circle bubbles to the svg
+        assertEquals("1", root.getAttribute("data-icon-click"));
+        assertEquals("1", root.getAttribute("data-icon-mouseover"));
+        // @IfRole hides an SVG element too (nobody is logged in)
+        assertEquals("none", js("return document.getElementById('svg-badge').style.display"));
+        assertEquals("", js("return window.__jsErrors.join('\\n')"));
+    }
+
+    // ==================== @IfRole ====================
+
+    @Test
+    void testIfRoleOnComponentDataField() {
+        openPage("IfRolePage", "if-role-page");
+        assertEquals("none", js("return document.getElementById('guarded-child').style.display"));
+    }
+
+    /** Showing an element again restores the inline display it had, instead of clearing it. */
+    @Test
+    void testIfRoleKeepsInlineDisplay() {
+        openPage("IfRolePage", "if-role-page");
+        String display = "return document.getElementById('guarded-flex').style.display";
+        assertEquals("none", js(display));
+        js("window.__ifRoleToggle();");
+        assertEquals("flex", js(display));
+        js("window.__ifRoleToggle();");
+        assertEquals("none", js(display));
+        js("window.__ifRoleToggle();");
+        assertEquals("flex", js(display));
+    }
+
+    @Test
+    void testIfRoleGuardRemovedOnDestroy() {
+        openPage("IfRoleLeak", "if-role-leak-page");
+        WebElement root = driver.findElement(By.id("if-role-leak-page"));
+        assertEquals("none", root.getAttribute("data-before"));
+        assertEquals("none", root.getAttribute("data-after-destroy"),
+            "the guard of a destroyed bean still follows role changes");
+    }
+
+    // ==================== Trusted Types ====================
+
+    /** Template whitespace reaches the DOM as written: no collapsed runs, no added line breaks. */
+    @Test
+    void testTemplateWhitespaceIsKept() {
+        openPage("Whitespace", "whitespace-page");
+        assertEquals("a    b\n  c",
+            js("return document.getElementById('whitespace-pre').textContent"));
+        assertEquals(2L,
+            js("return document.getElementById('whitespace-blocks').childNodes.length"));
+    }
+
+    /**
+     * @Dependent templated beans that are never destroyed are collected, though they have DOM
+     * event handlers and an @IfRole guard: neither the factory nor the SecurityContext keeps them
+     * or their guarded elements.
+     */
+    @Test
+    void testUndestroyedTemplatedBeansAreCollected() {
+        openPage("Leak", "leak-page");
+        assertEquals(20L, js("return window.__leakRefs.length"));
+        Object alive = ((JavascriptExecutor) driver).executeAsyncScript(
+            "const done = arguments[arguments.length - 1];"
+                + "(async () => {"
+                + "  for (let i = 0; i < 20; i++) {"
+                + "    window.gc();"
+                + "    await new Promise(r => setTimeout(r, 10));"
+                + "    if (!window.__leakRefs.concat(window.__leakButtons)"
+                + "        .some(r => r.deref() !== undefined)) { break; }"
+                + "  }"
+                + "  const count = refs => refs.filter(r => r.deref() !== undefined).length;"
+                + "  done(count(window.__leakRefs) + ' rows, ' + count(window.__leakButtons)"
+                + "      + ' buttons');"
+                + "})();");
+        assertEquals("0 rows, 0 buttons", alive, "still reachable after GC");
+        // the guard of the row kept in the page still follows role changes, and the guards of
+        // collected rows unsubscribe themselves instead of failing
+        String button = "return document.querySelector('#leak-page button').style.display";
+        assertEquals("none", js(button));
+        js("window.__leakToggleRole();");
+        assertEquals("", js(button));
+        js("window.__leakToggleRole();");
+        assertEquals("none", js(button));
+        assertEquals("", js("return window.__jsErrors.join('\\n')"));
+    }
+
+    @Test
+    void testTemplatesRenderUnderTrustedTypes() {
+        openPage("TrustedTypesPage", "trusted-types-page");
+        assertEquals("under", js("return document.querySelector('#trusted-types-label b')"
+            + ".textContent"));
+        assertEquals("", js("return window.__jsErrors.join('\\n')"));
+    }
+
+    @Test
+    void testArbitraryStringsAreRejected() {
+        openPage("TrustedTypesPage", "trusted-types-page");
+        for (String probe : new String[] {"raw-inner-html", "second-policy", "script-text",
+            "script-url-foreign", "script-url-data"}) {
+            assertEquals("blocked", js("return document.getElementById('trusted-types-page')"
+                + ".getAttribute('data-" + probe + "')"), probe);
+        }
+        assertEquals("allowed", js("return document.getElementById('trusted-types-page')"
+            + ".getAttribute('data-script-url-same-origin')"));
+        assertEquals(null, js("return window.__pwned === undefined ? null : 'executed'"));
+    }
+
+    /** An allowlist entry stands for an origin and a path of whole segments, not a string prefix. */
+    @Test
+    void testScriptUrlAllowlistMatchesOriginAndPathSegments() {
+        openPage("TrustedTypesPage", "trusted-types-page");
+        for (String probe : new String[] {"listed-origin", "listed-origin-query", "listed-path",
+            "listed-path-exact"}) {
+            assertEquals("allowed", js("return document.getElementById('trusted-types-page')"
+                + ".getAttribute('data-script-url-" + probe + "')"), probe);
+        }
+        for (String probe : new String[] {"lookalike-host", "userinfo", "other-port",
+            "other-scheme", "sibling-path", "parent-path", "encoded-parent-path"}) {
+            assertEquals("blocked", js("return document.getElementById('trusted-types-page')"
+                + ".getAttribute('data-script-url-" + probe + "')"), probe);
+        }
+    }
+
+    @Test
+    void testTemplatesRenderWithoutCsp() {
+        driver.get(baseUrl + "/?csp=none");
+        waitForElement("basic-page");
+        openPage("RootTags", "root-tags-page");
+        assertEquals("", js("return window.__jsErrors.join('\\n')"));
+    }
+
+    /** A trusted-types directive without require-trusted-types-for only restricts policy names. */
+    @Test
+    void testTemplatesRenderWhenPolicyNameIsNotListedButNotEnforced() {
+        driver.get(baseUrl + "/?csp=names");
+        waitForElement("basic-page");
+        openPage("RootTags", "root-tags-page");
+        assertEquals("", js("return window.__jsErrors.join('\\n')"));
+    }
+
+    /** Enforced, but the policy name is not allowed: fail with a message that names the fix. */
+    @Test
+    void testEnforcedCspWithoutPolicyNameFailsLoudly() {
+        driver.get(baseUrl + "/?csp=enforced-other");
+        new WebDriverWait(driver, Duration.ofSeconds(10))
+            .until(d -> !"".equals(js("return window.__jsErrors.join('\\n')")));
+        String errors = (String) js("return window.__jsErrors.join('\\n')");
+        assertTrue(errors.contains("trusted-types") && errors.contains("crysknife"), errors);
+        assertEquals(0L, js("return document.querySelectorAll('#basic-page').length"));
+    }
+
+    /**
+     * Another application on the page already created the policy: without 'allow-duplicates' the
+     * error must say so, not ask for a name the directive already lists.
+     */
+    @Test
+    void testDuplicatePolicyNameIsReported() {
+        driver.get(baseUrl + "/?taken=1");
+        new WebDriverWait(driver, Duration.ofSeconds(10))
+            .until(d -> !"".equals(js("return window.__jsErrors.join('\\n')")));
+        String errors = (String) js("return window.__jsErrors.join('\\n')");
+        assertTrue(errors.contains("'allow-duplicates'"), errors);
+        assertTrue(errors.contains("crysknife.trustedtype.policy.name"), errors);
+        assertEquals(0L, js("return document.querySelectorAll('#basic-page').length"));
+    }
+
     // ==================== Helpers ====================
+
+    private Object js(String script) {
+        return ((JavascriptExecutor) driver).executeScript(script);
+    }
+
+    /** Navigates to a page and waits for its root, reporting JS errors if it never shows up. */
+    private void openPage(String hash, String rootId) {
+        navigateToHash(hash);
+        try {
+            waitForElement(rootId);
+        } catch (RuntimeException e) {
+            throw new AssertionError("page '" + hash + "' did not render; JS errors: "
+                + js("return window.__jsErrors ? window.__jsErrors.join('\\n') : ''"), e);
+        }
+    }
 
     private void clickElement(String id) {
         new WebDriverWait(driver, Duration.ofSeconds(10))

@@ -27,4 +27,14 @@ public abstract class ProxyBeanFactory<T> extends BeanFactory<T> {
   }
 
   public abstract void dependantBeanReady(Class<?> clazz);
+
+  /**
+   * The proxy handed out for a circular dependency is destroyed through the bean it delegates to,
+   * which the factory initialized.
+   */
+  @Override
+  protected T destroyTarget(T ref) {
+    T delegate = ((CircularDependencyProxy<T>) ref).unwrap();
+    return delegate != null ? delegate : ref;
+  }
 }

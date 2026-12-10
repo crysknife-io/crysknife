@@ -18,7 +18,6 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 
 import com.google.common.base.Strings;
-import elemental2.dom.HTMLElement;
 
 public class DataElementInfo {
 
@@ -38,7 +37,13 @@ public class DataElementInfo {
 
   public DataElementInfo(final VariableElement field, final String selector, final Kind kind,
       final String strategy) {
-    this(field.asType(), field.getSimpleName().toString(), selector, kind, false, strategy);
+    this(field, field.asType(), selector, kind, strategy);
+  }
+
+  /** A field whose type, as seen from the bean, is {@code type}. */
+  public DataElementInfo(final VariableElement field, final TypeMirror type,
+      final String selector, final Kind kind, final String strategy) {
+    this(type, field.getSimpleName().toString(), selector, kind, false, strategy);
     this.field = field;
   }
 
@@ -74,10 +79,6 @@ public class DataElementInfo {
 
   public String getStrategy() {
     return strategy;
-  }
-
-  public boolean needsCast() {
-    return kind == Kind.HTMLElement && !type.equals(HTMLElement.class.getName());
   }
 
   @Override

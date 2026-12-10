@@ -92,7 +92,7 @@ public class RestCallerGenerator extends IOCGenerator<BeanDefinition> {
         if (named != null) {
             lookupCall.addArgument(new MethodCallExpr(
                     new NameExpr("io.crysknife.client.internal.QualifierUtil"), "createNamed")
-                    .addArgument(new StringLiteralExpr(named.value())));
+                    .addArgument(new StringLiteralExpr().setString(named.value())));
         }
 
         MethodCallExpr lookupRestConfig = new MethodCallExpr(lookupCall, "getInstance");

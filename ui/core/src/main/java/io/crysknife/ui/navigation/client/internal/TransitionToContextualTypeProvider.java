@@ -31,10 +31,9 @@ public class TransitionToContextualTypeProvider implements ContextualTypeProvide
 
     @Override
     public TransitionTo provide(Class<?>[] typeargs, Annotation[] qualifiers) {
-        Class clazz = typeargs[0];
         if (typeargs.length == 0) {
             throw new IllegalArgumentException("TransitionTo must be parameterized with a page type");
         }
-        return new TransitionTo(clazz, navigation);
+        return new TransitionTo(typeargs[0], navigation);
     }
 }

@@ -69,7 +69,6 @@
         <jsoup.version>1.22.2</jsoup.version>
         <javax.inject.version>1</javax.inject.version>
         <freemarker.version>2.3.30</freemarker.version>
-        <lesscss.version>1.12</lesscss.version>
         <google.guava.version>32.1.2-jre</google.guava.version>
         <classgraph.classgraph.version>4.8.181</classgraph.classgraph.version>
         <org.treblereel.j2cl.processors.version>0.12</org.treblereel.j2cl.processors.version>
@@ -151,11 +150,6 @@
                 <groupId>org.jsoup</groupId>
                 <artifactId>jsoup</artifactId>
                 <version>${jsoup.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>de.inetsoftware</groupId>
-                <artifactId>jlessc</artifactId>
-                <version>${lesscss.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.treblereel.j2cl.processors</groupId>

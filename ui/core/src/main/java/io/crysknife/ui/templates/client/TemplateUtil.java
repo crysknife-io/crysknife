@@ -14,18 +14,12 @@
 
 package io.crysknife.ui.templates.client;
 
+import java.util.Collections;
+import java.util.List;
+
 import elemental2.core.JsArray;
-import elemental2.dom.Attr;
-import elemental2.dom.DomGlobal;
 import elemental2.dom.Element;
-import elemental2.dom.EventListener;
 import elemental2.dom.HTMLElement;
-import elemental2.dom.NamedNodeMap;
-import elemental2.dom.Node;
-import elemental2.dom.NodeFilter;
-import elemental2.dom.TreeWalker;
-import io.crysknife.client.IsElement;
-import io.crysknife.ui.common.client.SafeHtmlUtils;
 import jsinterop.base.Js;
 
 /**
@@ -35,294 +29,123 @@ import jsinterop.base.Js;
 @SuppressWarnings("UnnecessaryLocalVariable")
 public final class TemplateUtil {
 
-  private static SelectorFunction DATA_ELEMENT = (context, identifier) -> {
-    Element result = context.querySelector("[data-field=" + identifier + "]");
-    if (result == null) {
-      result = context.querySelector("#" + identifier);
-    }
-    if (result == null) {
-      result = context.querySelector("." + identifier);
-    }
-
-    return result;
-  };
-
   private TemplateUtil() {}
 
-  public static <E extends HTMLElement> E resolveElementAs(HTMLElement context, String identifier) {
-    Element element = DATA_ELEMENT.select(context, identifier);
-    E htmlElement = Js.cast(element);
-    return htmlElement;
+  // ------------------------------------------------------ resolving template elements
+
+  /**
+   * Resolves the template elements of all data fields at once, before any of them is replaced, so
+   * that an element brought in by a nested component can never be taken for a data field of the
+   * outer template.
+   */
+  public static Element[] resolveAll(Element context, String... identifiers) {
+    Element[] result = new Element[identifiers.length];
+    for (int i = 0; i < identifiers.length; i++) {
+      result[i] = find(context, identifiers[i]);
+    }
+    return result;
   }
 
-  // ------------------------------------------------------ IsElement / (Is)Widget methods
-
-  public static <E extends HTMLElement> void replaceElement(HTMLElement context, String identifier,
-                                    IsElement<E> newElement) {
-    HTMLElement element = Js.cast(newElement.getElement());
-    replaceElement(context, identifier, element);
-  }
-  public static void replaceElement(HTMLElement context, String identifier,
-                                    HTMLElement newElement) {
-    if (newElement == null) {
-      throw new NullPointerException(
-          "New element must not be null in TemplateUtils.replaceElement()");
-    }
-    HTMLElement oldElement = resolveElement(context, identifier);
-    if (oldElement != null && oldElement.parentNode != null) {
-      oldElement.parentNode.replaceChild(newElement, oldElement);
-      if (oldElement.hasAttributes()) {
-        for (String attributeName : ((JsArray<String>) Js
-            .uncheckedCast(oldElement.getAttributeNames())).asList()) {
-          newElement.setAttribute(attributeName, oldElement.getAttribute(attributeName));
-        }
+  /**
+   * The first descendant of {@code context} whose {@code data-field} is the identifier, else the
+   * first one whose {@code id} is. Attributes are compared as strings, so identifiers that are not
+   * valid CSS identifiers ({@code 1st}, {@code a.b}) work too.
+   */
+  private static Element find(Element context, String identifier) {
+    Element byId = null;
+    for (Element candidate : context.querySelectorAll("[data-field],[id]").asList()) {
+      if (identifier.equals(candidate.getAttribute("data-field"))) {
+        return candidate;
       }
-
-      if (!oldElement.innerHTML.isEmpty()) {
-        if (newElement.innerHTML.isEmpty()) {
-          SafeHtmlUtils.setInnerHTML(newElement, oldElement.innerHTML);
-        } else {
-          while (oldElement.hasChildNodes()) {
-            newElement.appendChild(oldElement.firstChild);
-          }
-        }
+      if (byId == null && identifier.equals(candidate.getAttribute("id"))) {
+        byId = candidate;
       }
     }
+    return byId;
   }
 
-  public static void replaceElementUseBean(HTMLElement context, String identifier,
-                                    HTMLElement newElement) {
-    if (newElement == null) {
-      throw new NullPointerException(
-          "New element must not be null in TemplateUtils.replaceElementUseBean()");
-    }
-    HTMLElement oldElement = resolveElement(context, identifier);
-    if (oldElement != null && oldElement.parentNode != null) {
-      oldElement.parentNode.replaceChild(newElement, oldElement);
-      if (oldElement.hasAttributes()) {
-        for (String attributeName : ((JsArray<String>) Js
-            .uncheckedCast(oldElement.getAttributeNames())).asList()) {
-          if (!newElement.hasAttribute(attributeName)) {
-            newElement.setAttribute(attributeName, oldElement.getAttribute(attributeName));
-          }
-        }
-      }
-
-      if (!oldElement.innerHTML.isEmpty() && newElement.innerHTML.isEmpty()) {
-        SafeHtmlUtils.setInnerHTML(newElement, oldElement.innerHTML);
-      }
-    }
-  }
-
-  // ------------------------------------------------------ custom elements
-
-  // ------------------------------------------------------ HTMLElement methods
   public static <E> E resolveElement(HTMLElement context, String identifier) {
-    Element element = DATA_ELEMENT.select(context, identifier);
-    return Js.cast(element);
+    return Js.cast(find(context, identifier));
   }
 
-  public static void replaceIsElement(HTMLElement context, String identifier,
-      io.crysknife.client.IsElement newElement) {
-    replaceElement(context, identifier, newElement.getElement());
-  }
+  // ------------------------------------------------------ replacing template elements
 
-  public static <E> E resolveCustomElement(HTMLElement context, String identifier) {
-    Element element = DATA_ELEMENT.select(context, identifier);
-    E customElement = Js.cast(element);
-    return customElement;
-  }
-
-  // ------------------------------------------------------ expressions
-
-  public static <E> void replaceCustomElement(HTMLElement context, String identifier,
-      E customElement) {
-    HTMLElement element = Js.cast(customElement);
-    replaceElement(context, identifier, element);
-  }
-
-  /*  public static void replaceExpression(HTMLElement context, String expression, Object value) {
-    SafeHtml safeValue;
-    if (value instanceof SafeHtml) {
-      safeValue = (SafeHtml) value;
-    } else {
-      safeValue = SafeHtmlUtils.fromString(String.valueOf(value));
+  /**
+   * {@link io.crysknife.ui.templates.client.annotation.ConflictStrategy#USE_TEMPLATE}: the bean's
+   * element takes the place of the template element and gets its attributes, except that the
+   * classes of both are merged; the template element's children are moved into the bean's element
+   * only if that one is empty.
+   */
+  public static void replaceElement(Element oldElement, Element newElement) {
+    if (newElement == null) {
+      throw new NullPointerException(
+          "New element must not be null in TemplateUtil.replaceElement()");
     }
-    // Text nodes are automatically made safe by the browser, so we need to use value here instead
-    // of safeValue to
-    // avoid escaping the string twice.
-    replaceNestedExpressionInText(context, expression, String.valueOf(value));
-    replaceNestedExpressionInAttributes(context, expression, safeValue.asString());
-    // The call above does not catch the attributes in 'context', we need to replace them
-    // explicitly.
-    replaceExpressionInAttributes(context, expression, safeValue.asString());
-  }*/
+    if (oldElement == null || oldElement.parentNode == null) {
+      return;
+    }
+    oldElement.parentNode.replaceChild(newElement, oldElement);
+    for (String name : attributeNames(oldElement)) {
+      if (name.equals("class")) {
+        mergeClasses(oldElement, newElement);
+      } else {
+        newElement.setAttribute(name, oldElement.getAttribute(name));
+      }
+    }
+    moveChildrenIfEmpty(oldElement, newElement);
+  }
 
-  private static void replaceNestedExpressionInText(HTMLElement context, String expression,
-      String value) {
-    // We would normally pass a NodeFilter object (containing an acceptNode
-    // method) as the third argument to createTreeWalker. However,
-    // Internet Explorer expects a function to be passed as the third
-    // argument, not an object, and will in fact throw a JavaScriptError
-    // on the first call to nextNode() if an object is provided instead of
-    // a function.
-    //
-    // Therefore, we pass null as the third parameter here and handle the
-    // filtering manually using an if statement in the while loop below.
-    TreeWalker treeWalker =
-        DomGlobal.document.createTreeWalker(context, NodeFilter.SHOW_TEXT, null, false);
+  /**
+   * {@link io.crysknife.ui.templates.client.annotation.ConflictStrategy#USE_BEAN}: like
+   * {@link #replaceElement(Element, Element)}, but attributes the bean's element already has are
+   * kept; classes are merged here too.
+   */
+  public static void replaceElementUseBean(Element oldElement, Element newElement) {
+    if (newElement == null) {
+      throw new NullPointerException(
+          "New element must not be null in TemplateUtil.replaceElementUseBean()");
+    }
+    if (oldElement == null || oldElement.parentNode == null) {
+      return;
+    }
+    oldElement.parentNode.replaceChild(newElement, oldElement);
+    for (String name : attributeNames(oldElement)) {
+      if (name.equals("class")) {
+        mergeClasses(oldElement, newElement);
+      } else if (!newElement.hasAttribute(name)) {
+        newElement.setAttribute(name, oldElement.getAttribute(name));
+      }
+    }
+    moveChildrenIfEmpty(oldElement, newElement);
+  }
 
-    while (treeWalker.nextNode() != null) {
-      if (treeWalker.getCurrentNode().nodeValue != null
-          && treeWalker.getCurrentNode().nodeValue.contains(expression)) {
-        treeWalker.getCurrentNode().nodeValue =
-            treeWalker.getCurrentNode().nodeValue.replace(expression, value);
+  /**
+   * Adds the template element's classes to the bean's element: a component keeps the classes it
+   * styles itself with (for example a PatternFly component's), and the template adds its own.
+   */
+  private static void mergeClasses(Element oldElement, Element newElement) {
+    String classes = oldElement.getAttribute("class");
+    for (String name : classes.trim().split("\\s+")) {
+      if (!name.isEmpty()) {
+        newElement.classList.add(name);
       }
     }
   }
 
-  private static void replaceNestedExpressionInAttributes(HTMLElement context, String expression,
-      String value) {
-    TreeWalker treeWalker =
-        DomGlobal.document.createTreeWalker(context, NodeFilter.SHOW_ELEMENT, null, false);
-    while (treeWalker.nextNode() != null) {
-      if (treeWalker.getCurrentNode() instanceof HTMLElement) {
-        replaceExpressionInAttributes((HTMLElement) treeWalker.getCurrentNode(), expression, value);
-      }
+  private static List<String> attributeNames(Element element) {
+    if (!element.hasAttributes()) {
+      return Collections.emptyList();
     }
+    return ((JsArray<String>) Js.uncheckedCast(element.getAttributeNames())).asList();
   }
 
-  private static void replaceExpressionInAttributes(HTMLElement context, String expression,
-      String value) {
-    NamedNodeMap<Attr> attributes = context.attributes;
-    for (int i = 0; i < attributes.getLength(); i++) {
-      Node attribute = attributes.item(i);
-      String currentValue = attribute.nodeValue;
-      if (currentValue != null && currentValue.contains(expression)) {
-        attribute.nodeValue = currentValue.replace(expression, value);
-      }
+  /** Moves the nodes themselves, so references to them stay valid and nothing is re-parsed. */
+  private static void moveChildrenIfEmpty(Element oldElement, Element newElement) {
+    if (newElement.hasChildNodes()) {
+      return;
+    }
+    while (oldElement.hasChildNodes()) {
+      newElement.appendChild(oldElement.firstChild);
     }
   }
-
-  @FunctionalInterface
-  private interface SelectorFunction {
-
-    Element select(HTMLElement context, String identifier);
-  }
-
-  public static void onSinkEvents(Object elm, int chMask, EventListener listener) {
-    onSinkEvents(Js.uncheckedCast(elm), chMask, listener);
-  }
-
-  public static void onSinkEvents(Element elm, int chMask, EventListener listener) {
-    if ((chMask & 0x00001) != 0) {
-      elm.addEventListener("click", listener);
-    }
-
-    if ((chMask & 0x00002) != 0) {
-      elm.addEventListener("dblclick", listener);
-    }
-
-    if ((chMask & 0x00004) != 0) {
-      elm.addEventListener("mousedown", listener);
-    }
-
-    if ((chMask & 0x00008) != 0) {
-      elm.addEventListener("mouseup", listener);
-    }
-
-    if ((chMask & 0x00010) != 0) {
-      elm.addEventListener("mouseover", listener);
-    }
-
-    if ((chMask & 0x00020) != 0) {
-      elm.addEventListener("mouseout", listener);
-    }
-
-    if ((chMask & 0x00040) != 0) {
-      elm.addEventListener("mousemove", listener);
-    }
-
-    if ((chMask & 0x00080) != 0) {
-      elm.addEventListener("keydown", listener);
-    }
-
-    if ((chMask & 0x00100) != 0) {
-      elm.addEventListener("keypress", listener);
-    }
-
-    if ((chMask & 0x00200) != 0) {
-      elm.addEventListener("keyup", listener);
-    }
-
-    if ((chMask & 0x00400) != 0) {
-      elm.addEventListener("change", listener);
-    }
-
-    if ((chMask & 0x00800) != 0) {
-      elm.addEventListener("focus", listener);
-    }
-
-    if ((chMask & 0x01000) != 0) {
-      elm.addEventListener("blur", listener);
-    }
-
-    if ((chMask & 0x02000) != 0) {
-      elm.addEventListener("losecapture", listener);
-    }
-
-    if ((chMask & 0x04000) != 0) {
-      elm.addEventListener("scroll", listener);
-    }
-
-    if ((chMask & 0x08000) != 0) {
-      elm.addEventListener("load", listener);
-    }
-
-    if ((chMask & 0x10000) != 0) {
-      elm.addEventListener("error", listener);
-    }
-
-    if ((chMask & 0x20000) != 0) {
-      elm.addEventListener("mousewheel", listener);
-    }
-
-    if ((chMask & 0x40000) != 0) {
-      elm.addEventListener("contextmenu", listener);
-    }
-
-    if ((chMask & 0x80000) != 0) {
-      elm.addEventListener("paste", listener);
-    }
-
-    if ((chMask & 0x100000) != 0) {
-      elm.addEventListener("touchstart", listener);
-    }
-
-    if ((chMask & 0x200000) != 0) {
-      elm.addEventListener("touchmove", listener);
-    }
-
-    if ((chMask & 0x400000) != 0) {
-      elm.addEventListener("touchend", listener);
-    }
-
-    if ((chMask & 0x800000) != 0) {
-      elm.addEventListener("touchcancel", listener);
-    }
-
-    if ((chMask & 0x1000000) != 0) {
-      elm.addEventListener("gesturestart", listener);
-    }
-
-    if ((chMask & 0x2000000) != 0) {
-      elm.addEventListener("gesturechange", listener);
-    }
-
-    if ((chMask & 0x4000000) != 0) {
-      elm.addEventListener("gestureend", listener);
-    }
-
-  }
-
 }

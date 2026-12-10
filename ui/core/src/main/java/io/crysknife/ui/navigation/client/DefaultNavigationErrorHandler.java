@@ -32,7 +32,7 @@ public class DefaultNavigationErrorHandler implements PageNavigationErrorHandler
   @Override
   public void handleInvalidPageNameError(Exception exception, String pageName) {
     if (pageName.equals("")) {
-      throw new Error("Failed to initialize Default Page", exception);
+      throw new Error("Failed to initialize Default Page" + causeOf(exception), exception);
     } else {
       DomGlobal.console.warn(
           "Got invalid page name \"" + pageName + "\".", exception);
@@ -43,7 +43,8 @@ public class DefaultNavigationErrorHandler implements PageNavigationErrorHandler
   @Override
   public void handleError(Exception exception, Class<? extends UniquePageRole> pageRole) {
     if (pageRole.equals(DefaultPage.class) || pageRole.equals(PageNotFound.class)) {
-      throw new Error("Failed to initialize page with role " + pageRole, exception);
+      throw new Error("Failed to initialize page with role " + pageRole + causeOf(exception),
+          exception);
     } else {
       DomGlobal.console.warn(
           "Got invalid page role \"" + pageRole + "\".", exception);
@@ -54,11 +55,22 @@ public class DefaultNavigationErrorHandler implements PageNavigationErrorHandler
   @Override
   public void handleInvalidURLError(Exception exception, String urlPath) {
     if (urlPath.equals("")) {
-      throw new Error("Failed to initialize Default Page", exception);
+      throw new Error("Failed to initialize Default Page" + causeOf(exception), exception);
     } else {
       DomGlobal.console.warn("Got invalid URL \"" + urlPath + "\".", exception);
-      goToNotFoundOrDefault();
+      // in place of the invalid URL, so that going back does not open it again
+      if (!navigation.getNavGraph().getPagesByRole(PageNotFound.class).isEmpty()) {
+        navigation.replaceWithRole(PageNotFound.class);
+      } else {
+        navigation.replaceWithRole(DefaultPage.class);
+      }
     }
+  }
+
+  /** The browser shows only the outer message, so the cause has to be part of it. */
+  private static String causeOf(Exception exception) {
+    return exception == null || exception.getMessage() == null ? ""
+        : ": " + exception.getMessage();
   }
 
   private void goToNotFoundOrDefault() {

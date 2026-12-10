@@ -56,6 +56,7 @@ import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
 import io.crysknife.generator.helpers.PostConstructAnnotationGenerator;
 import io.crysknife.generator.helpers.PreDestroyAnnotationGenerator;
 import io.crysknife.logger.TreeLogger;
+import io.crysknife.util.GenerationUtils;
 import io.crysknife.util.TypeUtils;
 import jsinterop.annotations.JsProperty;
 import jsinterop.annotations.JsType;
@@ -143,7 +144,7 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
             if (named != null) {
                 call.addArgument(new MethodCallExpr(
                         new NameExpr("io.crysknife.client.internal.QualifierUtil"), "createNamed")
-                        .addArgument(new StringLiteralExpr(
+                        .addArgument(new StringLiteralExpr().setString(
                                 fieldPoint.getVariableElement().getAnnotation(Named.class).value())));
             }
         }
@@ -236,7 +237,7 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
 
     protected Dep processField(InjectableVariableDefinition fieldPoint, String kind) {
         Dep dependency = new Dep();
-        String varName = "_" + kind + "_" + fieldPoint.getVariableElement().getSimpleName().toString();
+        String varName = GenerationUtils.factoryFieldName(fieldPoint, kind);
         dependency.fieldName = varName;
         String typeQualifiedName = generationUtils.getActualQualifiedBeanName(fieldPoint);
 

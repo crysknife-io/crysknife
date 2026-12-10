@@ -32,6 +32,8 @@ public class NavigationControl {
   private final Navigation navigation;
   private final Runnable runnable;
   private Runnable interrupt;
+  // the URL already shows the page this control belongs to: a redirect takes its place
+  private boolean replaceOnRedirect;
 
   private boolean hasRun;
 
@@ -43,6 +45,16 @@ public class NavigationControl {
   public NavigationControl(Navigation navigation, Runnable runnable, Runnable interrupt) {
     this(navigation, runnable);
     this.interrupt = interrupt;
+  }
+
+  /**
+   * @param replaceOnRedirect whether a redirect replaces the current history entry, because the URL
+   *        already shows the page this control belongs to
+   */
+  public NavigationControl(Navigation navigation, Runnable runnable, Runnable interrupt,
+      boolean replaceOnRedirect) {
+    this(navigation, runnable, interrupt);
+    this.replaceOnRedirect = replaceOnRedirect;
   }
 
   /** Causes page navigation to proceed. */
@@ -81,7 +93,11 @@ public class NavigationControl {
   public <C> void redirect(Class<C> toPage, Multimap<String, String> state) {
     if (!hasRun) {
       interrupt();
-      navigation.goTo(toPage, state);
+      if (replaceOnRedirect) {
+        navigation.replace(toPage, state);
+      } else {
+        navigation.goTo(toPage, state);
+      }
     } else {
       throw new IllegalStateException("redirect() method can only be called once.");
     }
@@ -95,7 +111,11 @@ public class NavigationControl {
   public void redirectToRole(Class<? extends UniquePageRole> role) {
     if (!hasRun) {
       interrupt();
-      navigation.goToWithRole(role);
+      if (replaceOnRedirect) {
+        navigation.replaceWithRole(role);
+      } else {
+        navigation.goToWithRole(role);
+      }
     } else {
       throw new IllegalStateException("redirectToRole() method can only be called once.");
     }

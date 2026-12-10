@@ -102,6 +102,7 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
   public void generate(ClassMetaInfo classMetaInfo, BeanDefinition beanDefinition) {
     TypeElement bundleInterface = MoreTypes.asTypeElement(beanDefinition.getType());
     List<ExecutableElement> methods = collectAndValidateMethods(bundleInterface);
+    checkMessageVariables(bundleInterface, methods);
 
     generateImpl(bundleInterface, methods);
     generateNative(bundleInterface, methods);
@@ -123,10 +124,33 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
     }
   }
 
+  /**
+   * Qualified name of the generated implementation, a top-level class in the bundle's package:
+   * {@code pkg.MsgsImpl}, or {@code pkg.Outer_MsgsImpl} for a nested {@code pkg.Outer.Msgs}.
+   */
+  public static String implQualifiedName(TypeElement bundle) {
+    String pkg = io.crysknife.util.TypeUtils.getPackageName(bundle);
+    String impl = io.crysknife.util.TypeUtils.getFlatName(bundle) + "Impl";
+    return pkg.isEmpty() ? impl : pkg + "." + impl;
+  }
+
+  /**
+   * The name J2CL gives a class in JavaScript, which a .native.js file refers to: J2CL doubles
+   * '_' and turns '$' into '_' ({@code Outer__MsgsImpl} for {@code Outer_MsgsImpl}).
+   */
+  private static String jsClassName(String simpleName) {
+    return simpleName.replace("_", "__").replace("$", "_");
+  }
+
+  private static String implSimpleName(TypeElement bundle) {
+    return io.crysknife.util.TypeUtils.getFlatName(bundle) + "Impl";
+  }
+
   @Override
   public String generateBeanLookupCall(InjectableVariableDefinition fieldPoint) {
     String interfaceName = generationUtils.getActualQualifiedBeanName(fieldPoint);
-    String implName = interfaceName + "Impl";
+    String implName = implQualifiedName(
+        MoreTypes.asTypeElement(generationUtils.erase(fieldPoint.getVariableElement().asType())));
 
     ClassOrInterfaceType type = new ClassOrInterfaceType();
     type.setName(InstanceFactory.class.getCanonicalName());
@@ -203,13 +227,7 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
   }
 
   private void validatePlaceholders(ExecutableElement method, TranslationKey annotation) {
-    String defaultValue = annotation.defaultValue();
-    List<JsMessage.Part> parts = parseMessageParts(defaultValue);
-    List<String> placeholders = parts.stream()
-        .filter(JsMessage.Part::isPlaceholder)
-        .map(JsMessage.Part::getCanonicalPlaceholderName)
-        .distinct()
-        .collect(Collectors.toList());
+    List<String> placeholders = placeholders(annotation.defaultValue());
     List<String> paramNames = method.getParameters().stream()
         .map(p -> p.getSimpleName().toString())
         .collect(Collectors.toList());
@@ -221,10 +239,64 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
               + " placeholders but " + paramNames.size() + " parameters");
     }
     for (String ph : placeholders) {
-      if (!paramNames.contains(ph.toLowerCase())) {
+      if (parameterOf(method, ph) == null) {
         throw new GenerationException(
             "@TranslationKey method " + method.getSimpleName()
                 + ": placeholder {$" + ph + "} has no matching parameter");
+      }
+    }
+  }
+
+  /** Placeholder names as written in the message ({@code userName} for {@code {$userName}}). */
+  private List<String> placeholders(String message) {
+    return parseMessageParts(message).stream()
+        .filter(JsMessage.Part::isPlaceholder)
+        .map(JsMessage.Part::getJsPlaceholderName)
+        .distinct()
+        .collect(Collectors.toList());
+  }
+
+  /** The parameter a placeholder stands for: same name, or the same name ignoring case. */
+  private static String parameterOf(ExecutableElement method, String placeholder) {
+    String match = null;
+    for (javax.lang.model.element.VariableElement param : method.getParameters()) {
+      String name = param.getSimpleName().toString();
+      if (name.equals(placeholder)) {
+        return name;
+      }
+      if (match == null && name.equalsIgnoreCase(placeholder)) {
+        match = name;
+      }
+    }
+    return match;
+  }
+
+  /**
+   * The message's key across all bundles: the bundle's qualified name and the key, so bundles of
+   * one name in different packages do not share translations.
+   */
+  private static String messageKey(TypeElement bundle, ExecutableElement method) {
+    TranslationKey annotation = method.getAnnotation(TranslationKey.class);
+    String key = annotation.key().equals("<auto>") ? method.getSimpleName().toString()
+        : annotation.key();
+    return bundle.getQualifiedName() + "." + key;
+  }
+
+  /** The {@code MSG_} variable of a message: a JavaScript identifier, whatever the key holds. */
+  private static String messageVariable(String messageKey) {
+    return "MSG_" + messageKey.replaceAll("[^A-Za-z0-9_$]", "_");
+  }
+
+  private void checkMessageVariables(TypeElement bundle, List<ExecutableElement> methods) {
+    Map<String, String> keys = new LinkedHashMap<>();
+    for (ExecutableElement method : methods) {
+      String key = messageKey(bundle, method);
+      String previous = keys.put(messageVariable(key), key);
+      if (previous != null && !previous.equals(key)) {
+        throw new GenerationException("@TranslationBundle " + bundle.getQualifiedName()
+            + ": the keys " + previous.substring(previous.lastIndexOf('.') + 1) + " and "
+            + key.substring(key.lastIndexOf('.') + 1)
+            + " give one message variable; rename one of them");
       }
     }
   }
@@ -233,14 +305,15 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
 
   private void generateImpl(TypeElement bundleInterface, List<ExecutableElement> methods) {
     String pkg = elements.getPackageOf(bundleInterface).getQualifiedName().toString();
-    String simpleName = bundleInterface.getSimpleName().toString();
-    String implName = simpleName + "Impl";
-    String qualifiedImpl = pkg + "." + implName;
+    String implName = implSimpleName(bundleInterface);
+    String qualifiedImpl = implQualifiedName(bundleInterface);
 
     StringBuilder sb = new StringBuilder();
-    sb.append("package ").append(pkg).append(";\n\n");
-    sb.append("public class ").append(implName).append(" implements ").append(simpleName)
-        .append(" {\n\n");
+    if (!pkg.isEmpty()) {
+      sb.append("package ").append(pkg).append(";\n\n");
+    }
+    sb.append("public class ").append(implName).append(" implements ")
+        .append(bundleInterface.getQualifiedName()).append(" {\n\n");
     sb.append("  private final UnsupportedOperationException exception =\n");
     sb.append("      new UnsupportedOperationException(")
         .append("\"must be implemented by crysknife\");\n\n");
@@ -265,8 +338,7 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
 
   private void generateNative(TypeElement bundleInterface, List<ExecutableElement> methods) {
     String pkg = elements.getPackageOf(bundleInterface).getQualifiedName().toString();
-    String simpleName = bundleInterface.getSimpleName().toString();
-    String implName = simpleName + "Impl";
+    String implName = implSimpleName(bundleInterface);
 
     StringBuilder sb = new StringBuilder();
     sb.append("\n\n\n");
@@ -276,30 +348,28 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
         .collect(Collectors.toList());
 
     for (ExecutableElement method : sorted) {
-      writeMethod(sb, implName, simpleName, method);
+      writeMethod(sb, implName, bundleInterface, method);
     }
 
     writeResource(pkg, implName + ".native.js", sb.toString());
   }
 
-  private void writeMethod(StringBuilder sb, String implName, String bundleSimpleName, ExecutableElement method) {
+  private void writeMethod(StringBuilder sb, String implName, TypeElement bundle,
+      ExecutableElement method) {
     String mangledName = j2clUtils.getMethodMangledName(method);
     TranslationKey annotation = method.getAnnotation(TranslationKey.class);
-    String key = annotation.key().equals("<auto>")
-        ? method.getSimpleName().toString()
-        : annotation.key();
-    String qualifiedKey = bundleSimpleName + "." + key;
+    String qualifiedKey = messageKey(bundle, method);
 
     List<String> paramNames = method.getParameters().stream()
         .map(p -> "_" + p.getSimpleName())
         .collect(Collectors.toList());
 
-    sb.append(implName).append(".prototype.").append(mangledName)
+    sb.append(jsClassName(implName)).append(".prototype.").append(mangledName)
         .append(" = function(").append(String.join(", ", paramNames)).append(") {\n");
 
     writeMsg(sb, qualifiedKey, annotation, method);
 
-    sb.append("  return MSG_").append(qualifiedKey.replace('.', '_')).append(";\n");
+    sb.append("  return ").append(messageVariable(qualifiedKey)).append(";\n");
     sb.append("}\n\n");
 
     // Record for XTB generation
@@ -310,16 +380,10 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
   private void writeMsg(StringBuilder sb, String key, TranslationKey annotation,
       ExecutableElement method) {
     String defaultValue = annotation.defaultValue();
-    String jsVarName = key.replace('.', '_');
-    List<JsMessage.Part> parts = parseMessageParts(defaultValue);
-    List<String> placeholders = parts.stream()
-        .filter(JsMessage.Part::isPlaceholder)
-        .map(JsMessage.Part::getCanonicalPlaceholderName)
-        .distinct()
-        .collect(Collectors.toList());
+    List<String> placeholders = placeholders(defaultValue);
 
     sb.append("/** @desc ").append(key).append(" */\n");
-    sb.append("   var MSG_").append(jsVarName).append(" = goog.getMsg('")
+    sb.append("   var ").append(messageVariable(key)).append(" = goog.getMsg('")
         .append(escapeJs(defaultValue)).append("'");
 
     boolean hasPlaceholders = !placeholders.isEmpty();
@@ -329,7 +393,7 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
       sb.append(", { ");
       List<String> entries = new ArrayList<>();
       for (String ph : placeholders) {
-        entries.add(ph.toLowerCase() + ": _" + ph.toLowerCase());
+        entries.add(ph + ": _" + parameterOf(method, ph));
       }
       sb.append(String.join(", ", entries));
       sb.append(" }");
@@ -359,7 +423,7 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
 
   private String computeMessageId(String key, String defaultValue) {
     List<JsMessage.Part> parts = parseMessageParts(defaultValue);
-    String jsKey = "MSG_" + key.replace('.', '_');
+    String jsKey = messageVariable(key);
     JsMessage.Builder builder = new JsMessage.Builder();
     builder.setKey(jsKey);
     builder.setId(jsKey);
@@ -376,7 +440,7 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
     if (bundleName.equals("<auto>") || bundleName.isEmpty()) {
       bundleName = bundleInterface.getSimpleName().toString();
     }
-    String bundleSimpleName = bundleInterface.getSimpleName().toString();
+    String bundleQualifiedName = bundleInterface.getQualifiedName().toString();
 
     try {
       URI sourceUri = getSourceFileUri(bundleInterface);
@@ -391,12 +455,12 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
       try (DirectoryStream<Path> stream = Files.newDirectoryStream(sourceDir)) {
         for (Path file : stream) {
           String fileName = file.getFileName().toString();
-          if (fileName.startsWith(bundleName) && !fileName.endsWith(".java")) {
+          if (isBundleFile(fileName, bundleName)) {
             String locale = extractLocale(fileName, bundleName);
             if (fileName.endsWith(".properties")) {
-              loadPropertiesBundle(file, locale, bundleSimpleName);
+              loadPropertiesBundle(file, locale, bundleQualifiedName);
             } else if (fileName.endsWith(".json")) {
-              loadJsonBundle(file, locale, bundleSimpleName);
+              loadJsonBundle(file, locale, bundleQualifiedName);
             }
           }
         }
@@ -408,7 +472,12 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
 
   private URI getSourceFileUri(TypeElement element) {
     String pkg = elements.getPackageOf(element).getQualifiedName().toString();
-    String simpleName = element.getSimpleName().toString() + ".java";
+    // a nested bundle lives in the source file of its top-level class
+    TypeElement topLevel = element;
+    while (topLevel.getEnclosingElement() instanceof TypeElement) {
+      topLevel = (TypeElement) topLevel.getEnclosingElement();
+    }
+    String simpleName = topLevel.getSimpleName().toString() + ".java";
     try {
       FileObject resource = iocContext.getGenerationContext().getProcessingEnvironment()
           .getFiler().getResource(StandardLocation.SOURCE_PATH, pkg, simpleName);
@@ -416,6 +485,18 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
     } catch (IOException e) {
       return null;
     }
+  }
+
+  /**
+   * Whether a file is a translation of the bundle: {@code Messages.properties} or
+   * {@code Messages_ru.json}, not {@code MessagesAdmin_ru.properties} of another bundle.
+   */
+  private static boolean isBundleFile(String fileName, String bundleName) {
+    if (!fileName.endsWith(".properties") && !fileName.endsWith(".json")) {
+      return false;
+    }
+    String withoutExt = fileName.substring(0, fileName.lastIndexOf('.'));
+    return withoutExt.equals(bundleName) || withoutExt.startsWith(bundleName + "_");
   }
 
   private String extractLocale(String fileName, String bundleName) {
@@ -430,7 +511,8 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
     return locale;
   }
 
-  private void loadPropertiesBundle(Path file, String locale, String bundleSimpleName) throws IOException {
+  private void loadPropertiesBundle(Path file, String locale, String bundleQualifiedName)
+      throws IOException {
     Properties props = new Properties();
     try (java.io.BufferedReader reader = Files.newBufferedReader(file)) {
       props.load(reader);
@@ -438,18 +520,19 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
     Map<String, String> translations = localeMapping
         .computeIfAbsent(locale, k -> new LinkedHashMap<>());
     for (String key : props.stringPropertyNames()) {
-      String qualifiedKey = bundleSimpleName + "." + key;
+      String qualifiedKey = bundleQualifiedName + "." + key;
       translations.put(qualifiedKey, props.getProperty(key));
     }
   }
 
-  private void loadJsonBundle(Path file, String locale, String bundleSimpleName) throws IOException {
+  private void loadJsonBundle(Path file, String locale, String bundleQualifiedName)
+      throws IOException {
     String content = new String(Files.readAllBytes(file), "UTF-8");
     JsonObject json = JsonParser.parseString(content).getAsJsonObject();
     Map<String, String> translations = localeMapping
         .computeIfAbsent(locale, k -> new LinkedHashMap<>());
     for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
-      String qualifiedKey = bundleSimpleName + "." + entry.getKey();
+      String qualifiedKey = bundleQualifiedName + "." + entry.getKey();
       translations.put(qualifiedKey, entry.getValue().getAsString());
     }
   }
@@ -498,7 +581,7 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
       String value = entry.getValue();
       String xtbValue = convertToXtbValue(value);
       sb.append("<translation id=\"").append(msgId)
-          .append("\" key=\"MSG_").append(key).append("\">")
+          .append("\" key=\"").append(messageVariable(key)).append("\">")
           .append(xtbValue)
           .append("</translation>\n");
     }

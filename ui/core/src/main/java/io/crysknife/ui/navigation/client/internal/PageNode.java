@@ -22,6 +22,7 @@ import io.crysknife.client.utils.CreationalCallback;
 import io.crysknife.ui.navigation.client.HistoryToken;
 import io.crysknife.ui.navigation.client.Navigation;
 import io.crysknife.ui.navigation.client.TransitionTo;
+import io.crysknife.ui.navigation.client.UniquePageRole;
 import io.crysknife.ui.navigation.client.annotation.Page;
 
 /**
@@ -132,4 +133,15 @@ public interface PageNode<P> {
      *             null.
      */
     void destroy(P page);
+
+    /**
+     * The security check of the page ({@code @RolesAllowed}, {@code @DenyAll}), made before the
+     * page is created or the current page is hidden.
+     *
+     * @return the role of the page to show instead ({@code LoginPage} or {@code SecurityError}),
+     *         or null if the current user may see this page
+     */
+    default Class<? extends UniquePageRole> deniedRedirect() {
+        return null;
+    }
 }

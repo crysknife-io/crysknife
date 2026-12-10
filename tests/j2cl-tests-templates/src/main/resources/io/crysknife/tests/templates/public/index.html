@@ -5,6 +5,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <script>window.__jsErrors=[];window.onerror=function(m,s,l,c,e){window.__jsErrors.push(m+' at '+s+':'+l+':'+c);}</script>
+    <!-- ?taken=1 stands in for another application on the page that already created the policy -->
+    <script>if (/[?&]taken=1\b/.test(location.search) && window.trustedTypes) { trustedTypes.createPolicy('crysknife', {}); }</script>
     <script src="j2cl-tests-templates.js" defer></script>
     <style>
         body { font-family: sans-serif; margin: 2rem; }

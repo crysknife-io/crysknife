@@ -13,10 +13,12 @@
  */
 package io.crysknife.ui.databinding.generator;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
+import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.AnnotationValue;
+import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
@@ -38,11 +40,11 @@ import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
 import io.crysknife.ui.databinding.annotation.Bindable;
 import io.crysknife.ui.databinding.annotation.Bound;
+import io.crysknife.ui.databinding.api.Converter;
+import io.crysknife.ui.databinding.api.HasValue;
 
 @Generator(priority = 100)
 public class BoundDecorator extends IOCGenerator<VariableDefinition> {
-
-  private final Set<String> unbindGenerated = new HashSet<>();
 
   public BoundDecorator(TreeLogger treeLogger, IOCContext iocContext) {
     super(treeLogger, iocContext);
@@ -66,42 +68,153 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     String binderFieldName = binderField.getVariableElement().getSimpleName().toString();
 
     TypeMirror erasedFieldType = types.erasure(element.asType());
-    boolean isListComponent = erasedFieldType.toString()
-        .equals("io.crysknife.ui.databinding.api.ListComponent");
-
-    TypeElement modelType = extractModelType(binderField, parentBean);
-    if (modelType != null && !isListComponent) {
-      validateProperty(modelType, property, fieldName, parentBean);
+    boolean isComponentList =
+        isAssignableTo(erasedFieldType, "io.crysknife.ui.databinding.api.ComponentList");
+    boolean isListComponent = isComponentList
+        || isAssignableTo(erasedFieldType, "io.crysknife.ui.databinding.api.ListComponent");
+    if (isComponentList) {
+      ComponentListRows.validateRowType(types, elements, element,
+          parentBean.getQualifiedName().toString());
     }
 
+    if (!isListComponent && !isAssignableTo(erasedFieldType, "elemental2.dom.HTMLElement")
+        && !isAssignableTo(erasedFieldType, HasValue.class.getCanonicalName())) {
+      throw new GenerationException("@Bound field '" + fieldName + "' in "
+          + parentBean.getQualifiedName() + " has type " + element.asType()
+          + ": a bound field must be an elemental2 HTMLElement, a ListComponent, a ComponentList"
+          + " or implement "
+          + HasValue.class.getCanonicalName());
+    }
+
+    TypeElement modelType = extractModelType(binderField, parentBean);
+    if (modelType != null) {
+      validateProperty(modelType, property, fieldName, parentBean);
+      if (isListComponent) {
+        validateListProperty(modelType, property, fieldName, parentBean);
+      }
+    }
+
+    TypeElement converter = findConverter(element, parentBean);
+    boolean isElement = !isListComponent
+        && isAssignableTo(erasedFieldType, "elemental2.dom.HTMLElement");
+    if (!bound.onKeyUp() && !isElement) {
+      throw new GenerationException("@Bound(onKeyUp = false) on field '" + fieldName + "' in "
+          + parentBean.getQualifiedName() + ": onKeyUp applies only to DOM element fields");
+    }
+    String onKeyUpArg = bound.onKeyUp() ? "" : ", false";
     if (isListComponent) {
+      if (converter != null) {
+        throw new GenerationException("@Bound field '" + fieldName
+            + "' is a list component, converters are not supported for list bindings (in "
+            + parentBean.getQualifiedName() + ")");
+      }
       classMetaInfo.addToDoInitInstance(() -> String.format(
           "instance.%s.bindList(instance.%s, \"%s\");",
           binderFieldName, fieldName, property));
+    } else if (converter != null) {
+      String converterFqn = converter.getQualifiedName().toString();
+      classMetaInfo.addToDoInitInstance(() -> String.format(
+          "instance.%s.bind(instance.%s, \"%s\", new %s()%s);",
+          binderFieldName, fieldName, property, converterFqn, onKeyUpArg));
     } else {
       classMetaInfo.addToDoInitInstance(() -> String.format(
-          "instance.%s.bind(instance.%s, \"%s\");",
-          binderFieldName, fieldName, property));
+          "instance.%s.bind(instance.%s, \"%s\"%s);",
+          binderFieldName, fieldName, property, onKeyUpArg));
     }
 
-    String beanKey = parentBean.getType().toString();
-    if (unbindGenerated.add(beanKey)) {
-      classMetaInfo.addToOnDestroy(() -> String.format(
-          "instance.%s.unbind();", binderFieldName));
+    // the binder is unbound on destroy by DataBinderDestroyDecorator
+  }
+
+  private boolean isAssignableTo(TypeMirror type, String qualifiedName) {
+    TypeElement target = elements.getTypeElement(qualifiedName);
+    return target != null && types.isAssignable(type, types.erasure(target.asType()));
+  }
+
+  /**
+   * Returns the converter class declared in {@code @Bound(converter = ...)}, or {@code null} when
+   * the default ({@link Converter} itself) is used. The converter is instantiated with its no-arg
+   * constructor, so it must be a concrete, non-private, non-inner class with a no-arg constructor
+   * accessible from the bean (public, or package-private in the same package).
+   */
+  private TypeElement findConverter(VariableElement field, BeanDefinition parentBean) {
+    for (AnnotationMirror mirror : field.getAnnotationMirrors()) {
+      TypeElement annotationType = MoreTypes.asTypeElement(mirror.getAnnotationType());
+      if (!annotationType.getQualifiedName().contentEquals(Bound.class.getCanonicalName())) {
+        continue;
+      }
+      for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> entry : mirror
+          .getElementValues().entrySet()) {
+        if (!entry.getKey().getSimpleName().contentEquals("converter")) {
+          continue;
+        }
+        Object value = entry.getValue().getValue();
+        if (!(value instanceof TypeMirror)) {
+          throw new GenerationException("Unresolved converter type " + value + " on @Bound field '"
+              + field.getSimpleName() + "' in " + parentBean.getQualifiedName());
+        }
+        TypeElement converter = MoreTypes.asTypeElement((TypeMirror) value);
+        if (converter.getQualifiedName().contentEquals(Converter.class.getCanonicalName())) {
+          return null;
+        }
+        validateConverter(converter, field, parentBean);
+        return converter;
+      }
+    }
+    return null;
+  }
+
+  private void validateConverter(TypeElement converter, VariableElement field,
+      BeanDefinition parentBean) {
+    String where = " (@Bound field '" + field.getSimpleName() + "' in "
+        + parentBean.getQualifiedName() + ")";
+    if (converter.getKind() != ElementKind.CLASS
+        || converter.getModifiers().contains(Modifier.ABSTRACT)) {
+      throw new GenerationException(
+          "Converter " + converter.getQualifiedName() + " must be a concrete class" + where);
+    }
+    if (converter.getModifiers().contains(Modifier.PRIVATE)) {
+      throw new GenerationException(
+          "Converter " + converter.getQualifiedName() + " must not be private" + where);
+    }
+    if (converter.getNestingKind().isNested()
+        && !converter.getModifiers().contains(Modifier.STATIC)) {
+      throw new GenerationException(
+          "Converter " + converter.getQualifiedName() + " must not be an inner class" + where);
+    }
+    // The generated factory lives in the bean's package.
+    boolean samePackage = elements.getPackageOf(converter)
+        .equals(elements.getPackageOf(field.getEnclosingElement()));
+    boolean hasNoArgConstructor = ElementFilter.constructorsIn(converter.getEnclosedElements())
+        .stream().anyMatch(c -> c.getParameters().isEmpty()
+            && (c.getModifiers().contains(Modifier.PUBLIC)
+                || (samePackage && !c.getModifiers().contains(Modifier.PRIVATE))));
+    if (!hasNoArgConstructor) {
+      throw new GenerationException("Converter " + converter.getQualifiedName()
+          + " must have a no-arg constructor accessible from " + parentBean.getQualifiedName()
+          + where);
     }
   }
 
   private VariableDefinition findBinderField(BeanDefinition bean) {
-    return bean.getFields().stream()
+    List<VariableDefinition> binders = bean.getFields().stream()
         .filter(f -> {
           TypeMirror erasedType = types.erasure(f.getVariableElement().asType());
           return erasedType.toString().equals(
               "io.crysknife.ui.databinding.api.DataBinder");
         })
-        .findFirst()
-        .orElseThrow(() -> new GenerationException(
-            "@Bound field requires @Inject DataBinder<?> field in "
-                + bean.getQualifiedName()));
+        .collect(java.util.stream.Collectors.toList());
+    if (binders.isEmpty()) {
+      throw new GenerationException(
+          "@Bound field requires @Inject DataBinder<?> field in " + bean.getQualifiedName());
+    }
+    if (binders.size() > 1) {
+      // which binder a @Bound field belongs to would be a guess
+      throw new GenerationException("@Bound fields require exactly one DataBinder field in "
+          + bean.getQualifiedName() + ", found " + binders.stream()
+              .map(f -> f.getVariableElement().getSimpleName().toString()).sorted()
+              .collect(java.util.stream.Collectors.joining(", ")));
+    }
+    return binders.get(0);
   }
 
   private TypeElement extractModelType(VariableDefinition binderField,
@@ -153,12 +266,42 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
             "@Bound field '" + boundFieldName + "' references property '"
                 + property + "' which does not exist in "
                 + modelType.getQualifiedName()
+                + ": a property needs a getter and a setter, and is named after them with a"
+                + " lower-case first letter, e.g. 'uRL' for getURL() and setURL()"
                 + " (in " + parentBean.getQualifiedName() + ")");
       }
     }
   }
 
+  /**
+   * A ListComponent re-renders on mutations only if the property is declared as
+   * {@code java.util.List}: only those properties are wrapped in an ObservableList by the proxy.
+   */
+  private void validateListProperty(TypeElement modelType, String property,
+      String boundFieldName, BeanDefinition parentBean) {
+    TypeElement owner = modelType;
+    String leaf = property;
+    int dot;
+    while ((dot = leaf.indexOf('.')) >= 0) {
+      owner = findPropertyType(owner, leaf.substring(0, dot));
+      leaf = leaf.substring(dot + 1);
+    }
+    TypeElement leafType = findPropertyType(owner, leaf);
+    if (leafType == null || !leafType.getQualifiedName().contentEquals("java.util.List")) {
+      throw new GenerationException("@Bound ListComponent field '" + boundFieldName
+          + "' references property '" + property + "' which must be declared as java.util.List"
+          + " in " + owner.getQualifiedName() + " (in " + parentBean.getQualifiedName() + ")");
+    }
+  }
+
+  /**
+   * Whether the bindable proxy of {@code type} has the property: like the proxy, it needs a getter
+   * and a setter, and its name is theirs with the first letter in lower case.
+   */
   private boolean hasProperty(TypeElement type, String propertyName) {
+    if (!isProxyPropertyName(propertyName) || findGetter(type, propertyName) == null) {
+      return false;
+    }
     String capitalizedName =
         propertyName.substring(0, 1).toUpperCase() + propertyName.substring(1);
     String setterName = "set" + capitalizedName;
@@ -174,24 +317,51 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
   }
 
   private TypeElement findPropertyType(TypeElement type, String propertyName) {
+    if (!isProxyPropertyName(propertyName)) {
+      return null;
+    }
+    ExecutableElement getter = findGetter(type, propertyName);
+    if (getter == null) {
+      return null;
+    }
+    TypeMirror returnType = memberReturnType(type, getter);
+    return returnType.getKind() == TypeKind.DECLARED
+        ? MoreTypes.asTypeElement(types.erasure(returnType))
+        : null;
+  }
+
+  /** The proxy names a property after its accessors with the first letter in lower case. */
+  private static boolean isProxyPropertyName(String propertyName) {
+    char first = propertyName.charAt(0);
+    return Character.toLowerCase(first) == first;
+  }
+
+  /** {@code getX()}, or {@code isX()} returning a boolean, as the proxy recognizes getters. */
+  private ExecutableElement findGetter(TypeElement type, String propertyName) {
     String capitalizedName =
         propertyName.substring(0, 1).toUpperCase() + propertyName.substring(1);
-    String getterName = "get" + capitalizedName;
-    String boolGetterName = "is" + capitalizedName;
-
     for (ExecutableElement method : getAllMethods(type)) {
       String name = method.getSimpleName().toString();
-      if ((name.equals(getterName) || name.equals(boolGetterName))
-          && method.getParameters().isEmpty()
-          && method.getReturnType().getKind() != TypeKind.VOID) {
-        TypeMirror returnType = method.getReturnType();
-        if (returnType.getKind() == TypeKind.DECLARED) {
-          return MoreTypes.asTypeElement(types.erasure(returnType));
+      if (!method.getParameters().isEmpty() || method.getReturnType().getKind() == TypeKind.VOID) {
+        continue;
+      }
+      if (name.equals("get" + capitalizedName)) {
+        return method;
+      }
+      if (name.equals("is" + capitalizedName)) {
+        TypeMirror returnType = memberReturnType(type, method);
+        if (returnType.getKind() == TypeKind.BOOLEAN
+            || returnType.toString().equals("java.lang.Boolean")) {
+          return method;
         }
-        return null;
       }
     }
     return null;
+  }
+
+  private TypeMirror memberReturnType(TypeElement type, ExecutableElement method) {
+    return ((javax.lang.model.type.ExecutableType) types
+        .asMemberOf(MoreTypes.asDeclared(type.asType()), method)).getReturnType();
   }
 
   private List<ExecutableElement> getAllMethods(TypeElement typeElement) {

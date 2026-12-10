@@ -17,6 +17,7 @@ package org.treblereel.events;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -240,6 +241,123 @@ public class ObserverRegistryTest {
     registry.fire(SimpleEvent.class, new SimpleEvent());
 
     assertEquals(List.of("first-1", "first-2", "second"), log);
+  }
+
+  @Test
+  public void testRuntimeTypeOfEventIsDispatched() {
+    List<String> log = new ArrayList<>();
+    Object owner = new Object();
+
+    registry.subscribe(ChildEvent.class, owner, e -> log.add("child"));
+    registry.fire(SimpleEvent.class, new ChildEvent());
+
+    assertEquals(List.of("child"), log);
+  }
+
+  @Test
+  public void testPredicateSubscriptionReceivesInterfaceEvents() {
+    List<String> log = new ArrayList<>();
+    Object owner = new Object();
+
+    registry.subscribe(Marker.class, owner, e -> e instanceof Marker, e -> log.add("marker"));
+    registry.fire(MarkedEvent.class, new MarkedEvent());
+    registry.fire(SimpleEvent.class, new SimpleEvent());
+
+    assertEquals(List.of("marker"), log);
+  }
+
+  @Test
+  public void testSuperclassObserversRunBeforeInterfaceObservers() {
+    List<String> log = new ArrayList<>();
+    Object owner = new Object();
+
+    registry.subscribe(Marker.class, owner, e -> e instanceof Marker, e -> log.add("marker"));
+    registry.subscribe(SimpleEvent.class, owner, e -> log.add("simple"));
+    registry.subscribe(MarkedEvent.class, owner, e -> log.add("marked"));
+    registry.fire(MarkedEvent.class, new MarkedEvent());
+
+    assertEquals(List.of("marked", "simple", "marker"), log);
+  }
+
+  @Test
+  public void testUnsubscribeRemovesPredicateSubscription() {
+    List<String> log = new ArrayList<>();
+    Object owner = new Object();
+
+    registry.subscribe(Marker.class, owner, e -> e instanceof Marker, e -> log.add("marker"));
+    registry.unsubscribe(Marker.class, owner);
+    registry.fire(MarkedEvent.class, new MarkedEvent());
+
+    assertTrue(log.isEmpty());
+  }
+
+  @Test
+  public void testObserversAreNotifiedByAscendingPriority() {
+    List<String> log = new ArrayList<>();
+    Object owner = new Object();
+    Annotation[] none = new Annotation[0];
+
+    registry.subscribe(ChildEvent.class, owner, null, none, 3000, e -> log.add("child:3000"));
+    registry.subscribe(SimpleEvent.class, owner, null, none, 10, e -> log.add("simple:10"));
+    registry.subscribe(ChildEvent.class, owner, e -> log.add("child:default"));
+    registry.subscribe(Marker.class, owner, e -> e instanceof Marker, none, 1,
+        e -> log.add("marker:1"));
+    registry.fire(SimpleEvent.class, new MarkedChildEvent());
+
+    assertEquals(List.of("marker:1", "simple:10", "child:default", "child:3000"), log);
+  }
+
+  @Test
+  public void testEqualPrioritiesKeepTypeOrder() {
+    List<String> log = new ArrayList<>();
+    Object owner = new Object();
+    Annotation[] none = new Annotation[0];
+
+    registry.subscribe(SimpleEvent.class, owner, null, none, 5, e -> log.add("simple"));
+    registry.subscribe(ChildEvent.class, owner, null, none, 5, e -> log.add("child"));
+    registry.fire(ChildEvent.class, new ChildEvent());
+
+    assertEquals(List.of("child", "simple"), log);
+  }
+
+  static class MarkedChildEvent extends ChildEvent implements Marker {
+  }
+
+  @Test
+  public void testObserverQualifierIsRenderedOnce() {
+    List<String> log = new ArrayList<>();
+    CountingTag observed = new CountingTag();
+    registry.subscribe(SimpleEvent.class, new Object(), null, new Annotation[] {observed},
+        e -> log.add("tagged"));
+
+    registry.fire(SimpleEvent.class, new SimpleEvent(), new Annotation[] {new CountingTag()});
+    int rendered = observed.renders;
+    registry.fire(SimpleEvent.class, new SimpleEvent(), new Annotation[] {new CountingTag()});
+    registry.fire(SimpleEvent.class, new SimpleEvent());
+
+    assertEquals(2, log.size());
+    assertEquals(rendered, observed.renders);
+  }
+
+  @interface Tag {
+  }
+
+  /** A qualifier that counts how often it is turned into a key. */
+  private static class CountingTag implements Tag {
+
+    private int renders;
+
+    @Override
+    public Class<? extends Annotation> annotationType() {
+      renders++;
+      return Tag.class;
+    }
+  }
+
+  interface Marker {
+  }
+
+  static class MarkedEvent extends SimpleEvent implements Marker {
   }
 
   private static class EqualOwner {

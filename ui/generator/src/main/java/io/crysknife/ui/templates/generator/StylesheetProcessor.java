@@ -16,16 +16,12 @@ package io.crysknife.ui.templates.generator;
 
 import java.io.IOException;
 import java.net.URL;
-import java.nio.charset.Charset;
-import java.util.Arrays;
-import java.util.List;
+import java.util.Locale;
 
 import javax.lang.model.element.TypeElement;
 
 import com.google.auto.common.MoreElements;
 import com.google.common.base.Strings;
-import com.inet.lib.less.Less;
-import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.api.ClassMetaInfo;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.ui.common.client.injectors.StyleInjector;
@@ -36,43 +32,83 @@ import org.jboss.gwt.elemento.processor.context.TemplateContext;
 
 public class StylesheetProcessor {
 
+    private static final String LESS = ".less";
+
+    private static final String LESS_UNSUPPORTED = "LESS stylesheets are no longer supported "
+            + "(found %s); convert it to plain CSS and reference the .css file instead";
+
+    private static final String GSS = ".gss";
+
+    private static final String GSS_UNSUPPORTED = "GSS stylesheets are no longer supported "
+            + "(found %s); it was only ever served as plain CSS, so rename it to .css and replace "
+            + "any Closure Stylesheets syntax with standard CSS";
+
+    /** {@code @import} outside comments; browsers drop it from adopted (constructed) stylesheets. */
+    private static final java.util.regex.Pattern IMPORT =
+            java.util.regex.Pattern.compile("@import\\b", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern COMMENT =
+            java.util.regex.Pattern.compile("/\\*.*?\\*/", java.util.regex.Pattern.DOTALL);
+
+    private static final String IMPORT_UNSUPPORTED = "@import is not supported in template "
+            + "stylesheets (found in %s): template CSS is installed as an adopted stylesheet, where "
+            + "browsers ignore @import; inline the imported CSS or load it with a <link> element";
+
     private final IOCContext iocContext;
     private final TemplatedGeneratorUtils templatedGeneratorUtils;
+    private final TemplateMessages messages;
 
-    StylesheetProcessor(IOCContext iocContext, TemplatedGeneratorUtils templatedGeneratorUtils) {
+    StylesheetProcessor(IOCContext iocContext, TemplatedGeneratorUtils templatedGeneratorUtils,
+                        TemplateMessages messages) {
         this.iocContext = iocContext;
         this.templatedGeneratorUtils = templatedGeneratorUtils;
+        this.messages = messages;
     }
 
     StyleSheet resolveStylesheet(TypeElement type, Templated templated) {
         if (Strings.emptyToNull(templated.stylesheet()) == null) {
-            List<String> postfixes = Arrays.asList(".css", ".gss", ".less");
-            for (String postfix : postfixes) {
-                String beanName = type.getSimpleName().toString() + postfix;
-                URL file = iocContext.getGenerationContext().getResourceOracle()
-                        .findResource(MoreElements.getPackage(type), beanName);
-                if (file != null) {
-                    return new StyleSheet(type.getSimpleName() + postfix, file);
-                }
+            String beanName = type.getSimpleName() + ".css";
+            URL file = findResource(type, beanName);
+            if (file != null) {
+                return new StyleSheet(beanName, file);
+            }
+            String legacy = type.getSimpleName() + GSS;
+            if (findResource(type, legacy) != null) {
+                throw messages.abort(type, GSS_UNSUPPORTED, legacy);
+            }
+            legacy = type.getSimpleName() + LESS;
+            if (findResource(type, legacy) != null) {
+                throw messages.abort(type, LESS_UNSUPPORTED, legacy);
             }
         } else {
+            if (templated.stylesheet().toLowerCase(Locale.ROOT).endsWith(LESS)) {
+                throw messages.abort(type, LESS_UNSUPPORTED, templated.stylesheet());
+            }
+            if (templated.stylesheet().toLowerCase(Locale.ROOT).endsWith(GSS)) {
+                throw messages.abort(type, GSS_UNSUPPORTED, templated.stylesheet());
+            }
             try {
-                URL url = iocContext.getGenerationContext().getResourceOracle()
-                        .findResource(MoreElements.getPackage(type), templated.stylesheet());
+                URL url = findResource(type, templated.stylesheet());
                 if (url != null) {
                     return new StyleSheet(templated.stylesheet(), url);
                 }
             } catch (IllegalArgumentException e1) {
                 // fall through to error
             }
-            throw new GenerationException(
-                    String.format("Unable to find stylesheet defined at %s", type.getQualifiedName()));
+            throw messages.abort(type, "Cannot find stylesheet \"%s/%s\". Please make sure the "
+                            + "stylesheet exists.",
+                    MoreElements.getPackage(type).getQualifiedName().toString().replace('.', '/'),
+                    templated.stylesheet());
         }
 
         return null;
     }
 
-    void processStylesheet(ClassMetaInfo builder, TemplateContext templateContext,
+    private URL findResource(TypeElement type, String name) {
+        return iocContext.getGenerationContext().getResourceOracle()
+                .findResource(MoreElements.getPackage(type), name);
+    }
+
+    void processStylesheet(TypeElement type, ClassMetaInfo builder, TemplateContext templateContext,
                            TemplateDefinition templateDefinition) {
         if (templateContext.getStylesheet() == null) {
             return;
@@ -80,19 +116,17 @@ public class StylesheetProcessor {
         builder.addImport(StyleInjector.class);
 
         try {
-            String content = new String(
-                    templateContext.getStylesheet().getFile().openStream().readAllBytes(),
-                    Charset.defaultCharset());
-
-            if (templateContext.getStylesheet().isLess()) {
-                content = Less.compile(null, content, false);
+            String content =
+                    TemplatedGeneratorUtils.readUtf8(templateContext.getStylesheet().getFile());
+            if (IMPORT.matcher(COMMENT.matcher(content).replaceAll("")).find()) {
+                throw messages.abort(type, IMPORT_UNSUPPORTED,
+                        templateContext.getStylesheet().getStyle());
             }
 
-            templateDefinition.setCss(templatedGeneratorUtils.escape(content));
+            templateDefinition.setCss(TemplatedGeneratorUtils.javaStringExpression(content));
         } catch (IOException e) {
-            String kind = templateContext.getStylesheet().isLess() ? "Less" : "Css/Gss";
-            throw new GenerationException(
-                    "Unable to process " + kind + " " + templateContext.getStylesheet(), e);
+            throw messages.abort(type, "Unable to read stylesheet \"%s\": %s",
+                    templateContext.getStylesheet().getStyle(), e.getMessage());
         }
     }
 }

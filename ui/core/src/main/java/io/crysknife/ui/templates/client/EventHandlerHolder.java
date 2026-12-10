@@ -16,18 +16,19 @@ package io.crysknife.ui.templates.client;
 
 import java.util.Objects;
 
+import elemental2.dom.Element;
 import elemental2.dom.EventListener;
-import elemental2.dom.HTMLElement;
 
 
 public class EventHandlerHolder {
 
 
   final String eventType;
-  final HTMLElement element;
+  final Element element;
   final EventListener eventListener;
 
-  public EventHandlerHolder(String eventType, HTMLElement element, EventListener eventListener) {
+  /** {@code element} is any element (SVG and MathML included), not only an HTML element. */
+  public EventHandlerHolder(String eventType, Element element, EventListener eventListener) {
     this.eventType = eventType;
     this.element = element;
     this.eventListener = eventListener;

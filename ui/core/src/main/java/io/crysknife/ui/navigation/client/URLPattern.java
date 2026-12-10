@@ -18,6 +18,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map.Entry;
 
+import elemental2.core.Global;
 import elemental2.core.JsRegExp;
 import elemental2.core.RegExpResult;
 import io.crysknife.client.internal.collections.ImmutableMultimap;
@@ -125,18 +126,18 @@ public class URLPattern {
 
     Iterator<Entry<String, String>> itr = state.entries().iterator();
 
+    boolean first = true;
     while (itr.hasNext()) {
       Entry<String, String> pageStateField = itr.next();
       if (!paramList.contains(pageStateField.getKey())) {
-        // Encode the parts of the value that may interfere with parsing
+        if (!first) {
+          urlBuilder.append('&');
+        }
+        first = false;
         urlBuilder.append(URLPattern.encodeParsingCharacters(pageStateField.getKey()));
         urlBuilder.append('=');
         urlBuilder.append(URLPattern.encodeParsingCharacters(pageStateField.getValue()));
-
-        if (itr.hasNext())
-          urlBuilder.append('&');
       }
-
     }
     return urlBuilder.toString();
   }
@@ -147,30 +148,33 @@ public class URLPattern {
   }
 
   /**
-   * Replaces the characters used for parsing with their encoded equivalents. The characters "?",
-   * "/", "&" and "=" are used in URLPattern and URLPatternMatcher to parse the given URL. Hence any
-   * occurrences of these characters in the actual page state values are 'escaped' so that it
-   * doesn't interfere with our URL parsing.
+   * Percent-encodes a state key or value the way {@code encodeURIComponent} does: the characters
+   * used for parsing ("?", "/", "&amp;", "=", "%") as well as spaces and non-ASCII characters. The
+   * browser keeps such a hash as it is, so the URL read back on {@code hashchange} is the one that
+   * was written.
    *
-   * @param plainValue The string that may contain any parsing characters.
+   * @param plainValue The string that may contain any characters.
    *
-   * @return The same value with the appropriate characters 'escaped'.
+   * @return The encoded value.
    */
   static String encodeParsingCharacters(String plainValue) {
-    return plainValue.replaceAll("%", "%25").replaceAll("\\?", "%3F").replaceAll("/", "%2F")
-        .replaceAll("&", "%26").replaceAll("=", "%3D");
+    return Global.encodeURIComponent(plainValue);
   }
 
   /**
-   * This method is the converse of {@link URLPattern#encodeParsingCharacters}. It 'un-escapes' all
-   * the parsing characters encoded by {@link URLPattern#encodeParsingCharacters}.
+   * This method is the converse of {@link URLPattern#encodeParsingCharacters}. It also decodes a
+   * URL typed by the user, which the browser percent-encodes. A malformed escape sequence is kept
+   * as it is.
    *
-   * @param escapedValue The string where the characters "?", "/", "&" and "=" have been encoded.
+   * @param escapedValue The percent-encoded string.
    *
-   * @return The same string where all the encoded values are replaced by the actual characters.
+   * @return The decoded string.
    */
   static String decodeParsingCharacters(String escapedValue) {
-    return escapedValue.replaceAll("%3F", "?").replaceAll("%2F", "/").replaceAll("%26", "&")
-        .replaceAll("%3D", "=").replace("%25", "%");
+    try {
+      return Global.decodeURIComponent(escapedValue);
+    } catch (Throwable e) {
+      return escapedValue;
+    }
   }
 }
