@@ -1,5 +1,5 @@
 /*
- * Copyright © 2025 Treblereel
+ * Copyright © 2026 Treblereel
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License. You may obtain a copy of the License at
@@ -13,34 +13,31 @@
  */
 package io.crysknife.samples.multi.client.service;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import jakarta.inject.Singleton;
 
 import io.crysknife.samples.multi.shared.model.Todo;
-import io.crysknife.samples.multi.shared.service.TodoService;
+import org.treblereel.gwt.rest.client.RestConfig;
+import org.treblereel.gwt.rest.client.RestPromise;
 
+/** The todos on the server. Crysknife injects the single instance wherever it is needed. */
 @Singleton
-public class TodoServiceImpl implements TodoService {
+public class TodoService {
 
-  private final List<Todo> todos = new ArrayList<>();
+  private final TodoClient client = new TodoClient_RestCaller(RestConfig.builder().build());
 
-  @Override
-  public void addTodo(String title) {
-    todos.add(new Todo(title));
+  public RestPromise<List<Todo>> getTodos() {
+    return client.list();
   }
 
-  @Override
-  public List<Todo> getTodos() {
-    return todos;
+  public RestPromise<Todo> addTodo(String title) {
+    return client.create(new Todo(title));
   }
 
-  @Override
-  public void toggleTodo(int index) {
-    if (index >= 0 && index < todos.size()) {
-      Todo todo = todos.get(index);
-      todo.setCompleted(!todo.isCompleted());
-    }
+  public RestPromise<Todo> toggleTodo(Todo todo) {
+    Todo toggled = new Todo(todo.getTitle());
+    toggled.setCompleted(!todo.isCompleted());
+    return client.update(todo.getId(), toggled);
   }
 }

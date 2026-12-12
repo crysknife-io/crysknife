@@ -1,5 +1,5 @@
 /*
- * Copyright © 2025 Treblereel
+ * Copyright © 2026 Treblereel
  *
  * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License. You may obtain a copy of the License at
@@ -11,17 +11,18 @@
  * or implied. See the License for the specific language governing permissions and limitations under
  * the License.
  */
-package io.crysknife.samples.multi.shared.service;
+package io.crysknife.samples.multi.shared.api;
 
-import java.util.List;
+/** Paths of the REST API, used by the server's resource and by the browser's client. */
+public final class TodoApi {
 
-import io.crysknife.samples.multi.shared.model.Todo;
+  public static final String TODOS = "/api/todos";
+  public static final String BY_ID = "/{id}";
 
-public interface TodoService {
+  private TodoApi() {}
 
-  void addTodo(String title);
-
-  List<Todo> getTodos();
-
-  void toggleTodo(int index);
+  /** Returns what is wrong with the title, or {@code null} if it is valid. */
+  public static String checkTitle(String title) {
+    return title == null || title.trim().isEmpty() ? "Enter a title" : null;
+  }
 }
