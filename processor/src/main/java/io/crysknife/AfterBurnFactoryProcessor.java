@@ -24,7 +24,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.Dependent;
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.RoundEnvironment;
-import javax.annotation.processing.SupportedSourceVersion;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.TypeElement;
 
@@ -41,13 +40,17 @@ import io.crysknife.task.FactoryGeneratorTask;
 import io.crysknife.task.IOCProviderTask;
 import io.crysknife.task.TaskGroup;
 
-@SupportedSourceVersion(SourceVersion.RELEASE_11)
 public class AfterBurnFactoryProcessor extends AbstractProcessor {
 
   private static final TreeLogger logger = new PrintWriterTreeLogger();
   private final Set<Class<? extends Annotation>> annotations = Set.of(AfterBurnFactoryStep.class,
       ApplicationScoped.class, Dependent.class, Singleton.class, jakarta.inject.Singleton.class);
   private IOCContext iocContext;
+
+  @Override
+  public SourceVersion getSupportedSourceVersion() {
+    return SourceVersion.latestSupported();
+  }
 
   @Override
   public Set<String> getSupportedAnnotationTypes() {
