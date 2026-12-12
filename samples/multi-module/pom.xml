@@ -15,10 +15,32 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
+        <j2cl.plugin.version>0.24.4</j2cl.plugin.version>
+        <quarkus.version>3.37.0</quarkus.version>
     </properties>
 
+    <!-- The server packages the client's output, so the client has to be built before it. -->
     <modules>
         <module>shared</module>
         <module>client</module>
+        <module>server</module>
     </modules>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- Declared here so that j2cl:watch and quarkus:dev resolve from this directory. -->
+                <plugin>
+                    <groupId>org.treblereel.j2cl.plugin</groupId>
+                    <artifactId>j2cl-maven-plugin</artifactId>
+                    <version>${j2cl.plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>io.quarkus.platform</groupId>
+                    <artifactId>quarkus-maven-plugin</artifactId>
+                    <version>${quarkus.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
 </project>

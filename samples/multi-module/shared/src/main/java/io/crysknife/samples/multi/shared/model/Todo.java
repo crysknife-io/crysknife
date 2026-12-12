@@ -13,17 +13,32 @@
  */
 package io.crysknife.samples.multi.shared.model;
 
+/**
+ * A todo item: Jackson maps it on the server, a generated mapper in the browser.
+ *
+ * <p>
+ * The fields must not be private. The J2CL plugin gives the client's annotation processors the
+ * classes of this module without private members, and the mapper would silently leave those fields
+ * out.
+ */
 public class Todo {
 
-  private String title;
-  private boolean completed;
+  long id;
+  String title;
+  boolean completed;
 
-  public Todo() {
-  }
+  public Todo() {}
 
   public Todo(String title) {
     this.title = title;
-    this.completed = false;
+  }
+
+  public long getId() {
+    return id;
+  }
+
+  public void setId(long id) {
+    this.id = id;
   }
 
   public String getTitle() {

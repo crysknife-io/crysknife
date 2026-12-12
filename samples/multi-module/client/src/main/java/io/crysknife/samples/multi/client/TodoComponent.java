@@ -13,6 +13,9 @@
  */
 package io.crysknife.samples.multi.client;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -23,8 +26,9 @@ import elemental2.dom.HTMLDivElement;
 import elemental2.dom.HTMLInputElement;
 import elemental2.dom.MouseEvent;
 import io.crysknife.client.IsElement;
+import io.crysknife.samples.multi.client.service.TodoService;
+import io.crysknife.samples.multi.shared.api.TodoApi;
 import io.crysknife.samples.multi.shared.model.Todo;
-import io.crysknife.samples.multi.shared.service.TodoService;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.client.annotation.EventHandler;
 import io.crysknife.ui.templates.client.annotation.ForEvent;
@@ -51,40 +55,58 @@ public class TodoComponent implements IsElement<HTMLDivElement> {
   private HTMLDivElement todoList;
 
   @Inject
+  @DataField
+  private HTMLDivElement message;
+
+  @Inject
   private TodoService todoService;
+
+  private final List<Todo> todos = new ArrayList<>();
 
   @PostConstruct
   public void init() {
     todoInput.placeholder = "What needs to be done?";
+    todoService.getTodos().then(loaded -> {
+      todos.addAll(loaded);
+      renderList();
+    }).catchError(this::fail);
   }
 
   @EventHandler("addBtn")
   private void onAdd(@ForEvent("click") MouseEvent event) {
-    String title = todoInput.value;
-    if (title != null && !title.isEmpty()) {
-      todoService.addTodo(title);
+    String error = TodoApi.checkTitle(todoInput.value);
+    message.textContent = error == null ? "" : error;
+    if (error != null) {
+      return;
+    }
+    todoService.addTodo(todoInput.value).then(created -> {
+      todos.add(created);
       todoInput.value = "";
       renderList();
-    }
+    }).catchError(this::fail);
   }
 
   private void renderList() {
     while (todoList.firstChild != null) {
       todoList.removeChild(todoList.firstChild);
     }
-    int index = 0;
-    for (Todo todo : todoService.getTodos()) {
+    for (int i = 0; i < todos.size(); i++) {
+      Todo todo = todos.get(i);
+      int index = i;
       HTMLDivElement item = (HTMLDivElement) DomGlobal.document.createElement("div");
       item.textContent = todo.toString();
       item.className = todo.isCompleted() ? "todo-item todo-done" : "todo-item";
-      int idx = index;
-      item.addEventListener("click", e -> {
-        todoService.toggleTodo(idx);
+      item.addEventListener("click", e -> todoService.toggleTodo(todo).then(updated -> {
+        todos.set(index, updated);
+        message.textContent = "";
         renderList();
-      });
+      }).catchError(this::fail));
       todoList.appendChild(item);
-      index++;
     }
+  }
+
+  private void fail(Throwable error) {
+    message.textContent = "Request failed: " + error.getMessage();
   }
 
   @Override

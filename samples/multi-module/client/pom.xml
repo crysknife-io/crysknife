@@ -19,6 +19,8 @@
         <crysknife.version>9999-SNAPSHOT</crysknife.version>
         <j2cl.platform.version>20261107-1</j2cl.platform.version>
         <j2cl.processors.version>0.12</j2cl.processors.version>
+        <rest.client.version>0.2</rest.client.version>
+        <json.mapper.version>0.13</json.mapper.version>
     </properties>
 
     <dependencyManagement>
@@ -58,6 +60,18 @@
             <groupId>org.treblereel.j2cl.processors</groupId>
             <artifactId>annotations</artifactId>
             <version>${j2cl.processors.version}</version>
+        </dependency>
+        <!-- REST client generated from a JAX-RS interface -->
+        <dependency>
+            <groupId>org.treblereel.gwt.jakarta.rest</groupId>
+            <artifactId>api</artifactId>
+            <version>${rest.client.version}</version>
+        </dependency>
+        <!-- JSON mappers for the classes the REST client sends and receives -->
+        <dependency>
+            <groupId>org.treblereel.gwt.json.mapper</groupId>
+            <artifactId>common</artifactId>
+            <version>${json.mapper.version}</version>
         </dependency>
         <dependency>
             <groupId>org.treblereel.j2cl</groupId>
@@ -129,6 +143,16 @@
                             <artifactId>processors</artifactId>
                             <version>${j2cl.processors.version}</version>
                         </path>
+                        <path>
+                            <groupId>org.treblereel.gwt.jakarta.rest</groupId>
+                            <artifactId>processor</artifactId>
+                            <version>${rest.client.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.treblereel.gwt.json.mapper</groupId>
+                            <artifactId>processor</artifactId>
+                            <version>${json.mapper.version}</version>
+                        </path>
                     </annotationProcessorPaths>
                 </configuration>
             </plugin>
@@ -143,7 +167,6 @@
             <plugin>
                 <groupId>org.treblereel.j2cl.plugin</groupId>
                 <artifactId>j2cl-maven-plugin</artifactId>
-                <version>0.24.3</version>
                 <executions>
                     <execution>
                         <id>build-js</id>
@@ -164,9 +187,10 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <webappDirectory>${project.build.directory}/gwt/launcherDir/${project.artifactId}/</webappDirectory>
+                    <!-- The server packages this directory; in quarkus:dev it serves it as j2cl:watch rebuilds it. -->
+                    <webappDirectory>${project.build.directory}/webapp</webappDirectory>
+                    <initialScriptFilename>${project.artifactId}.js</initialScriptFilename>
                     <compilationLevel>ADVANCED</compilationLevel>
-                    <annotationProcessorMode>IGNORE_MAVEN</annotationProcessorMode>
                 </configuration>
             </plugin>
         </plugins>

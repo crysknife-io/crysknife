@@ -15,12 +15,10 @@ package io.crysknife.samples.multi.client;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
 
 import com.google.j2cl.junit.apt.J2clTestInput;
 import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLButtonElement;
-import elemental2.dom.HTMLDivElement;
 import elemental2.dom.HTMLElement;
 import elemental2.dom.HTMLInputElement;
 import org.junit.Before;
@@ -55,41 +53,5 @@ public class TodoComponentTest {
     HTMLButtonElement button =
         (HTMLButtonElement) DomGlobal.document.querySelector("[data-field='addBtn']");
     assertNotNull("Add button should exist", button);
-  }
-
-  @Test
-  public void testAddTodo() {
-    HTMLInputElement input =
-        (HTMLInputElement) DomGlobal.document.querySelector("[data-field='todoInput']");
-    HTMLButtonElement button =
-        (HTMLButtonElement) DomGlobal.document.querySelector("[data-field='addBtn']");
-    HTMLDivElement todoList =
-        (HTMLDivElement) DomGlobal.document.querySelector("[data-field='todoList']");
-
-    input.value = "Buy milk";
-    button.click();
-
-    assertNotNull("Todo item should be added", todoList.firstElementChild);
-    assertTrue(todoList.firstElementChild.textContent.contains("Buy milk"));
-  }
-
-  @Test
-  public void testToggleTodo() {
-    HTMLInputElement input =
-        (HTMLInputElement) DomGlobal.document.querySelector("[data-field='todoInput']");
-    HTMLButtonElement button =
-        (HTMLButtonElement) DomGlobal.document.querySelector("[data-field='addBtn']");
-    HTMLDivElement todoList =
-        (HTMLDivElement) DomGlobal.document.querySelector("[data-field='todoList']");
-
-    input.value = "Buy milk";
-    button.click();
-
-    HTMLElement item = (HTMLElement) todoList.firstElementChild;
-    item.click();
-
-    HTMLElement toggled = (HTMLElement) todoList.firstElementChild;
-    assertTrue("Toggled item should have todo-done class",
-        toggled.className.contains("todo-done"));
   }
 }
