@@ -18,7 +18,6 @@ import java.util.Set;
 
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.RoundEnvironment;
-import javax.annotation.processing.SupportedSourceVersion;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.TypeElement;
 
@@ -33,12 +32,16 @@ import io.crysknife.task.RunContextTask;
 import io.crysknife.task.TaskGroup;
 
 
-@SupportedSourceVersion(SourceVersion.RELEASE_11)
 public class BeanManagerGeneratorProcessor extends AbstractProcessor {
 
   private IOCContext iocContext;
 
   private static final TreeLogger logger = new PrintWriterTreeLogger();
+
+  @Override
+  public SourceVersion getSupportedSourceVersion() {
+    return SourceVersion.latestSupported();
+  }
 
   @Override
   public Set<String> getSupportedAnnotationTypes() {
