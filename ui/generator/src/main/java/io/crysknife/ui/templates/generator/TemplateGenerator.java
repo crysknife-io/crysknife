@@ -95,6 +95,9 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
     @Override
     public void register() {
         iocContext.register(Templated.class, WiringElementType.CLASS_DECORATOR, this);
+        // an event handler may be private, one of a superclass too
+        iocContext.registerAnnotationOfPrivateMethods(
+                io.crysknife.ui.templates.client.annotation.EventHandler.class);
     }
 
     @Override

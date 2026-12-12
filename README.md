@@ -810,6 +810,10 @@ An observer method is called on bean instances that already exist. A `@Dependent
 
 The lifecycle of a bean includes its instantiation, initialization, use, and destruction.
 
+Methods that Crysknife calls for you (`@PostConstruct`, `@PreDestroy`, observer methods, `@EventHandler` methods and the lifecycle methods of a page) may be private. There is one exception. When the annotation processors run under Turbine, which is the default of the J2CL Maven plugin (`annotationProcessorMode` `MAVEN`), the processor is given the classes of jar dependencies without their private methods. A private method of this kind that is declared in a class from a jar, in the bean itself or in one of its superclasses, cannot be called, and the build fails with an error that names the method. Make the method package-private or `protected`, or run the processors with javac (`annotationProcessorMode` `IGNORE_MAVEN`).
+
+For a class from another module of the same build Crysknife cannot detect this: under Turbine such a private method is skipped without an error, so do not make these methods private there.
+
 ### 2.8.1 @PostConstruct
 
 @PostConstruct is an annotation in Java used to mark a method for post-construction callback. The method annotated with @PostConstruct is called by the container once the bean has been constructed and dependency injection has been performed, but before the bean is made available for use. This allows the bean to perform any necessary initialization before it is used. The method annotated with @PostConstruct must return void, and take no parameters.

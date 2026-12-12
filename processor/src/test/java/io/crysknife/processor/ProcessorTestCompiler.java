@@ -52,8 +52,34 @@ final class ProcessorTestCompiler {
         new io.crysknife.AfterBurnFactoryProcessor(), new io.crysknife.BeanManagerGeneratorProcessor()));
   }
 
+  /**
+   * Compiles the headers first and puts them on the class path before the classes of the same
+   * name, so that the compiler's model of those classes differs from what the class path scan
+   * finds, as it does under Turbine. The keys of the headers are paths, e.g. {@code a/b/Base}.
+   */
+  static Result compileWithHeaders(Map<String, String> sources, Map<String, String> headers)
+      throws IOException {
+    Path dir = Files.createTempDirectory("crysknife-processor-test-headers");
+    JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+    List<JavaFileObject> units = headers.entrySet().stream()
+        .map(e -> new Source(e.getKey() + ".java", e.getValue())).collect(Collectors.toList());
+    List<String> options = Arrays.asList("-proc:none", "-d", dir.toString(), "-classpath",
+        System.getProperty("java.class.path"));
+    if (!compiler.getTask(null, null, null, options, null, units).call()) {
+      throw new IllegalStateException("The headers do not compile: " + headers.keySet());
+    }
+    return compile(sources, List.of(new ApplicationProcessor()),
+        dir + java.io.File.pathSeparator + System.getProperty("java.class.path"));
+  }
+
   private static Result compile(Map<String, String> sources,
       List<? extends javax.annotation.processing.Processor> processors) throws IOException {
+    return compile(sources, processors, System.getProperty("java.class.path"));
+  }
+
+  private static Result compile(Map<String, String> sources,
+      List<? extends javax.annotation.processing.Processor> processors, String classpath)
+      throws IOException {
     JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
     DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
     Path out = Files.createTempDirectory("crysknife-processor-test");
@@ -63,7 +89,7 @@ final class ProcessorTestCompiler {
             e.getValue()))
         .collect(Collectors.toList());
     List<String> options = new ArrayList<>(Arrays.asList("-proc:only", "-s", out.toString(), "-d",
-        out.toString(), "-classpath", System.getProperty("java.class.path")));
+        out.toString(), "-classpath", classpath));
 
     JavaCompiler.CompilationTask task =
         compiler.getTask(null, null, diagnostics, options, null, units);
