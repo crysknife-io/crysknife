@@ -41,6 +41,17 @@ public class NavigationGenerator extends ManagedBeanGenerator {
     public void register() {
         iocContext.register(ApplicationScoped.class, NavigationGraph.class, WiringElementType.BEAN,
                 this);
+        // the lifecycle methods of a page may be private
+        iocContext.registerAnnotationOfPrivateMethods(
+                io.crysknife.ui.navigation.client.annotation.PageShowing.class);
+        iocContext.registerAnnotationOfPrivateMethods(
+                io.crysknife.ui.navigation.client.annotation.PageShown.class);
+        iocContext.registerAnnotationOfPrivateMethods(
+                io.crysknife.ui.navigation.client.annotation.PageUpdate.class);
+        iocContext.registerAnnotationOfPrivateMethods(
+                io.crysknife.ui.navigation.client.annotation.PageHiding.class);
+        iocContext.registerAnnotationOfPrivateMethods(
+                io.crysknife.ui.navigation.client.annotation.PageHidden.class);
     }
 
     @Override

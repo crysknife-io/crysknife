@@ -14,8 +14,10 @@
 
 package io.crysknife.generator.context;
 
+import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +26,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.event.Observes;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
@@ -73,6 +78,10 @@ public class IOCContext {
     private final Map<String, Set<VariableElement>> fieldsByAnnotation = new HashMap<>();
 
     private final Map<String, Set<VariableElement>> parametersByAnnotation = new HashMap<>();
+
+    private final Set<String> annotationsOfPrivateMethods =
+            new HashSet<>(Set.of(PostConstruct.class.getCanonicalName(),
+                    PreDestroy.class.getCanonicalName(), Observes.class.getCanonicalName()));
 
     private final BeanDefinitionFactory beanDefinitionFactory;
 
@@ -195,6 +204,20 @@ public class IOCContext {
         Elements elements = generationContext.getElements();
         return (Set<Element>) generationContext.getRoundEnvironment()
                 .getElementsAnnotatedWith(elements.getTypeElement(annotation));
+    }
+
+    /**
+     * Declares that the generated code calls private methods that carry the annotation, on the
+     * method or on one of its parameters. Such a method of a bean or of its superclass that the
+     * class path scan finds and the compiler's model lacks is reported as an error, see
+     * {@link io.crysknife.task.HiddenPrivateMethodCheckTask}.
+     */
+    public void registerAnnotationOfPrivateMethods(Class<? extends Annotation> annotation) {
+        annotationsOfPrivateMethods.add(annotation.getCanonicalName());
+    }
+
+    public Set<String> getAnnotationsOfPrivateMethods() {
+        return annotationsOfPrivateMethods;
     }
 
     public Set<ExecutableElement> getMethodsByAnnotation(String annotation) {
