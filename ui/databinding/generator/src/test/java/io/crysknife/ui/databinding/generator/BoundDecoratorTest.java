@@ -113,4 +113,47 @@ public class BoundDecoratorTest {
     assertFalse(result.toString(), result.success);
     assertTrue(result.toString(), result.hasError("binder, other"));
   }
+
+  /** A private setter cannot be overridden by the proxy, so the model is rejected. */
+  @Test
+  public void testPrivateSetterOfBindableIsReported() {
+    String message =
+        "@Bindable class has private setter which cannot be overridden: test.q.Model.setAge";
+    DataBindingTestCompiler.Result result = process(
+        model("  private int age;\n"
+            + "  public int getAge() { return age; }\n"
+            + "  private void setAge(int age) { this.age = age; }\n"),
+        form("  @Inject DataBinder<Model> binder;\n"
+            + "  @Inject @Bound HTMLInputElement name;\n"));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), (result.failure + result.errors).contains(message));
+  }
+
+  /** A private setter of a superclass is not inherited, but is a setter of the model as well. */
+  @Test
+  public void testPrivateSetterOfBindableSuperclassIsReported() {
+    DataBindingTestCompiler.Result result = DataBindingTestCompiler.process(Map.of("App", APP,
+        "Base", "package test.q;\npublic class Base {\n"
+            + "  private int age;\n"
+            + "  public int getAge() { return age; }\n"
+            + "  private void setAge(int age) { this.age = age; }\n}\n",
+        "Model", model("").replace("public class Model", "public class Model extends Base"),
+        "Form", form("  @Inject DataBinder<Model> binder;\n"
+            + "  @Inject @Bound HTMLInputElement name;\n")));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), (result.failure + result.errors).contains(
+        "@Bindable class has private setter which cannot be overridden: test.q.Base.setAge"));
+  }
+
+  /** Static and private methods that are no setters do not matter to the proxy. */
+  @Test
+  public void testPrivateHelperOfBindableIsAccepted() {
+    DataBindingTestCompiler.Result result = process(
+        model("  private void reset() { name = null; }\n"
+            + "  private static void setDefaults(Model model) {}\n"
+            + "  private void set(String value) {}\n"),
+        form("  @Inject DataBinder<Model> binder;\n"
+            + "  @Inject @Bound HTMLInputElement name;\n"));
+    assertTrue(result.toString(), result.success);
+  }
 }

@@ -39,10 +39,12 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
+import javax.tools.Diagnostic;
 
 import com.google.auto.common.MoreTypes;
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.InterceptorInfo;
+import io.crysknife.exception.GenerationException;
 import io.crysknife.exception.UnableToCompleteException;
 import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.api.WiringElementType;
@@ -159,6 +161,10 @@ public class InterceptorBindingProcessorTask implements Task {
   private ExecutableElement findAroundInvokeMethod(TypeElement type) {
     for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
       if (method.getAnnotation(AroundInvoke.class) != null) {
+        if (method.getModifiers().contains(Modifier.PRIVATE)) {
+          // the chain calls it from the factories of the intercepted beans
+          throw error(method, "@AroundInvoke method must not be private");
+        }
         return method;
       }
     }
@@ -212,6 +218,7 @@ public class InterceptorBindingProcessorTask implements Task {
           ElementFilter.methodsIn(typeElement.getEnclosedElements());
       for (ExecutableElement method : methods) {
         if (!isInterceptableMethod(method)) {
+          checkNoBindingOfItsOwn(method, bindingAnnotations);
           continue;
         }
 
@@ -247,6 +254,32 @@ public class InterceptorBindingProcessorTask implements Task {
         .map(am -> am.getAnnotationType().toString())
         .filter(bindingAnnotations::contains)
         .collect(Collectors.toSet());
+  }
+
+  /**
+   * A binding of the bean class skips the methods that cannot be intercepted. A binding on such a
+   * method itself would never take effect, which is reported.
+   */
+  private void checkNoBindingOfItsOwn(ExecutableElement method, Set<String> bindingAnnotations) {
+    Set<String> bindings = getBindingAnnotations(method, bindingAnnotations);
+    if (bindings.isEmpty()) {
+      return;
+    }
+    for (Modifier modifier : List.of(Modifier.PRIVATE, Modifier.STATIC, Modifier.FINAL)) {
+      if (method.getModifiers().contains(modifier)) {
+        String binding = bindings.iterator().next();
+        throw error(method, "Method with the interceptor binding @"
+            + binding.substring(binding.lastIndexOf('.') + 1) + " must not be " + modifier);
+      }
+    }
+  }
+
+  /** Reports the error at the method to the compiler and returns the exception that aborts. */
+  private GenerationException error(ExecutableElement method, String message) {
+    iocContext.getGenerationContext().getProcessingEnvironment().getMessager()
+        .printMessage(Diagnostic.Kind.ERROR, message, method);
+    return new GenerationException(
+        "Error at " + method.getEnclosingElement() + "." + method.getSimpleName() + " : " + message);
   }
 
   private boolean isInterceptableMethod(ExecutableElement method) {

@@ -25,6 +25,7 @@ import jakarta.websocket.OnError;
 import jakarta.websocket.OnMessage;
 import jakarta.websocket.OnOpen;
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
@@ -90,6 +91,8 @@ public class WebSocketEndpointGenerator extends IOCGenerator<BeanDefinition> {
         ExecutableElement onBinaryMessageMethod = null;
         ExecutableElement onCloseMethod = null;
         ExecutableElement onErrorMethod = null;
+
+        checkNoPrivateCallbacks(typeElement);
 
         for (ExecutableElement method :
                 ElementFilter.methodsIn(elements.getAllMembers(typeElement))) {
@@ -255,6 +258,33 @@ public class WebSocketEndpointGenerator extends IOCGenerator<BeanDefinition> {
                         + ") delegate), config)");
 
         return generationUtils.wrapCallInstanceImpl(newConnector).toString();
+    }
+
+    /**
+     * The generated endpoint calls the callbacks of its delegate directly. A private one of a
+     * superclass is not even a member of the endpoint, and would be left out without a word.
+     */
+    private void checkNoPrivateCallbacks(TypeElement endpoint) {
+        List<Class<? extends java.lang.annotation.Annotation>> callbacks =
+                List.of(OnOpen.class, OnMessage.class, OnClose.class, OnError.class);
+        TypeElement type = endpoint;
+        while (type != null && !type.getQualifiedName().contentEquals("java.lang.Object")) {
+            for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
+                if (!method.getModifiers().contains(Modifier.PRIVATE)) {
+                    continue;
+                }
+                for (Class<? extends java.lang.annotation.Annotation> callback : callbacks) {
+                    if (method.getAnnotation(callback) != null) {
+                        throw new GenerationException("@" + callback.getSimpleName() + " method "
+                                + method.getSimpleName() + " in " + type.getQualifiedName()
+                                + " must not be private");
+                    }
+                }
+            }
+            TypeMirror superclass = type.getSuperclass();
+            type = superclass.getKind() == TypeKind.DECLARED
+                    ? MoreTypes.asTypeElement(superclass) : null;
+        }
     }
 
     private void validateOnOpen(ExecutableElement method) {

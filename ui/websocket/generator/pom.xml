@@ -58,6 +58,16 @@
       <groupId>org.treblereel.gwt.jakarta.websocket</groupId>
       <artifactId>common</artifactId>
     </dependency>
+    <dependency>
+      <groupId>io.crysknife</groupId>
+      <artifactId>crysknife-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>

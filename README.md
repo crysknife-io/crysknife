@@ -1,5 +1,5 @@
 [![GitHub license](https://img.shields.io/github/license/crysknife-io/crysknife)](https://github.com/crysknife-io/crysknife/blob/main/LICENSE)
-![Sonatype Nexus (Releases)](https://img.shields.io/nexus/r/io.crysknife/crysknife-core?server=https%3A%2F%2Foss.sonatype.org&style=plastic)
+![Maven Central](https://img.shields.io/maven-central/v/io.crysknife/crysknife-core?style=plastic)
 [![Join the chat at https://gitter.im/vertispan/j2cl](https://img.shields.io/badge/GITTER-join%20chat-green.svg)](https://gitter.im/vertispan/j2cl?utm_source=badge)
 
 # Crysknife is a Jakarta CDI like framework for J2CL.
@@ -18,13 +18,16 @@
     - [2.1. What is CDI?](#21-what-is-cdi)
     - [2.2. What is a Bean?](#22-what-is-a-bean)
     - [2.3. Scopes](#23-scopes)
-    - [2.4. Injection Points](#24-injection_points)
+    - [2.4. Injection Points](#24-injection-points)
+      - [2.4.1 Parameterized types](#241-parameterized-types)
+      - [2.4.2 Circular dependencies](#242-circular-dependencies)
     - [2.5 Qualifiers](#25-qualifiers)
       - [2.5.1 @Qualifier](#251-qualifier)
       - [2.5.2 @Named](#252-named)
       - [2.5.3 @Typed](#253-typed)
       - [2.5.4 @Alternative](#254-alternative)
       - [2.5.5 @Default](#255-default)
+      - [2.5.6 @Specializes](#256-specializes)
     - [2.6. Producers](#26-producers)
     - [2.7. Events](#27-events)
     - [2.8 Lifecycle](#28-lifecycle)
@@ -34,13 +37,15 @@
     - [2.9 Interceptors](#29-interceptors)
       - [2.9.1 @InterceptorBinding](#291-interceptorbinding)
       - [2.9.2 @AroundInvoke](#292-aroundinvoke)
-      - [2.9.3 Limitations](#293-limitations)
+      - [2.9.3 Interceptor ordering](#293-interceptor-ordering)
+      - [2.9.4 Limitations](#294-limitations)
     - [2.10 Decorators](#210-decorators)
       - [2.10.1 @Decorator + @Delegate](#2101-decorator--delegate)
       - [2.10.2 Decorator Chains](#2102-decorator-chains)
       - [2.10.3 Limitations](#2103-limitations)
     - [2.11 BeanManager](#211-beanmanager)
       - [2.11.1 ManagedInstance and Instance](#2111-managedinstance-and-instance)
+    - [2.12 Providers](#212-providers)
 - [3.0 UI Components](#30-ui-components)
 - [3.1. Basic templated bean](#31-basic-templated-bean)
 - [3.2. Custom template names](#32-custom-template-names)
@@ -52,6 +57,7 @@
     - [3.3.4.1. Annotate Elements in the template with @DataField](#3341-annotate-elements-in-the-template-with-datafield)
     - [3.3.4.2. Allowed DataField types](#3342-allowed-datafield-types)
     - [3.3.4.3. Event handlers](#3343-event-handlers)
+    - [3.3.4.4. Mutation observers: @OnAttach and @OnDetach](#3344-mutation-observers-onattach-and-ondetach)
   - [3.3.5. Content Security Policy and Trusted Types](#335-content-security-policy-and-trusted-types)
 - [3.4. Crysknife UI Navigation](#34-crysknife-ui-navigation)
   - [3.4.1. Declaring a Page](#341-declaring-a-page)
@@ -62,9 +68,10 @@
   - [3.4.6. Page State (URL Parameters)](#346-page-state-url-parameters)
   - [3.4.7. Page Security](#347-page-security)
     - [3.4.7.1. SecurityContext](#3471-securitycontext)
-    - [3.4.7.2. @RolesAllowed and @DenyAll](#3472-rolesallowed-and-denyall)
+    - [3.4.7.2. @RolesAllowed, @DenyAll and @PermitAll](#3472-rolesallowed-denyall-and-permitall)
     - [3.4.7.3. LoginPage and SecurityError Roles](#3473-loginpage-and-securityerror-roles)
     - [3.4.7.4. @IfRole — Element-Level Security](#3474-ifrole--element-level-security)
+  - [3.4.8. Navigation Filters](#348-navigation-filters)
 - [3.5. Internationalization (i18n)](#35-internationalization-i18n)
   - [3.5.1. Defining a Translation Bundle](#351-defining-a-translation-bundle)
   - [3.5.2. Providing Translations](#352-providing-translations)
@@ -236,13 +243,15 @@ How to compile and run your application and how to run development mode, please 
 
 CDI stands for Contexts and Dependency Injection. Dependency Injection is a design pattern that allows us to remove the hard-coded dependencies and make our application loosely coupled, extendable and maintainable. Crysknife doesn't support transactions. 
 
+Crysknife implements a subset of CDI. Not supported: `@Nonbinding`, `@Stereotype`, `@Disposes`, `@Vetoed`, `@ObservesAsync`, `@RequestScoped`/`@SessionScoped`/`@ConversationScoped` and custom scopes, `beans.xml`.
+
 tip: It's important to note that Crysknife provides lazy initialization of beans. It means that the bean is created only when it is needed.
 
 ## 2.2. What is a Bean?
 
 In CDI context, bean is a class that is managed by the container. It means that the container is responsible for creating, destroying and injecting beans. 
 
-tip: Crysknife uses annotation processing and classGraph to find all beans in the classpath. It means that you must annotate your beans with @ApplicationScoped/Singletone or @Dependent annotation to make them visible to the container.
+tip: Crysknife uses annotation processing and classGraph to find all beans in the classpath. Annotate your beans with @ApplicationScoped/@Singleton or @Dependent to make them managed by the container; what happens to a class without a scope is described in [2.3](#23-scopes).
 
 ## 2.3. Scopes
 
@@ -260,6 +269,22 @@ public class MyBean {
 ```
 Remember, CDI beans must be public, never final/abstract, and have a default constructor or a constructor annotated @Inject.
 
+`@Singleton` is `jakarta.inject.Singleton`; `jakarta.ejb.Singleton` is accepted too and means the same.
+
+A public, non-abstract class without a scope annotation can still be injected by its own type. It is not a managed bean: every injection point gets a new instance created with the public no-argument constructor, its `@Inject` fields are not injected, and `@PostConstruct`/`@PreDestroy` are not called.
+
+```java
+public class Helper { // no scope
+}
+
+@ApplicationScoped
+public class MyBean {
+
+    @Inject
+    private Helper helper; // new Helper()
+}
+```
+
 
 ## 2.4. Injection Points
 
@@ -271,9 +296,6 @@ Injection points are the points where the dependencies are injected. Crysknife s
 Here is a simple example of a bean with a field injection point and a constructor injection point:
 
 ```java
-
-import javax.swing.text.MutableAttributeSet;
-
 @ApplicationScoped
 public class MyBean {
 
@@ -281,7 +303,7 @@ public class MyBean {
     private MyDependentBean myDependentBean;
 
     @Inject
-    public MyBean(MutableAttributeSet attributeSet) {
+    public MyBean(MyOtherBean myOtherBean) {
         
     }
 
@@ -315,6 +337,8 @@ public class MyBean {
 As for other types, beans with a qualifier are not candidates for an unqualified injection point, `@Typed` restricts the candidates, a `@Specializes` bean replaces the bean it specializes, and a single `@Alternative` wins over other candidates. If no bean matches, or more than one does, the build fails with an "Unsatisfied dependency" or "Ambiguous dependency" error.
 
 ### 2.4.2 Circular dependencies
+
+**Note:** `@CircularDependency` is deprecated and should not be used in new code. A cycle between beans is a design problem: break it by moving the shared logic into a third bean, or by decoupling the two beans with an event. The annotation is described here for existing code that still relies on it.
 
 Two `@ApplicationScoped` or `@Singleton` beans that inject each other through their constructors are allowed when both are annotated with `@io.crysknife.annotation.CircularDependency`. Each is injected and looked up as a generated subclass, a proxy that forwards method calls to the bean, which is created once the cycle is resolved.
 
@@ -447,7 +471,7 @@ private PaymentService paymentService; // PayPalPaymentService is injected
 The @Named annotation in CDI (Context and Dependency Injection) is a special kind of qualifier that allows a bean to be accessed by string name, rather than by type.
 
 ```java
-import javax.inject.Named;
+import jakarta.inject.Named;
 
 @Named("creditCardPaymentService")
 @ApplicationScoped
@@ -543,7 +567,7 @@ Here's an injection point that would not work with the above @Typed annotation:
 private PaymentService paymentService;
 ```
 
-#### 2.5.4 @Alternative
+### 2.5.4 @Alternative
 The @Alternative annotation is used to specify alternative implementations of beans.
 
 This feature is particularly useful in scenarios where you have multiple implementations of an interface, and you want to choose at deployment time which implementation should be used. It can also be handy in a development vs. production scenario where you might have a mock or stub implementation for testing and a real implementation for production.
@@ -618,6 +642,30 @@ private PaymentService paymentService;  // CreditCardPaymentService will be inje
 
 This setup allows you to control which implementation is used by default and which implementations require explicit qualifiers, providing a clean and type-safe mechanism to manage dependencies in your application.
 
+### 2.5.6 @Specializes
+
+A bean annotated with `@Specializes` replaces the bean it directly extends: wherever the parent is injected or looked up, the specializing bean is used. Only the direct superclass is specialized.
+
+```java
+@ApplicationScoped
+public class PaymentService {
+}
+
+@ApplicationScoped
+@Specializes
+public class AuditedPaymentService extends PaymentService {
+}
+```
+
+```java
+@Inject
+private PaymentService paymentService; // AuditedPaymentService is injected
+
+beanManager.lookupBean(PaymentService.class).getInstance(); // AuditedPaymentService too
+```
+
+At an injection point of an interface or abstract class with several implementations, the specializing bean wins over the bean it specializes, so the dependency is not ambiguous.
+
 
 ## 2.6. Producers
 
@@ -658,6 +706,20 @@ public class PaymentProducer {
 }
 ```
 tip: You can use qualifiers to disambiguate between multiple producer methods that produce the same type of bean.
+
+A producer method may be `static`; the class that declares it then needs no scope:
+
+```java
+public class PaymentProducer {
+
+    @Produces
+    public static PaymentService createPaymentService() {
+        return new CreditCardPaymentService("my-credentials");
+    }
+}
+```
+
+Only producer methods are supported: `@Produces` on a field and disposer methods (`@Disposes`) are not.
 
 ## 2.7. Events
 
@@ -795,10 +857,12 @@ A `@Dependent` bean that is never destroyed (for example one obtained with `bean
 
 ### 2.8.3 @Startup
 
-@Startup is an annotation in Java that marks a bean for eager initialization. The bean annotated with @Startup will be initialized when the application starts up, rather than when it is first used. This is useful for beans that need to be initialized before they are used, such as beans that perform some initialization logic or setup some resources that are needed by other beans.
+@Startup (`jakarta.ejb.Startup`) is an annotation in Java that marks a bean for eager initialization. The bean annotated with @Startup will be initialized when the application starts up, rather than when it is first used. This is useful for beans that need to be initialized before they are used, such as beans that perform some initialization logic or setup some resources that are needed by other beans.
 
 
 ```java
+import jakarta.ejb.Startup;
+
 @Startup
 @ApplicationScoped
 public class MyBean {
@@ -851,6 +915,8 @@ public class LoggingInterceptor {
 
 Apply the interceptor binding annotation to individual methods or to the entire class. When applied to a class, all public non-static non-final business methods are intercepted.
 
+A private, static or final method cannot be intercepted. A class-level binding skips such methods; a binding placed on such a method itself is a compile error. The `@AroundInvoke` method of the interceptor must not be private either.
+
 Method-level binding:
 
 ```java
@@ -893,7 +959,25 @@ The `InvocationContext` passed to the `@AroundInvoke` method provides:
 * `proceed()` — invoke the next interceptor in the chain or the original method
 * `getContextData()` — a `Map<String, Object>` for passing data between interceptors in the chain
 
-### 2.9.3 Limitations
+### 2.9.3 Interceptor ordering
+
+When several interceptors apply to a method, they are called by ascending `@Priority` of the interceptor class: the lowest value is called first and is the outermost, the highest is the closest to the method. An interceptor without `@Priority` has `Interceptor.Priority.APPLICATION` (2000).
+
+```java
+@ApplicationScoped
+@Interceptor
+@Logged
+@Priority(100)
+public class LoggingInterceptor { ... }   // called first
+
+@ApplicationScoped
+@Interceptor
+@Secured
+@Priority(200)
+public class SecurityInterceptor { ... }  // called by LoggingInterceptor's ctx.proceed()
+```
+
+### 2.9.4 Limitations
 
 Because J2CL does not support `java.lang.reflect`, the following `InvocationContext` methods are **not available** and will throw `UnsupportedOperationException`:
 
@@ -1027,6 +1111,64 @@ public class MyBean {
 ManagedInstance<T> do pretty much the same thing as Instance<T>, but it also allows you to destroy the bean instance when you are done with it. This is useful in scenarios where you want to obtain a bean instance dynamically, use it, and then destroy it.
 
 Both Instance<T> and ManagedInstance<T> are iterable, allowing you to iterate over all the beans of a certain type.
+
+With `@Any` the iteration covers every bean of the type whatever its qualifiers, beans from producer methods included. `@Any` together with a qualifier narrows it to the beans that carry that qualifier.
+
+```java
+@Inject
+@Any
+private Instance<PaymentService> all;      // every PaymentService: unqualified, @PayPal, produced
+
+@Inject
+@Any
+@PayPal
+private Instance<PaymentService> payPal;   // only the @PayPal beans
+```
+
+## 2.12 Providers
+
+`@io.crysknife.client.ioc.IOCProvider` makes a type injectable that is not a bean itself: the provider class creates the instances. The class must be public, not abstract, and implement one of two interfaces.
+
+`jakarta.inject.Provider<T>`: `get()` returns the instance.
+
+```java
+@Singleton
+@IOCProvider
+public class ClockProvider implements Provider<Clock> {
+
+    private final Clock clock = new Clock();
+
+    @Override
+    public Clock get() {
+        return clock;
+    }
+}
+
+@Inject
+private Clock clock; // ClockProvider.get()
+```
+
+`io.crysknife.client.ioc.ContextualTypeProvider<T>`: `provide` also receives the type arguments and the qualifiers of the injection point, so one provider can serve differently parameterized or qualified points.
+
+```java
+@IOCProvider
+public class StoreProvider implements ContextualTypeProvider<Store> {
+
+    @Override
+    public Store provide(Class<?>[] typeargs, Annotation[] qualifiers) {
+        return new Store(typeargs[0]);
+    }
+}
+
+@Inject
+private Store<Order> orders;        // typeargs = {Order.class}
+
+@Inject
+@Named("archive")
+private Store<Order> archive;       // qualifiers contain @Named("archive")
+```
+
+The provided type can be injected into fields and constructor parameters. The provider is a managed bean: it can have a scope and its own `@Inject` fields. It is called for every injection point, so a provider that must hand out a single instance keeps it in a field, as `ClockProvider` does.
 
 # 3.0 UI Components
 
@@ -1281,6 +1423,33 @@ annotated with `@ForEvent`, and returns `void`. Each name in `@EventHandler` mus
 `@DataField` of the bean; `@EventHandler` without a name binds to the root element. Violations are
 reported as compile errors on the method. The data field can be any element, SVG ones included: an
 `<svg>` or `<circle>` of the template is bound to a field of type `elemental2.dom.Element`.
+
+#### 3.3.4.4. Mutation observers: @OnAttach and @OnDetach
+
+A method annotated with `@OnAttach` or `@OnDetach` is called when an element of the bean is added to or removed from the document. The annotation value is the name of the field that holds the element.
+
+```java
+@Dependent
+@Templated
+public class Panel implements IsElement<HTMLDivElement> {
+
+    @Inject
+    @DataField
+    protected HTMLDivElement content;
+
+    @OnAttach("content")
+    protected void onAttach(MutationRecord record) {
+        // content is in the document now
+    }
+
+    @OnDetach("content")
+    protected void onDetach(MutationRecord record) {
+        // content has been removed from the document
+    }
+}
+```
+
+The method takes exactly one parameter of type `elemental2.dom.MutationRecord` and must not be private or static. The field must not be private or static either, and its type must be `HTMLElement` or a subtype. The listeners are removed when the bean is destroyed. The same listeners can be added and removed by hand through an injected `io.crysknife.ui.mutationobserver.client.MutationObserver`.
 
 ### 3.3.5. Content Security Policy and Trusted Types
 
@@ -1606,7 +1775,7 @@ Key methods:
 * `reset()` — clears the user (logout)
 * `addChangeListener(Runnable listener)` — registers a callback invoked whenever `setUser()` is called (useful for reactive UI updates)
 
-#### 3.4.7.2. @RolesAllowed and @DenyAll
+#### 3.4.7.2. @RolesAllowed, @DenyAll and @PermitAll
 
 Annotate `@Page` classes with Jakarta Security annotations to restrict access:
 
@@ -1643,7 +1812,7 @@ When a user navigates to a protected page:
 
 The check runs before anything else: the protected page is not created (no `@PostConstruct`), and the page shown so far stays until the redirect target replaces it.
 
-Pages without security annotations (or with `@PermitAll`) are accessible to everyone.
+Pages without security annotations (or with `@PermitAll`) are accessible to everyone. `@PermitAll` wins over `@RolesAllowed` and `@DenyAll` on the same page: such a page is not checked.
 
 #### 3.4.7.3. LoginPage and SecurityError Roles
 
@@ -1900,6 +2069,7 @@ Requirements for `@Bindable` classes (checked at compile time unless noted):
 * Must have a non-private no-arg constructor
 * A nested class must be `static` and not `private`
 * Instance fields must be `private`, and methods callable from outside must not be `final` (see below)
+* Setters must not be `private`: a private non-static `void setX(value)` method, also one declared in a superclass, fails the build, because the proxy cannot override it
 * Needs no scope annotation: a `@Bindable` class without one is a `@Dependent` bean, whose factory registers the proxy
 * Properties follow JavaBean convention (getter/setter pairs), also when inherited from a generic superclass (`Entity<Long>` gives a `Long id`). The setter must take the getter's type, boxed or unboxed (`int getAge()` with `setAge(Integer)` is fine); other overloads of the setter (`setAge(String)`) are ordinary model methods, and a getter with setters none of which matches fails the build
 
@@ -2613,6 +2783,7 @@ public void onError(Throwable error) { }       // error only — valid
 * No partial message handling
 * No Ping/Pong (browser WebSocket API limitation)
 * At most one text `@OnMessage` and one binary `@OnMessage` per endpoint
+* `@OnOpen`, `@OnMessage`, `@OnClose` and `@OnError` methods must not be private, also when they are declared in a superclass of the endpoint: a private one fails the build
 * `@ClientEndpoint` subprotocols attribute is not processed (use `WebSocketConnector.subprotocol()` instead)
 
 # 4. Contributing to Crysknife
