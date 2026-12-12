@@ -851,6 +851,8 @@ public class LoggingInterceptor {
 
 Apply the interceptor binding annotation to individual methods or to the entire class. When applied to a class, all public non-static non-final business methods are intercepted.
 
+A private, static or final method cannot be intercepted. A class-level binding skips such methods; a binding placed on such a method itself is a compile error. The `@AroundInvoke` method of the interceptor must not be private either.
+
 Method-level binding:
 
 ```java
@@ -1900,6 +1902,7 @@ Requirements for `@Bindable` classes (checked at compile time unless noted):
 * Must have a non-private no-arg constructor
 * A nested class must be `static` and not `private`
 * Instance fields must be `private`, and methods callable from outside must not be `final` (see below)
+* Setters must not be `private`: a private non-static `void setX(value)` method, also one declared in a superclass, fails the build, because the proxy cannot override it
 * Needs no scope annotation: a `@Bindable` class without one is a `@Dependent` bean, whose factory registers the proxy
 * Properties follow JavaBean convention (getter/setter pairs), also when inherited from a generic superclass (`Entity<Long>` gives a `Long id`). The setter must take the getter's type, boxed or unboxed (`int getAge()` with `setAge(Integer)` is fine); other overloads of the setter (`setAge(String)`) are ordinary model methods, and a getter with setters none of which matches fails the build
 
@@ -2613,6 +2616,7 @@ public void onError(Throwable error) { }       // error only — valid
 * No partial message handling
 * No Ping/Pong (browser WebSocket API limitation)
 * At most one text `@OnMessage` and one binary `@OnMessage` per endpoint
+* `@OnOpen`, `@OnMessage`, `@OnClose` and `@OnError` methods must not be private, also when they are declared in a superclass of the endpoint: a private one fails the build
 * `@ClientEndpoint` subprotocols attribute is not processed (use `WebSocketConnector.subprotocol()` instead)
 
 # 4. Contributing to Crysknife

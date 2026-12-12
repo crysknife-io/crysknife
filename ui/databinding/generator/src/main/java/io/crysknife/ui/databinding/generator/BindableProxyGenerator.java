@@ -150,15 +150,23 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
               + typeElement.getQualifiedName());
     }
 
+    // private methods are not among the members of the model, a superclass's least of all
+    for (TypeElement type = typeElement; type != null; type = superclass(type)) {
+      for (ExecutableElement method : javax.lang.model.util.ElementFilter
+          .methodsIn(type.getEnclosedElements())) {
+        if (method.getModifiers().contains(Modifier.PRIVATE)
+            && !method.getModifiers().contains(Modifier.STATIC) && isSetter(method)) {
+          throw new io.crysknife.exception.GenerationException(
+              "@Bindable class has private setter which cannot be overridden: "
+                  + type.getQualifiedName() + "." + method.getSimpleName());
+        }
+      }
+    }
+
     for (ExecutableElement method : getAllSetters(typeElement)) {
       if (method.getModifiers().contains(Modifier.FINAL)) {
         throw new io.crysknife.exception.GenerationException(
             "@Bindable class has final setter which cannot be overridden: "
-                + typeElement.getQualifiedName() + "." + method.getSimpleName());
-      }
-      if (method.getModifiers().contains(Modifier.PRIVATE)) {
-        throw new io.crysknife.exception.GenerationException(
-            "@Bindable class has private setter which cannot be overridden: "
                 + typeElement.getQualifiedName() + "." + method.getSimpleName());
       }
 
@@ -351,6 +359,16 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
 
   private TypeMirror erasure(String qualifiedName) {
     return types.erasure(elements.getTypeElement(qualifiedName).asType());
+  }
+
+  /** The superclass of the type, or null if that is {@code Object} or there is none. */
+  private static TypeElement superclass(TypeElement type) {
+    TypeMirror superclass = type.getSuperclass();
+    if (superclass.getKind() != TypeKind.DECLARED) {
+      return null;
+    }
+    TypeElement element = MoreTypes.asTypeElement(superclass);
+    return element.getQualifiedName().contentEquals("java.lang.Object") ? null : element;
   }
 
   private List<ExecutableElement> getAllMethods(TypeElement typeElement) {
