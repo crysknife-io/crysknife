@@ -50,6 +50,7 @@ import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.api.WiringElementType;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
+import io.crysknife.util.TypeUtils;
 import io.github.classgraph.ClassInfo;
 import io.github.classgraph.ClassInfoList;
 
@@ -130,6 +131,7 @@ public class InterceptorBindingProcessorTask implements Task {
     }
 
     for (TypeElement interceptorType : interceptorTypes) {
+      TypeUtils.checkDependent(iocContext, interceptorType, "Interceptor");
       ExecutableElement aroundInvoke = findAroundInvokeMethod(interceptorType);
       if (aroundInvoke == null) {
         continue;

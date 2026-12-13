@@ -76,8 +76,9 @@ public class AroundInvokeAspectGenerator {
             .getQualifiedName().toString();
         String aroundMethodName =
             info.getAroundInvokeMethod().getSimpleName().toString();
-        return String.format(
-            "(ctx) -> beanManager.lookupBean(%s.class).getInstance().%s(ctx)",
+        // the interceptor instance of the intercepted instance, bound by the bean's factory
+        return String.format("(ctx) -> io.crysknife.client.internal.proxy.InterceptorInstances"
+            + ".of(pjp.getTarget(), %1$s.class, beanManager).%2$s(ctx)",
             interceptorFqdn, aroundMethodName);
       }).collect(Collectors.joining(",\n            "));
 

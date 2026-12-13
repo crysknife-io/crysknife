@@ -16,6 +16,7 @@ package io.crysknife.generator;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -274,18 +275,38 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
         return String.format("() -> %s", beanCall);
     }
 
+    /**
+     * Each instance of the bean gets its own instance of each of its interceptors (CDI 4.0, 9.2),
+     * created with it as a {@code @Dependent} dependency, destroyed with it. In J2CL the chains of
+     * the instance call them; in the JRE they are bound to the instance for its AspectJ advice.
+     */
     private void aroundInvokeInterceptors(BeanDefinition beanDefinition,
         Map<String, Object> root) {
-        if (!iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.J2CL)) {
-            return;
-        }
         Map<ExecutableElement, List<InterceptorInfo>> intercepted =
             beanDefinition.getInterceptedMethods();
         if (intercepted.isEmpty()) {
             return;
         }
 
+        Map<String, String> interceptors = new LinkedHashMap<>();
+        intercepted.values().stream().flatMap(List::stream).map(InterceptorInfo::getInterceptorType)
+            .map(type -> MoreTypes.asTypeElement(type).getQualifiedName().toString())
+            .forEach(fqdn -> interceptors.putIfAbsent(fqdn, "aroundInvoke" + interceptors.size()));
+
+        if (!iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.J2CL)) {
+            root.put("interceptorInstances", interceptors.keySet().stream()
+                .map(fqdn -> String.format(
+                    "io.crysknife.client.internal.proxy.InterceptorInstances.bind(instance, "
+                        + "%1$s.class, addDependencyConstructor(beanManager.lookupBean(%1$s.class), "
+                        + "deps))", fqdn))
+                .collect(Collectors.toList()));
+            return;
+        }
+
         List<String> methodInterceptors = new ArrayList<>();
+        interceptors.forEach((fqdn, variable) -> methodInterceptors.add(String.format(
+            "final %1$s %2$s = addDependencyConstructor(beanManager.lookupBean(%1$s.class), deps)",
+            fqdn, variable)));
         for (Map.Entry<ExecutableElement, List<InterceptorInfo>> entry : intercepted.entrySet()) {
             ExecutableElement method = entry.getKey();
             List<InterceptorInfo> chain = entry.getValue();
@@ -296,9 +317,8 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
                 String interceptorFqdn = MoreTypes.asTypeElement(info.getInterceptorType())
                     .getQualifiedName().toString();
                 String aroundMethodName = info.getAroundInvokeMethod().getSimpleName().toString();
-                return String.format(
-                    "(ctx) -> beanManager.lookupBean(%s.class).getInstance().%s(ctx)",
-                    interceptorFqdn, aroundMethodName);
+                return String.format("(ctx) -> %s.%s(ctx)", interceptors.get(interceptorFqdn),
+                    aroundMethodName);
             }).collect(Collectors.joining(", "));
 
             String call = String.format(

@@ -25,12 +25,15 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.Dependent;
+import jakarta.enterprise.context.NormalScope;
 import jakarta.enterprise.inject.Default;
+import jakarta.inject.Scope;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
@@ -45,6 +48,7 @@ import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
+import javax.tools.Diagnostic;
 
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
@@ -372,6 +376,36 @@ public class TypeUtils {
     String annotation = beanDefinition.getScope().annotationType().getCanonicalName();
     String dependent = Dependent.class.getCanonicalName();
     return annotation.equals(dependent);
+  }
+
+  /**
+   * The scope {@code type} declares if it is not {@code @Dependent}: an annotation of the type that
+   * is itself annotated {@code @Scope} or {@code @NormalScope}.
+   */
+  public static Optional<TypeElement> getNonDependentScope(TypeElement type) {
+    return type.getAnnotationMirrors().stream()
+        .map(mirror -> MoreElements.asType(mirror.getAnnotationType().asElement()))
+        .filter(annotation -> annotation.getAnnotation(Scope.class) != null
+            || annotation.getAnnotation(NormalScope.class) != null)
+        .filter(annotation -> !annotation.getQualifiedName()
+            .contentEquals(Dependent.class.getCanonicalName()))
+        .findFirst();
+  }
+
+  /**
+   * Reports, at {@code type}, the definition error of an interceptor or decorator ({@code kind})
+   * that declares a scope other than {@code @Dependent}: its instances are bound to the instances it
+   * intercepts or decorates (CDI 4.0, 9.2 and 10.1).
+   */
+  public static void checkDependent(IOCContext iocContext, TypeElement type, String kind) {
+    Optional<TypeElement> scope = getNonDependentScope(type);
+    if (scope.isPresent()) {
+      String message = kind + " " + type.getQualifiedName() + " must be @Dependent, not @"
+          + scope.get().getSimpleName();
+      iocContext.getGenerationContext().getProcessingEnvironment().getMessager()
+          .printMessage(Diagnostic.Kind.ERROR, message, type);
+      throw new GenerationException(message);
+    }
   }
 
 }

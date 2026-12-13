@@ -16,10 +16,10 @@ package org.treblereel.decorator.chain;
 import jakarta.annotation.Priority;
 import jakarta.decorator.Decorator;
 import jakarta.decorator.Delegate;
-import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
 
-@ApplicationScoped
+@Dependent
 @Decorator
 @Priority(2000)
 public class StarFormatterDecorator implements Formatter {

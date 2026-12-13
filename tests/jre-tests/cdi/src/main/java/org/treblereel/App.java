@@ -45,7 +45,7 @@ import org.treblereel.decorator.multiface.MultiDevice;
 import org.treblereel.decorator.multiface.Printer;
 import org.treblereel.decorator.multiface.Scanner;
 import org.treblereel.interceptor.InterceptedService;
-import org.treblereel.interceptor.LoggingInterceptor;
+import org.treblereel.interceptor.InvocationLog;
 import org.treblereel.injection.applicationscoped.SimpleBeanApplicationScoped;
 import org.treblereel.injection.dependent.SimpleBeanDependent;
 import org.treblereel.injection.dependent.SimpleDependentTest;
@@ -167,7 +167,7 @@ public class App {
   public InterceptedService interceptedService;
 
   @Inject
-  public LoggingInterceptor loggingInterceptor;
+  public InvocationLog invocationLog;
 
   @Inject
   public DataBinder<UserModel> userBinder;

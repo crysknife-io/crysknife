@@ -69,7 +69,7 @@ public class InterceptorDemo implements IsElement<HTMLDivElement> {
   GreetingService greetingService;
 
   @Inject
-  LoggingInterceptor loggingInterceptor;
+  InterceptionLog interceptionLog;
 
   @EventHandler("greetBtn")
   private void onGreet(@ForEvent("click") MouseEvent event) {
@@ -98,14 +98,14 @@ public class InterceptorDemo implements IsElement<HTMLDivElement> {
 
   @EventHandler("clearBtn")
   private void onClear(@ForEvent("click") MouseEvent event) {
-    loggingInterceptor.clearLog();
+    interceptionLog.clear();
     resultOutput.textContent = "";
     logOutput.value = "";
   }
 
   private void refreshLog() {
     StringBuilder sb = new StringBuilder();
-    for (String entry : loggingInterceptor.getLog()) {
+    for (String entry : interceptionLog.getEntries()) {
       sb.append(entry).append("\n");
     }
     logOutput.value = sb.toString();
