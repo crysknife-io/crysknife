@@ -37,4 +37,16 @@ public class MethodDefinitionFactory {
     beanDefinition.getMethods().add(methodDefinition);
     return methodDefinition;
   }
+
+  /**
+   * The definition of {@code executableElement} in {@code beanDefinition}, created and added if
+   * there is none yet. Methods are matched by element, never by type: two methods of one class can
+   * have the same type, and some compilers (Turbine) compare type mirrors by structure.
+   */
+  public MethodDefinition getOrCreate(BeanDefinition beanDefinition,
+      ExecutableElement executableElement) {
+    return beanDefinition.getMethods().stream()
+        .filter(method -> method.getExecutableElement().equals(executableElement)).findFirst()
+        .orElseGet(() -> of(beanDefinition, executableElement));
+  }
 }
