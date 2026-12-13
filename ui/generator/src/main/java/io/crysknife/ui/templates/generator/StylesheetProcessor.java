@@ -14,8 +14,6 @@
 
 package io.crysknife.ui.templates.generator;
 
-import java.io.IOException;
-import java.net.URL;
 import java.util.Locale;
 
 import javax.lang.model.element.TypeElement;
@@ -24,6 +22,7 @@ import com.google.auto.common.MoreElements;
 import com.google.common.base.Strings;
 import io.crysknife.generator.api.ClassMetaInfo;
 import io.crysknife.generator.context.IOCContext;
+import io.crysknife.generator.context.oracle.Resource;
 import io.crysknife.ui.common.client.injectors.StyleInjector;
 import io.crysknife.ui.templates.client.annotation.Templated;
 import io.crysknife.ui.templates.generator.dto.TemplateDefinition;
@@ -67,7 +66,7 @@ public class StylesheetProcessor {
     StyleSheet resolveStylesheet(TypeElement type, Templated templated) {
         if (Strings.emptyToNull(templated.stylesheet()) == null) {
             String beanName = type.getSimpleName() + ".css";
-            URL file = findResource(type, beanName);
+            Resource file = findResource(type, beanName);
             if (file != null) {
                 return new StyleSheet(beanName, file);
             }
@@ -86,13 +85,9 @@ public class StylesheetProcessor {
             if (templated.stylesheet().toLowerCase(Locale.ROOT).endsWith(GSS)) {
                 throw messages.abort(type, GSS_UNSUPPORTED, templated.stylesheet());
             }
-            try {
-                URL url = findResource(type, templated.stylesheet());
-                if (url != null) {
-                    return new StyleSheet(templated.stylesheet(), url);
-                }
-            } catch (IllegalArgumentException e1) {
-                // fall through to error
+            Resource resource = findResource(type, templated.stylesheet());
+            if (resource != null) {
+                return new StyleSheet(templated.stylesheet(), resource);
             }
             throw messages.abort(type, "Cannot find stylesheet \"%s/%s\". Please make sure the "
                             + "stylesheet exists.",
@@ -103,7 +98,7 @@ public class StylesheetProcessor {
         return null;
     }
 
-    private URL findResource(TypeElement type, String name) {
+    private Resource findResource(TypeElement type, String name) {
         return iocContext.getGenerationContext().getResourceOracle()
                 .findResource(MoreElements.getPackage(type), name);
     }
@@ -115,18 +110,12 @@ public class StylesheetProcessor {
         }
         builder.addImport(StyleInjector.class);
 
-        try {
-            String content =
-                    TemplatedGeneratorUtils.readUtf8(templateContext.getStylesheet().getFile());
-            if (IMPORT.matcher(COMMENT.matcher(content).replaceAll("")).find()) {
-                throw messages.abort(type, IMPORT_UNSUPPORTED,
-                        templateContext.getStylesheet().getStyle());
-            }
-
-            templateDefinition.setCss(TemplatedGeneratorUtils.javaStringExpression(content));
-        } catch (IOException e) {
-            throw messages.abort(type, "Unable to read stylesheet \"%s\": %s",
-                    templateContext.getStylesheet().getStyle(), e.getMessage());
+        String content = templateContext.getStylesheet().getFile().readUtf8();
+        if (IMPORT.matcher(COMMENT.matcher(content).replaceAll("")).find()) {
+            throw messages.abort(type, IMPORT_UNSUPPORTED,
+                    templateContext.getStylesheet().getStyle());
         }
+
+        templateDefinition.setCss(TemplatedGeneratorUtils.javaStringExpression(content));
     }
 }

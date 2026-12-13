@@ -14,7 +14,7 @@
 
 package org.jboss.gwt.elemento.processor.context;
 
-import java.net.URL;
+import io.crysknife.generator.context.oracle.Resource;
 
 /**
  * @author Dmitrii Tikhomirov Created by treblereel 6/2/19
@@ -22,9 +22,9 @@ import java.net.URL;
 public class StyleSheet {
 
   private String style;
-  private URL file;
+  private Resource file;
 
-  public StyleSheet(String style, URL file) {
+  public StyleSheet(String style, Resource file) {
 
     this.style = style;
     this.file = file;
@@ -34,7 +34,7 @@ public class StyleSheet {
     return style;
   }
 
-  public URL getFile() {
+  public Resource getFile() {
     return file;
   }
 

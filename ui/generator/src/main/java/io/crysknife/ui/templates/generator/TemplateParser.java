@@ -14,8 +14,6 @@
 
 package io.crysknife.ui.templates.generator;
 
-import java.io.IOException;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -33,7 +31,9 @@ import com.google.auto.common.MoreTypes;
 import com.google.common.base.Strings;
 import elemental2.dom.HTMLElement;
 import io.crysknife.client.IsElement;
+import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.context.IOCContext;
+import io.crysknife.generator.context.oracle.Resource;
 import io.crysknife.ui.templates.client.annotation.Templated;
 import org.jboss.gwt.elemento.processor.TemplateSelector;
 import org.jboss.gwt.elemento.processor.context.RootElementInfo;
@@ -182,13 +182,13 @@ public class TemplateParser {
                         + templateSelector.template;
 
         try {
-            URL url = iocContext.getGenerationContext().getResourceOracle().findResource(type,
-                    templateSelector.template);
-            if (url == null) {
+            Resource resource = iocContext.getGenerationContext().getResourceOracle()
+                    .findResource(type, templateSelector.template);
+            if (resource == null) {
                 throw messages.abort(type,
                         "Cannot find template \"%s\". Please make sure the template exists.", fqTemplate);
             }
-            String html = TemplatedGeneratorUtils.readUtf8(url);
+            String html = resource.readUtf8();
             if (templateSelector.hasSelector()) {
                 root = getRoot(Jsoup.parse(html), templateSelector.selector);
                 if (root == null) {
@@ -204,7 +204,7 @@ public class TemplateParser {
                 }
                 root = singleRoot(type, roots, "\"" + templateSelector.template + "\"");
             }
-        } catch (IOException e) {
+        } catch (GenerationException e) {
             throw messages.abort(type, "Unable to read template \"%s\": %s", fqTemplate,
                     e.getMessage());
         }

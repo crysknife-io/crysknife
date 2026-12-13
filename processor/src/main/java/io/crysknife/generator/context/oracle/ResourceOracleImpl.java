@@ -15,145 +15,121 @@
 package io.crysknife.generator.context.oracle;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.net.MalformedURLException;
+import java.io.InputStream;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
 
+import javax.annotation.processing.Filer;
 import javax.annotation.processing.FilerException;
 import javax.lang.model.element.Element;
-import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.PackageElement;
 import javax.tools.FileObject;
 import javax.tools.JavaFileManager.Location;
 import javax.tools.StandardLocation;
 
 import com.google.auto.common.MoreElements;
-import io.crysknife.exception.UnableToCompleteException;
-import io.crysknife.generator.context.GenerationContext;
-
+import io.crysknife.exception.GenerationException;
 
 /**
- * @author Dmitrii Tikhomirov <chani.liet@gmail.com> Created by treblereel on 10/8/18.
+ * Finds resources through the class loader of the processor and the {@code Filer}. A resource is
+ * read through {@link FileObject#openInputStream()}: with Turbine it is not a file on disk.
  */
 public class ResourceOracleImpl implements ResourceOracle {
-    private final GenerationContext aptContext;
 
-    private static final char PACKAGE_SEPARATOR = '.';
+  private static final String REOPEN = "Attempt to reopen a file for path ";
 
-    private static final char PATH_SEPARATOR = '/';
+  private static final List<Location> LOCATIONS = List.of(StandardLocation.SOURCE_PATH,
+      StandardLocation.SOURCE_OUTPUT, StandardLocation.CLASS_PATH, StandardLocation.CLASS_OUTPUT,
+      StandardLocation.ANNOTATION_PROCESSOR_PATH);
 
-    private static final List<Location> locations =
-            Arrays.asList(
-                    StandardLocation.SOURCE_PATH,
-                    StandardLocation.SOURCE_OUTPUT,
-                    StandardLocation.CLASS_PATH,
-                    StandardLocation.CLASS_OUTPUT,
-                    StandardLocation.ANNOTATION_PROCESSOR_PATH);
+  private final Filer filer;
+  private final ClassLoader classLoader;
 
-    public ResourceOracleImpl(GenerationContext context) {
-        this.aptContext = context;
+  public ResourceOracleImpl(Filer filer, ClassLoader classLoader) {
+    this.filer = filer;
+    this.classLoader = classLoader;
+  }
+
+  @Override
+  public Resource findResource(Element element, String relativeName) {
+    PackageElement packageElement = element instanceof PackageElement ? (PackageElement) element
+        : MoreElements.getPackage(element);
+    return findResource(packageElement.getQualifiedName().toString(), relativeName);
+  }
+
+  Resource findResource(String packageName, String relativeName) {
+    String path = new File(packageName.replace('.', '/')).toPath().resolve(relativeName)
+        .normalize().toString().replace('\\', '/');
+    Resource resource = fromClassLoader(path);
+    for (int i = 0; resource == null && i < LOCATIONS.size(); i++) {
+      resource = fromFiler(LOCATIONS.get(i), path);
     }
+    return resource;
+  }
 
-    private URL[] getResourcesByExtensions(ExecutableElement method, String[] extensions)
-            throws UnableToCompleteException {
-        String[] paths = new String[extensions.length];
-        for (int i = 0; i < extensions.length; i++) {
-            StringBuffer sb = new StringBuffer();
-            sb.append(method.getSimpleName().toString()).append(extensions[i]);
-            paths[i] = sb.toString();
-        }
-        return findResources(MoreElements.getPackage(method).getQualifiedName().toString(), paths);
+  private Resource fromClassLoader(String path) {
+    URL url = classLoader.getResource(path);
+    if (url == null) {
+      return null;
     }
-
-    @Override
-    public URL[] findResources(String packageName, String[] pathName) {
-    /*    List<URL> result = new ArrayList<>();
-    for (int i = 0; i < pathName.length; i++) {
-      URL resource = findResource(packageName, pathName[i]);
-      if (resource != null) {
-        result.add(resource);
-      } else {
-        resource = findResource(pathName[i]);
-        if (resource != null) {
-          result.add(resource);
-        }
-      }
+    try (InputStream in = url.openStream()) {
+      return new Resource(path, "processor class loader", in.readAllBytes());
+    } catch (IOException e) {
+      throw readError(path, url.toString(), e);
     }
-    if (result.size() > 0) {
-      return result.toArray(new URL[result.size()]);
-    }*/
-        return null;
+  }
+
+  private Resource fromFiler(Location location, String path) {
+    FileObject file;
+    try {
+      file = filer.getResource(location, "", path);
+    } catch (IllegalArgumentException e) {
+      // a location this Filer does not support: Turbine's SOURCE_PATH
+      return null;
+    } catch (FilerException e) {
+      return reopened(location, path, e);
+    } catch (FileNotFoundException | NoSuchFileException e) {
+      return null;
+    } catch (IOException e) {
+      throw readError(path, location.getName(), e);
     }
-
-    /**
-     * Locates a resource by searching multiple locations.
-     *
-     * <p>
-     * This method assumes that the path is a full package path such as <code>
-     * org/gwtproject/uibinder/example/view/SimpleFormView.ui.xml</code>
-     *
-     * @return FileObject or null if file is not found.
-     * @see #findResource(CharSequence, CharSequence)
-     */
-    @Override
-    public URL findResource(Element element, String path) {
-        PackageElement packageElement;
-        if (element instanceof PackageElement) {
-            packageElement = (PackageElement) element;
-        } else {
-            packageElement = MoreElements.getPackage(element);
-        }
-        String fqdnPkg =
-                packageElement.getQualifiedName().toString().replace(PACKAGE_SEPARATOR, PATH_SEPARATOR);
-        Path lookup = new File(fqdnPkg).toPath().resolve(path).normalize();
-        URL resource = getUrlClassLoader(lookup);
-        if (resource != null)
-            return resource;
-
-        return findResource(lookup);
+    try (InputStream in = file.openInputStream()) {
+      return new Resource(path, location.getName(), in.readAllBytes());
+    } catch (FileNotFoundException | NoSuchFileException e) {
+      return null;
+    } catch (IOException e) {
+      throw readError(path, location.getName(), e);
     }
+  }
 
-    /**
-     * Locates a resource by searching multiple locations.
-     *
-     * @return FileObject or null if file is not found in given locations.
-     */
-    private URL findResource(Path relativeName) {
-        for (Location location : locations) {
-            try {
-                FileObject fileObject = aptContext.getProcessingEnvironment().getFiler()
-                        .getResource(location, "", relativeName.toString().replace('\\', '/'));
-                if (new File(fileObject.getName()).exists()) {
-                    return fileObject.toUri().toURL();
-                }
-            } catch (FilerException ignored) {
-                File openedfile =
-                        new File(ignored.getMessage().replace("Attempt to reopen a file for path ", ""));
-                if (openedfile.exists()) {
-                    try {
-                        return openedfile.toURI().toURL();
-                    } catch (MalformedURLException e) {
-                        // ignored
-                    }
-                }
-                // ignored
-            } catch (IllegalArgumentException | IOException e) {
-                // ignored, turbine throws IllegalArgumentException on SOURCE_PATH
-            }
-        }
-
-        return null;
+  /**
+   * javac does not let a processor read a file created in the same compilation, by another
+   * processor for instance; the message of its exception is the only place it says where the file
+   * is.
+   */
+  private Resource reopened(Location location, String path, FilerException e) {
+    String message = String.valueOf(e.getMessage());
+    if (!message.startsWith(REOPEN)) {
+      throw readError(path, location.getName(), e);
     }
-
-    private URL getUrlClassLoader(Path path) {
-        ClassLoader classLoader = getClass().getClassLoader();
-        URL resource = classLoader.getResource(path.toString().replace('\\', '/'));
-        if (resource != null) {
-            return resource;
-        }
-        return null;
+    Path file = new File(message.substring(REOPEN.length())).toPath();
+    if (!Files.exists(file)) {
+      return null;
     }
+    try {
+      return new Resource(path, location.getName(), Files.readAllBytes(file));
+    } catch (IOException ioe) {
+      throw readError(path, file.toString(), ioe);
+    }
+  }
+
+  private static GenerationException readError(String path, String location, IOException e) {
+    return new GenerationException(
+        "Unable to read resource " + path + " from " + location + ": " + e.getMessage(), e);
+  }
 }

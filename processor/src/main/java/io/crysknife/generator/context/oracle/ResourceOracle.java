@@ -13,8 +13,6 @@
  */
 package io.crysknife.generator.context.oracle;
 
-import java.net.URL;
-
 import javax.lang.model.element.Element;
 
 /**
@@ -29,9 +27,14 @@ import javax.lang.model.element.Element;
  */
 public interface ResourceOracle {
 
-  /** Returns the resource for the given path name or null if there is no such resource. */
-  URL[] findResources(String packageName, String[] pathName);
-
-  URL findResource(Element elm, String relativeName);
-
+  /**
+   * The resource {@code relativeName} in the package of {@code element}, or null if there is none.
+   * The name may contain {@code ..} segments. The lookup tries, in this order, the class loader of
+   * the processor and the {@code Filer} locations {@code SOURCE_PATH}, {@code SOURCE_OUTPUT},
+   * {@code CLASS_PATH}, {@code CLASS_OUTPUT} and {@code ANNOTATION_PROCESSOR_PATH}. A location the
+   * {@code Filer} does not support, such as Turbine's {@code SOURCE_PATH}, is skipped.
+   *
+   * @throws io.crysknife.exception.GenerationException if a resource exists but cannot be read
+   */
+  Resource findResource(Element element, String relativeName);
 }
