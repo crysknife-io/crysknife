@@ -13,22 +13,21 @@
  */
 package io.crysknife.demo.client.interceptor;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.Dependent;
+import jakarta.inject.Inject;
 import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
 import jakarta.interceptor.InvocationContext;
 
 import elemental2.dom.DomGlobal;
 
-@ApplicationScoped
+@Dependent
 @Interceptor
 @Logged
 public class LoggingInterceptor {
 
-  private final List<String> log = new ArrayList<>();
+  @Inject
+  InterceptionLog log;
 
   @AroundInvoke
   public Object intercept(InvocationContext ctx) throws Exception {
@@ -44,13 +43,5 @@ public class LoggingInterceptor {
     log.add(exit);
 
     return result;
-  }
-
-  public List<String> getLog() {
-    return log;
-  }
-
-  public void clearLog() {
-    log.clear();
   }
 }

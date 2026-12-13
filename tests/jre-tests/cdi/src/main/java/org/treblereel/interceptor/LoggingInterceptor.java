@@ -13,20 +13,19 @@
  */
 package org.treblereel.interceptor;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.Dependent;
+import jakarta.inject.Inject;
 import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
 import jakarta.interceptor.InvocationContext;
 
-@ApplicationScoped
+@Dependent
 @Interceptor
 @Logged
 public class LoggingInterceptor {
 
-  private final List<String> invocations = new ArrayList<>();
+  @Inject
+  InvocationLog invocations;
 
   @AroundInvoke
   public Object log(InvocationContext ctx) throws Exception {
@@ -38,13 +37,5 @@ public class LoggingInterceptor {
     Object result = ctx.proceed();
     invocations.add("after:" + methodName);
     return result;
-  }
-
-  public List<String> getInvocations() {
-    return invocations;
-  }
-
-  public void clearInvocations() {
-    invocations.clear();
   }
 }

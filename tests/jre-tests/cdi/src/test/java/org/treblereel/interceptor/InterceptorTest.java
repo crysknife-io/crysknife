@@ -25,44 +25,44 @@ public class InterceptorTest extends AbstractTest {
   @Test
   public void testInterceptedServiceIsInjected() {
     assertNotNull(app.interceptedService);
-    assertNotNull(app.loggingInterceptor);
+    assertNotNull(app.invocationLog);
   }
 
   @Test
   public void testVoidMethodIntercepted() {
-    app.loggingInterceptor.clearInvocations();
+    app.invocationLog.clear();
     app.interceptedService.reset();
 
     app.interceptedService.doWork();
 
     assertTrue(app.interceptedService.isDoWorkCalled());
-    assertEquals(2, app.loggingInterceptor.getInvocations().size());
-    assertEquals("before:doWork", app.loggingInterceptor.getInvocations().get(0));
-    assertEquals("after:doWork", app.loggingInterceptor.getInvocations().get(1));
+    assertEquals(2, app.invocationLog.getInvocations().size());
+    assertEquals("before:doWork", app.invocationLog.getInvocations().get(0));
+    assertEquals("after:doWork", app.invocationLog.getInvocations().get(1));
   }
 
   @Test
   public void testMethodWithReturnValue() {
-    app.loggingInterceptor.clearInvocations();
+    app.invocationLog.clear();
     app.interceptedService.reset();
 
     String result = app.interceptedService.greet("World");
 
     assertEquals("Hello, World", result);
     assertEquals("World", app.interceptedService.getLastArg());
-    assertEquals(2, app.loggingInterceptor.getInvocations().size());
-    assertEquals("before:greet", app.loggingInterceptor.getInvocations().get(0));
-    assertEquals("after:greet", app.loggingInterceptor.getInvocations().get(1));
+    assertEquals(2, app.invocationLog.getInvocations().size());
+    assertEquals("before:greet", app.invocationLog.getInvocations().get(0));
+    assertEquals("after:greet", app.invocationLog.getInvocations().get(1));
   }
 
   @Test
   public void testNonAnnotatedMethodNotIntercepted() {
-    app.loggingInterceptor.clearInvocations();
+    app.invocationLog.clear();
     app.interceptedService.reset();
 
     app.interceptedService.notIntercepted();
 
     assertTrue(app.interceptedService.isDoWorkCalled());
-    assertTrue(app.loggingInterceptor.getInvocations().isEmpty());
+    assertTrue(app.invocationLog.getInvocations().isEmpty());
   }
 }

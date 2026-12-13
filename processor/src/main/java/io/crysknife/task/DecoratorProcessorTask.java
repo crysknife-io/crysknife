@@ -93,6 +93,7 @@ public class DecoratorProcessorTask implements Task {
 
     List<DecoratorInfo> result = new ArrayList<>();
     for (TypeElement decoratorType : decoratorTypes) {
+      TypeUtils.checkDependent(iocContext, decoratorType, "Decorator");
       VariableElement delegateField = findDelegateField(decoratorType);
       if (delegateField == null) {
         logger.log(TreeLogger.WARN,
@@ -229,6 +230,8 @@ public class DecoratorProcessorTask implements Task {
       BeanDefinition decoratorBean =
           iocContext.getBeans().get(current.getDecoratorType());
       if (decoratorBean != null) {
+        // a decorator instance is bound to an instance of the bean it decorates (CDI 4.0, 10.1)
+        decoratorBean.setScope(targetBean.getScope());
         setDelegateFieldOverrideType(decoratorBean, current);
 
         if (i == chain.size() - 1) {

@@ -900,7 +900,7 @@ public @interface Logged {}
 Then create the interceptor class annotated with `@Interceptor` and your binding annotation:
 
 ```java
-@ApplicationScoped
+@Dependent
 @Interceptor
 @Logged
 public class LoggingInterceptor {
@@ -914,6 +914,8 @@ public class LoggingInterceptor {
     }
 }
 ```
+
+An interceptor is `@Dependent` (CDI 4.0, 9.2): each instance of an intercepted bean gets its own instance of the interceptor, created with it, used for all its intercepted calls and destroyed with it, with its `@PreDestroy` method. Keep state shared by all the intercepted instances in a bean the interceptor injects, such as an `@ApplicationScoped` one. An interceptor that declares another scope, such as `@ApplicationScoped` or `@Singleton`, is a compile error.
 
 ### 2.9.2 @AroundInvoke
 
@@ -968,13 +970,13 @@ The `InvocationContext` passed to the `@AroundInvoke` method provides:
 When several interceptors apply to a method, they are called by ascending `@Priority` of the interceptor class: the lowest value is called first and is the outermost, the highest is the closest to the method. An interceptor without `@Priority` has `Interceptor.Priority.APPLICATION` (2000).
 
 ```java
-@ApplicationScoped
+@Dependent
 @Interceptor
 @Logged
 @Priority(100)
 public class LoggingInterceptor { ... }   // called first
 
-@ApplicationScoped
+@Dependent
 @Interceptor
 @Secured
 @Priority(200)
@@ -993,7 +995,7 @@ These methods are marked `@GwtIncompatible` in the Jakarta Interceptors API and 
 Additionally:
 * Only `public`, non-`static`, non-`final` methods can be intercepted
 * `@PostConstruct` and `@PreDestroy` lifecycle methods are excluded from interception
-* Interceptor classes must be managed beans (annotated with a scope such as `@ApplicationScoped`)
+* Interceptor classes must be `@Dependent`, or declare no scope
 
 ## 2.10 Decorators
 
@@ -1015,7 +1017,7 @@ public class CreditCardPaymentService implements PaymentService {
     }
 }
 
-@ApplicationScoped
+@Dependent
 @Decorator
 @Priority(1000)
 public class LoggingPaymentDecorator implements PaymentService {
@@ -1041,6 +1043,8 @@ PaymentService paymentService; // returns LoggingPaymentDecorator
 CreditCardPaymentService directService; // returns the original bean
 ```
 
+A decorator is `@Dependent` (CDI 4.0, 10.1): an instance of the decorator is bound to an instance of the bean it decorates. The decorator of an `@ApplicationScoped` or `@Singleton` bean has one instance, like the bean; each instance of a `@Dependent` bean gets its own decorator, destroyed with it. A decorator that declares another scope is a compile error.
+
 ### 2.10.2 Decorator Chains
 
 Multiple decorators for the same interface are ordered by `@Priority` (lowest value = innermost, closest to the original bean):
@@ -1058,7 +1062,7 @@ Call chain: `SecurityDecorator → LoggingDecorator → CreditCardPaymentService
 ### 2.10.3 Limitations
 
 * Only interface-based decoration is supported — you cannot decorate a concrete class directly
-* Decorator classes must be managed beans (annotated with a scope such as `@ApplicationScoped`)
+* Decorator classes must be `@Dependent`, or declare no scope
 * Each decorator must have exactly one `@Inject @Delegate` field
 
 ## 2.11 BeanManager

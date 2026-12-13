@@ -76,6 +76,9 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
         instance = new ${bean}(<#if constructorParams??>${constructorParams?no_esc}</#if>);
     </#if>
   </#if>
+  <#list interceptorInstances![] as call>
+        ${call?no_esc};
+  </#list>
 </#if>
         addDependencyConstructor(instance, deps);
         deps.clear();

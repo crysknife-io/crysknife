@@ -62,6 +62,9 @@ public class BeanDefinition implements Definition {
   private final Set<TypeMirror> additionalAssignableTypes = new LinkedHashSet<>();
   private final Set<TypeMirror> excludedAssignableTypes = new LinkedHashSet<>();
 
+  /** The scope the bean takes instead of the one it declares: a decorator takes its bean's. */
+  private Annotation scope;
+
 
   public BeanDefinition(TypeMirror type) {
     this.type = type;
@@ -147,7 +150,14 @@ public class BeanDefinition implements Definition {
     return excludedAssignableTypes;
   }
 
+  public void setScope(Annotation scope) {
+    this.scope = scope;
+  }
+
   public Annotation getScope() {
+    if (scope != null) {
+      return scope;
+    }
     if (MoreTypes.asTypeElement(type).getAnnotation(Singleton.class) != null) {
       return MoreTypes.asTypeElement(type).getAnnotation(Singleton.class);
     }
