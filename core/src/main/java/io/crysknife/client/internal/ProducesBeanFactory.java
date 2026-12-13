@@ -14,6 +14,7 @@
 
 package io.crysknife.client.internal;
 
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import jakarta.enterprise.context.Dependent;
@@ -21,32 +22,60 @@ import jakarta.enterprise.context.Dependent;
 import io.crysknife.client.BeanManager;
 
 /**
+ * Creates the instances of a producer method. If the producer has a disposer method
+ * ({@code @Disposes}), each instance is registered with the bean manager, so that destroying it
+ * (with its owner, by {@link BeanManager#destroyBean(Object)} or a {@code ManagedInstance}) calls
+ * the disposer once.
+ *
  * @author Dmitrii Tikhomirov Created by treblereel 9/29/21
  */
 public class ProducesBeanFactory<T> extends BeanFactory<T> {
 
   private final Supplier<T> producer;
 
+  private final Consumer<T> disposer;
+
   public ProducesBeanFactory(BeanManager beanManager, Supplier<T> producer) {
+    this(beanManager, producer, null);
+  }
+
+  public ProducesBeanFactory(BeanManager beanManager, Supplier<T> producer,
+      Consumer<T> disposer) {
     super(beanManager);
     this.producer = producer;
+    this.disposer = disposer;
   }
 
   @Override()
   public T createInstance() {
-    this.instance = producer.get();
+    this.instance = produce();
     return instance;
   }
 
   @Override()
   public T getInstance() {
     if (beanDef.getScope().equals(Dependent.class)) {
-      return producer.get();
+      return produce();
     } else {
       if (instance == null) {
-        instance = producer.get();
+        instance = produce();
       }
       return instance;
+    }
+  }
+
+  private T produce() {
+    T produced = producer.get();
+    if (disposer != null && produced != null) {
+      beanManager.addBeanInstanceToPool(produced, this);
+    }
+    return produced;
+  }
+
+  @Override
+  protected void onDestroy(T instance) {
+    if (disposer != null) {
+      disposer.accept(instance);
     }
   }
 

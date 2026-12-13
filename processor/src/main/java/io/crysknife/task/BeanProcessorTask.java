@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import jakarta.enterprise.context.Dependent;
+import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
 import jakarta.inject.Qualifier;
@@ -62,6 +63,7 @@ import io.crysknife.generator.api.WiringElementType;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.generator.context.oracle.BeanOracle;
 import io.crysknife.logger.TreeLogger;
+import io.crysknife.processor.DisposesProcessor;
 import io.crysknife.processor.ProducesProcessor;
 import io.crysknife.util.TypeUtils;
 
@@ -113,6 +115,7 @@ public class BeanProcessorTask implements Task {
   private void process() {
     processInjectionPointsInUnscopedBeans();
     findProduces();
+    findDisposers();
 
     processTypes();
     processTypeDecorators();
@@ -252,6 +255,16 @@ public class BeanProcessorTask implements Task {
       for (UnableToCompleteException error : errors) {
         logger.log(TreeLogger.Type.ERROR, error.getMessage());
       }
+      throw new GenerationException();
+    }
+  }
+
+  private void findDisposers() {
+    Set<Element> disposed = new HashSet<>(roundEnvironment.getElementsAnnotatedWith(Disposes.class));
+    disposed.addAll(iocContext.getParametersByAnnotation(Disposes.class.getCanonicalName()));
+    List<String> errors = new DisposesProcessor(iocContext).process(disposed);
+    if (!errors.isEmpty()) {
+      errors.forEach(error -> logger.log(TreeLogger.Type.ERROR, error));
       throw new GenerationException();
     }
   }

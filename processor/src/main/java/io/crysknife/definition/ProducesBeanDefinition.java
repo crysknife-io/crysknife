@@ -17,6 +17,7 @@ package io.crysknife.definition;
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.Dependent;
@@ -37,6 +38,8 @@ public class ProducesBeanDefinition extends BeanDefinition {
   private List<AnnotationMirror> qualifiers;
 
   private List<ProducesBeanDefinition> subtypes = new ArrayList<>();
+
+  private ExecutableElement disposer;
 
 
   public ProducesBeanDefinition(ExecutableElement method, List<AnnotationMirror> qualifiers) {
@@ -70,6 +73,15 @@ public class ProducesBeanDefinition extends BeanDefinition {
 
   public ExecutableElement getMethod() {
     return method;
+  }
+
+  /** The disposer method ({@code @Disposes}) of this producer, if it has one. */
+  public Optional<ExecutableElement> getDisposer() {
+    return Optional.ofNullable(disposer);
+  }
+
+  public void setDisposer(ExecutableElement disposer) {
+    this.disposer = disposer;
   }
 
   public List<AnnotationMirror> getQualifier() {
