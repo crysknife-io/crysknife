@@ -19,11 +19,9 @@ import java.util.stream.Collectors;
 
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
-import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeMirror;
 
 import com.google.auto.common.MoreElements;
-import com.google.auto.common.MoreTypes;
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.MethodDefinition;
 import io.crysknife.definition.MethodDefinitionFactory;
@@ -70,11 +68,7 @@ public class MethodParamDecoratorTask implements Task {
               TypeMirror erased = iocContext.getGenerationContext().getTypes()
                   .erasure(e.getEnclosingElement().asType());
               BeanDefinition bean = iocContext.getBeans().get(erased);
-              ExecutableType methodType = (ExecutableType) e.asType();
-              bean.getMethods().stream()
-                  .filter(mmethod -> MoreTypes.asExecutable(mmethod.getExecutableElement().asType())
-                      .equals(methodType))
-                  .findFirst().orElse(methodDefinitionFactory.of(bean, e)).getDecorators()
+              methodDefinitionFactory.getOrCreate(bean, e).getDecorators()
                   .addAll(iocGeneratorMetaCollectionEntry.getValue().stream()
                       .map(em -> (IOCGenerator<MethodDefinition>) em).collect(Collectors.toSet()));
             });

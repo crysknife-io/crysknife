@@ -38,7 +38,6 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
-import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
@@ -225,11 +224,7 @@ public class BeanProcessorTask implements Task {
 
               elements.forEach(e -> {
                 BeanDefinition bean = iocContext.getBean(e.getEnclosingElement().asType());
-                ExecutableType methodType = (ExecutableType) e.asType();
-                bean.getMethods().stream()
-                    .filter(mmethod -> MoreTypes
-                        .asExecutable(mmethod.getExecutableElement().asType()).equals(methodType))
-                    .findFirst().orElse(methodDefinitionFactory.of(bean, e)).getDecorators()
+                methodDefinitionFactory.getOrCreate(bean, e).getDecorators()
                     .addAll(iocGeneratorMetaCollectionEntry.getValue().stream()
                         .map(em -> (IOCGenerator<MethodDefinition>) em)
                         .collect(Collectors.toSet()));
