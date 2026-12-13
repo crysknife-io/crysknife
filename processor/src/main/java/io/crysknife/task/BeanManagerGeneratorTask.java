@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import jakarta.enterprise.event.Observes;
@@ -36,6 +37,7 @@ import jakarta.inject.Named;
 import jakarta.inject.Provider;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.Element;
+import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.MirroredTypesException;
@@ -396,6 +398,39 @@ public class BeanManagerGeneratorTask implements Task {
 
     }
 
+    /**
+     * A {@code Consumer} that calls the disposer method with the instance: statically, or on the
+     * producer bean, as the producer method itself is called.
+     */
+    private ObjectCreationExpr disposer(ProducesBeanDefinition producesBeanDefinition,
+        ExecutableElement disposer, TypeMirror erased) {
+      Expression target;
+      if (disposer.getModifiers().contains(javax.lang.model.element.Modifier.STATIC)) {
+        target = new NameExpr(TypeUtils.getQualifiedName(producesBeanDefinition.getProducer()));
+      } else {
+        target = new MethodCallExpr(
+            new MethodCallExpr(new FieldAccessExpr(new NameExpr("BeanManagerImpl"), "this"),
+                "lookupBean").addArgument(
+                    producesBeanDefinition.getProducer().getQualifiedName().toString() + ".class"),
+            "getInstance");
+      }
+
+      MethodDeclaration accept = new MethodDeclaration();
+      accept.setModifiers(Modifier.Keyword.PUBLIC);
+      accept.setName("accept");
+      accept.setType("void");
+      accept.addParameter(erased.toString(), "instance");
+      accept.getBody().ifPresent(body -> body.addAndGetStatement(
+          new MethodCallExpr(target, disposer.getSimpleName().toString())
+              .addArgument(new NameExpr("instance"))));
+
+      ObjectCreationExpr consumer = new ObjectCreationExpr()
+          .setType(new ClassOrInterfaceType().setName(Consumer.class.getCanonicalName())
+              .setTypeArguments(new ClassOrInterfaceType().setName(erased.toString())));
+      consumer.setAnonymousClassBody(new NodeList<>(accept));
+      return consumer;
+    }
+
     private void addProducesBeanDefinition(ProducesBeanDefinition producesBeanDefinition) {
       producesBeanDefinition.getSubtypes().forEach(this::addProducesBeanDefinition);
 
@@ -461,6 +496,9 @@ public class BeanManagerGeneratorTask implements Task {
 
       ObjectCreationExpr factory = new ObjectCreationExpr().setType(producerType)
           .addArgument(new ThisExpr()).addArgument(supplier);
+      producesBeanDefinition.getDisposer()
+          .ifPresent(disposer -> factory.addArgument(disposer(producesBeanDefinition, disposer,
+              erased)));
 
       builderCallExpr = new MethodCallExpr(builderCallExpr, "withFactory").addArgument(factory);
       builderCallExpr = new MethodCallExpr(builderCallExpr, "build");

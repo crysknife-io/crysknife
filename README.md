@@ -243,7 +243,7 @@ How to compile and run your application and how to run development mode, please 
 
 CDI stands for Contexts and Dependency Injection. Dependency Injection is a design pattern that allows us to remove the hard-coded dependencies and make our application loosely coupled, extendable and maintainable. Crysknife doesn't support transactions. 
 
-Crysknife implements a subset of CDI. Not supported: `@Nonbinding`, `@Stereotype`, `@Disposes`, `@Vetoed`, `@ObservesAsync`, `@RequestScoped`/`@SessionScoped`/`@ConversationScoped` and custom scopes, `beans.xml`.
+Crysknife implements a subset of CDI. Not supported: `@Nonbinding`, `@Stereotype`, `@Vetoed`, `@ObservesAsync`, `@RequestScoped`/`@SessionScoped`/`@ConversationScoped` and custom scopes, `beans.xml`.
 
 tip: It's important to note that Crysknife provides lazy initialization of beans. It means that the bean is created only when it is needed.
 
@@ -719,7 +719,39 @@ public class PaymentProducer {
 }
 ```
 
-Only producer methods are supported: `@Produces` on a field and disposer methods (`@Disposes`) are not.
+Only producer methods are supported, not `@Produces` on a field.
+
+### 2.6.1 Disposer methods
+
+A disposer method releases what a producer method created: a `WebSocket`, an observer, a timer, any object whose class you do not own and so cannot give a `@PreDestroy` method. It is a method of the same class as the producer, with one parameter annotated `@Disposes`:
+
+```java
+@ApplicationScoped
+public class SocketProducer {
+
+    @Produces
+    @Dependent
+    public WebSocket socket() {
+        return new WebSocket("wss://example.com/updates");
+    }
+
+    public void close(@Disposes WebSocket socket) {
+        socket.close();
+    }
+}
+```
+
+The disposer is called once for each produced instance, when that instance is destroyed:
+
+* a `@Dependent` instance, together with the bean it was injected into;
+* any instance, by `BeanManager.destroyBean(instance)` or `ManagedInstance.destroy(instance)` / `destroyAll()`. A normal-scoped (`@ApplicationScoped`, `@Singleton`) product is produced again on the next lookup.
+
+A disposer disposes the producers of its own class whose type is assignable to the `@Disposes` parameter and whose qualifiers (`@Named` included) are those of the parameter. It may be `static`. The processor reports a build error when a disposer:
+
+* is not `public`;
+* has more than one `@Disposes` parameter, or other parameters (injecting them is not supported yet);
+* matches no producer method, or a producer that already has a disposer;
+* disposes `String`, `Boolean` or `Double`: J2CL represents them as JS primitives, which cannot be tracked.
 
 ## 2.7. Events
 
