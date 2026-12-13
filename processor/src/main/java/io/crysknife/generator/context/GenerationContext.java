@@ -42,7 +42,7 @@ public class GenerationContext {
   private final RoundEnvironment roundEnvironment;
   private final ProcessingEnvironment processingEnvironment;
   private final ScanResult scanResult;
-  private final ResourceOracle resourceOracle = new ResourceOracleImpl(this);
+  private final ResourceOracle resourceOracle;
   private ExecutionEnv executionEnv = ExecutionEnv.J2CL;
 
   private final String[] disabled = {"io.crysknife.generator", "io.crysknife.validation",
@@ -56,6 +56,8 @@ public class GenerationContext {
     this.application = application;
     this.roundEnvironment = roundEnvironment;
     this.processingEnvironment = processingEnvironment;
+    this.resourceOracle = new ResourceOracleImpl(processingEnvironment.getFiler(),
+        GenerationContext.class.getClassLoader());
 
     Application applicationAnnotation = application.getAnnotation(Application.class);
 

@@ -14,11 +14,6 @@
 
 package io.crysknife.ui.templates.generator;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
-
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.type.TypeMirror;
 
@@ -108,13 +103,6 @@ public class TemplatedGeneratorUtils {
     }
     // NUL takes two bytes in modified UTF-8, and a surrogate is written as a char of its own
     return c <= 0x07FF ? 2 : 3;
-  }
-
-  /** The text of a template resource: always UTF-8, whatever the JVM's default charset. */
-  static String readUtf8(URL url) throws IOException {
-    try (InputStream in = url.openStream()) {
-      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-    }
   }
 
   /**
