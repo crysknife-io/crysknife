@@ -43,7 +43,7 @@ import io.crysknife.ui.databinding.annotation.Bound;
 import io.crysknife.ui.databinding.api.Converter;
 import io.crysknife.ui.databinding.api.HasValue;
 
-@Generator(priority = 100)
+@Generator(priority = 100, platforms = {"j2cl", "jre"})
 public class BoundDecorator extends IOCGenerator<VariableDefinition> {
 
   public BoundDecorator(TreeLogger treeLogger, IOCContext iocContext) {

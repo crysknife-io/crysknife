@@ -13,10 +13,13 @@
  */
 package io.crysknife.platform;
 
+import java.util.Arrays;
 import java.util.List;
 
 import javax.tools.Diagnostic;
 
+import io.crysknife.exception.GenerationException;
+import io.crysknife.generator.api.Generator;
 import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
@@ -71,5 +74,17 @@ public abstract class Platform {
    */
   public List<Task> finalTasks(IOCContext iocContext, TreeLogger logger) {
     return List.of();
+  }
+
+  /** Fails if {@code generatorType} declares platforms and this one is not among them. */
+  public void checkGenerator(Class<?> generatorType) {
+    Generator generator = generatorType.getAnnotation(Generator.class);
+    if (generator == null || generator.platforms().length == 0
+        || Arrays.asList(generator.platforms()).contains(name())) {
+      return;
+    }
+    throw new GenerationException("Generator " + generatorType.getName()
+        + " does not support the " + name() + " platform, only: "
+        + String.join(", ", generator.platforms()));
   }
 }

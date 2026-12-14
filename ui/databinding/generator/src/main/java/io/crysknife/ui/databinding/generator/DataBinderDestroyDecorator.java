@@ -31,7 +31,7 @@ import io.crysknife.logger.TreeLogger;
  *
  * @author Dmitrii Tikhomirov
  */
-@Generator(priority = 100)
+@Generator(priority = 100, platforms = {"j2cl", "jre"})
 public class DataBinderDestroyDecorator extends IOCGenerator<VariableDefinition> {
 
   private static final String DATA_BINDER = "io.crysknife.ui.databinding.api.DataBinder";

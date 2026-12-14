@@ -57,7 +57,7 @@ import org.jboss.gwt.elemento.processor.context.TemplateContext;
 import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
 
-@Generator
+@Generator(platforms = {"j2cl", "jre"})
 public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
 
     private final TypeElement isElement;

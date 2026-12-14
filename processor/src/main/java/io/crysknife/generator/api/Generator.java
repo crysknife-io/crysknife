@@ -31,4 +31,11 @@ public @interface Generator {
 
   /** Lower values execute first; equal priorities are ordered by fully qualified class name. */
   int priority() default 10000;
+
+  /**
+   * The platforms ({@code crysknife.platform} names: {@code j2cl}, {@code jre}, {@code gwt2}) the
+   * generator supports; empty means every platform. On any other platform the generator is a
+   * compile error rather than broken generated code.
+   */
+  String[] platforms() default {};
 }

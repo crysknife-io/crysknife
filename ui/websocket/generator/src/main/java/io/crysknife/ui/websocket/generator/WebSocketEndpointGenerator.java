@@ -49,7 +49,7 @@ import io.crysknife.logger.TreeLogger;
 import io.crysknife.ui.websocket.client.BrowserWebSocketConnector;
 import io.crysknife.ui.websocket.client.WebSocketConnector;
 
-@Generator(priority = 100003)
+@Generator(priority = 100003, platforms = {"j2cl", "jre"})
 public class WebSocketEndpointGenerator extends IOCGenerator<BeanDefinition> {
 
     private TypeMirror sessionType;

@@ -47,6 +47,7 @@ import io.crysknife.generator.context.GenerationContext;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
 import io.crysknife.platform.AbstractBeanFactoryWriter;
+import io.crysknife.platform.j2cl.J2clPlatform;
 import io.crysknife.task.FireAfterTask;
 import io.crysknife.task.FireBeforeTask;
 import io.crysknife.task.InitAndRegisterGeneratorsTask;
@@ -82,6 +83,7 @@ public class GeneratorOrderingTest {
     when(generationContext.getProcessingEnvironment()).thenReturn(environment);
     when(generationContext.getElements()).thenReturn(elements);
     when(generationContext.getTypes()).thenReturn(types);
+    when(generationContext.getPlatform()).thenReturn(new J2clPlatform());
     when(generationContext.getScanResult()).thenReturn(scanResult);
     context = new IOCContext(generationContext);
   }

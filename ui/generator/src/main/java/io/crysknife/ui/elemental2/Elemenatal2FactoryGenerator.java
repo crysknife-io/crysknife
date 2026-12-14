@@ -44,7 +44,7 @@ import static io.crysknife.ui.elemental2.ElmToTagMapping.HTML_ELEMENTS;
 /**
  * @author Dmitrii Tikhomirov Created by treblereel 4/7/19
  */
-@Generator(priority = 100000)
+@Generator(priority = 100000, platforms = {"j2cl", "jre"})
 public class Elemenatal2FactoryGenerator extends IOCGenerator<BeanDefinition> {
 
     public Elemenatal2FactoryGenerator(TreeLogger treeLogger, IOCContext iocContext) {

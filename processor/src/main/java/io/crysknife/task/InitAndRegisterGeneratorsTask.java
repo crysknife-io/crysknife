@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javax.lang.model.element.TypeElement;
+import javax.tools.Diagnostic;
 
 import io.crysknife.exception.GenerationException;
 import io.crysknife.exception.UnableToCompleteException;
@@ -72,6 +73,13 @@ public class InitAndRegisterGeneratorsTask implements Task {
                 TypeElement typeElement =
                         context.getGenerationContext().getElements().getTypeElement(generator);
                 generatorValidator.validate(typeElement);
+                try {
+                    context.getGenerationContext().getPlatform().checkGenerator(generatorType);
+                } catch (GenerationException e) {
+                    context.getGenerationContext().getProcessingEnvironment().getMessager()
+                            .printMessage(Diagnostic.Kind.ERROR, e.getMessage());
+                    throw e;
+                }
                 Constructor<?> c = generatorType.getConstructor(TreeLogger.class, IOCContext.class);
                 ((IOCGenerator<?>) c.newInstance(
                         logger.branch(TreeLogger.INFO, "register generator: " + generator),

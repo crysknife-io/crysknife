@@ -68,7 +68,7 @@ import org.treblereel.j2cl.processors.utils.J2CLUtils;
 /**
  * Derived from GWT3-processor TranslationBundleGenerator, adapted for Crysknife.
  */
-@Generator(priority = 100002)
+@Generator(priority = 100002, platforms = {"j2cl", "jre"})
 public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
 
   private static final String XTB_PACKAGE = "io.crysknife.ui.translation";
