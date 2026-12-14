@@ -338,9 +338,11 @@ As for other types, beans with a qualifier are not candidates for an unqualified
 
 ### 2.4.2 Circular dependencies
 
+Beans that need each other to be constructed form a cycle that can never complete, so it is a compile error, reported with the path of the cycle: `Circular dependency between constructors: a.A -> a.B -> a.A`. A bean needs the beans injected into its constructor, and the bean declaring the producer method of a produced constructor parameter, unless that method is static. Field injection and `Instance<T>` are resolved lazily and do not close a cycle, so the usual way out is to inject one side into a field or through `Instance<T>`.
+
 **Note:** `@CircularDependency` is deprecated and should not be used in new code. A cycle between beans is a design problem: break it by moving the shared logic into a third bean, or by decoupling the two beans with an event. The annotation is described here for existing code that still relies on it.
 
-Two `@ApplicationScoped` or `@Singleton` beans that inject each other through their constructors are allowed when both are annotated with `@io.crysknife.annotation.CircularDependency`. Each is injected and looked up as a generated subclass, a proxy that forwards method calls to the bean, which is created once the cycle is resolved.
+Two `@ApplicationScoped` or `@Singleton` beans that inject each other through their constructors are allowed when both are annotated with `@io.crysknife.annotation.CircularDependency`. Every bean of the cycle must be annotated: with only some of them, beans of the cycle would be created twice. Each is injected and looked up as a generated subclass, a proxy that forwards method calls to the bean, which is created once the cycle is resolved.
 
 ```java
 @ApplicationScoped
