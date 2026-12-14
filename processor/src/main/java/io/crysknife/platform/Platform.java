@@ -1,0 +1,30 @@
+/*
+ * Copyright © 2020 Treblereel
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
+package io.crysknife.platform;
+
+import io.crysknife.generator.context.ExecutionEnv;
+
+/**
+ * A target platform of the generated code. It is chosen once per compilation by
+ * {@link PlatformSelector} and is the only place that knows how code is generated for its target:
+ * everything platform-specific is produced by the backends it creates.
+ */
+public abstract class Platform {
+
+  /** The identifier of this platform. */
+  public abstract ExecutionEnv env();
+
+  /** The directory of this platform's templates, under {@code templates/}. */
+  public abstract String templateDir();
+}

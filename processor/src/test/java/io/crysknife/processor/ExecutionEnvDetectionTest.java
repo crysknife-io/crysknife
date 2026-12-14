@@ -15,6 +15,7 @@
 package io.crysknife.processor;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 
 import io.crysknife.processor.ProcessorTestCompiler.Result;
@@ -31,6 +32,7 @@ import static org.junit.Assert.assertTrue;
 public class ExecutionEnvDetectionTest {
 
   private static final String JRE_MODE = "JRE generation mode";
+  private static final String J2CL_MODE = "J2CL generation mode";
 
   private static final String APP = "package test.q;\n"
       + "import io.crysknife.annotation.Application;\n"
@@ -52,5 +54,33 @@ public class ExecutionEnvDetectionTest {
     Result result = ProcessorTestCompiler.compile(Map.of("App", APP));
 
     assertFalse(result.warnings.toString(), result.hasWarning(JRE_MODE));
+    assertTrue(result.warnings.toString(), result.hasWarning(J2CL_MODE));
+  }
+
+  @Test
+  public void optionSelectsJreWithoutAspectj() throws IOException {
+    Result result = ProcessorTestCompiler.compileWithOptions(Map.of("App", APP),
+        List.of("-Acrysknife.platform=jre"));
+
+    assertTrue(result.warnings.toString(), result.hasWarning(JRE_MODE));
+  }
+
+  @Test
+  public void optionWinsOverAspectj() throws IOException {
+    Result result = ProcessorTestCompiler.compileWithOptions(
+        Map.of("App", APP, "org/aspectj/lang/ProceedingJoinPoint", JOIN_POINT),
+        List.of("-Acrysknife.platform=j2cl"));
+
+    assertFalse(result.warnings.toString(), result.hasWarning(JRE_MODE));
+    assertTrue(result.warnings.toString(), result.hasWarning(J2CL_MODE));
+  }
+
+  @Test
+  public void unknownPlatformIsAnError() throws IOException {
+    Result result = ProcessorTestCompiler.compileWithOptions(Map.of("App", APP),
+        List.of("-Acrysknife.platform=gwt3"));
+
+    assertTrue(result.errors.toString(), result.errors.stream()
+        .anyMatch(error -> error.contains("gwt3") && error.contains("j2cl, jre")));
   }
 }

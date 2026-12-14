@@ -70,10 +70,12 @@ public class PlatformBoundaryTest {
         offenders.isEmpty());
   }
 
+  /** io.crysknife.platform itself chooses the platform, so it may name every one of them. */
   @Test
   public void platformPackagesDoNotImportEachOther() {
     List<String> offenders = files(SOURCES, ".java").stream()
-        .filter(file -> relative(SOURCES, file).startsWith(PLATFORM))
+        .filter(file -> PLATFORMS.stream()
+            .anyMatch(own -> relative(SOURCES, file).startsWith(PLATFORM + own + "/")))
         .filter(file -> PLATFORMS.stream().anyMatch(other -> {
           String own = relative(SOURCES, file).substring(PLATFORM.length());
           return !own.startsWith(other + "/")

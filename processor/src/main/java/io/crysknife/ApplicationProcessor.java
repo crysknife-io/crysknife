@@ -43,6 +43,7 @@ import io.crysknife.generator.context.GenerationContext;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.PrintWriterTreeLogger;
 import io.crysknife.logger.TreeLogger;
+import io.crysknife.platform.PlatformSelector;
 import io.crysknife.task.AfterBurnFactoryStepTask;
 import io.crysknife.task.BeanInfoGenerator;
 import io.crysknife.task.BeanProcessorTask;
@@ -66,6 +67,11 @@ public class ApplicationProcessor extends AbstractProcessor {
     @Override
     public SourceVersion getSupportedSourceVersion() {
         return SourceVersion.latestSupported();
+    }
+
+    @Override
+    public Set<String> getSupportedOptions() {
+        return Set.of(PlatformSelector.OPTION);
     }
 
     @Override
