@@ -48,7 +48,8 @@ public class GenerationContext {
 
   private final String[] disabled = {"io.crysknife.generator", "io.crysknife.validation",
       "io.crysknife.util", "io.crysknife.task", "io.crysknife.processor", "io.crysknife.logger",
-      "io.crysknife.definition", "io.crysknife.com.google", "io.crysknife.client.utils"};
+      "io.crysknife.definition", "io.crysknife.com.google", "io.crysknife.client.utils",
+      "io.crysknife.platform"};
 
   private final String[] enabled = {"io.crysknife"};
 

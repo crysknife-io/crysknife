@@ -13,14 +13,18 @@
  */
 package io.crysknife.platform.jre;
 
+import java.util.List;
+
 import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
+import io.crysknife.logger.TreeLogger;
 import io.crysknife.platform.AbstractBeanFactoryWriter;
 import io.crysknife.platform.AbstractBootstrapWriter;
 import io.crysknife.platform.AbstractInterceptedSubclassWriter;
 import io.crysknife.platform.AbstractProxyWriter;
 import io.crysknife.platform.MemberAccess;
 import io.crysknife.platform.Platform;
+import io.crysknife.task.Task;
 
 /** Code for the JVM, with AspectJ weaving the lazy field injection. */
 public class JrePlatform extends Platform {
@@ -58,5 +62,10 @@ public class JrePlatform extends Platform {
   @Override
   public AbstractProxyWriter proxyWriter(IOCContext iocContext) {
     return new JreProxyWriter(iocContext);
+  }
+
+  @Override
+  public List<Task> extraTasks(IOCContext iocContext, TreeLogger logger) {
+    return List.of(new JreBeanInfoTask(iocContext, logger));
   }
 }

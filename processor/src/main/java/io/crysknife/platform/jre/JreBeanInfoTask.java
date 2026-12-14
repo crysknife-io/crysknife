@@ -12,7 +12,7 @@
  * the License.
  */
 
-package io.crysknife.task;
+package io.crysknife.platform.jre;
 
 import java.io.IOException;
 import java.io.Writer;
@@ -26,20 +26,22 @@ import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.ProducesBeanDefinition;
 import io.crysknife.exception.GenerationException;
 import io.crysknife.exception.UnableToCompleteException;
-import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
-import io.crysknife.generator.info.AbstractBeanInfoGenerator;
-import io.crysknife.generator.info.BeanInfoJREGeneratorBuilder;
-import io.crysknife.generator.info.InterceptorGenerator;
 import io.crysknife.logger.TreeLogger;
+import io.crysknife.platform.jre.info.AbstractBeanInfoGenerator;
+import io.crysknife.platform.jre.info.BeanInfoJREGeneratorBuilder;
+import io.crysknife.platform.jre.info.InterceptorGenerator;
+import io.crysknife.task.Task;
 
 import static javax.lang.model.element.Modifier.ABSTRACT;
 
 /**
+ * Generates the AspectJ aspects that inject the fields of the beans lazily on the JRE.
+ *
  * @author Dmitrii Tikhomirov Created by treblereel 4/26/20
  */
-public class BeanInfoGenerator implements Task {
+public class JreBeanInfoTask implements Task {
 
   private IOCContext iocContext;
   private AbstractBeanInfoGenerator generator;
@@ -47,18 +49,13 @@ public class BeanInfoGenerator implements Task {
   private InterceptorGenerator interceptorGenerator;
 
 
-  public BeanInfoGenerator(IOCContext iocContext, TreeLogger logger) {
+  public JreBeanInfoTask(IOCContext iocContext, TreeLogger logger) {
     this.iocContext = iocContext;
-    if (iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.JRE)) {
-      generator = new BeanInfoJREGeneratorBuilder(iocContext);
-      interceptorGenerator = new InterceptorGenerator(iocContext);
-    }
+    generator = new BeanInfoJREGeneratorBuilder(iocContext);
+    interceptorGenerator = new InterceptorGenerator(iocContext);
   }
 
   public void execute() throws UnableToCompleteException {
-    if (generator == null) {
-      return;
-    }
 
     new InfoGenerator().generate();
 

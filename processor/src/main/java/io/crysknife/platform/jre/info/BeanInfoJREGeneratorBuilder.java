@@ -12,9 +12,7 @@
  * the License.
  */
 
-package io.crysknife.generator.info;
-
-import java.io.IOException;
+package io.crysknife.platform.jre.info;
 
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.generator.context.IOCContext;
@@ -22,13 +20,19 @@ import io.crysknife.generator.context.IOCContext;
 /**
  * @author Dmitrii Tikhomirov Created by treblereel 4/26/20
  */
-public abstract class AbstractBeanInfoGenerator {
+public class BeanInfoJREGeneratorBuilder extends AbstractBeanInfoGenerator {
 
-  protected IOCContext iocContext;
+  private InterceptorGenerator interceptorGenerator;
 
-  protected AbstractBeanInfoGenerator(IOCContext iocContext) {
-    this.iocContext = iocContext;
+  public BeanInfoJREGeneratorBuilder(IOCContext iocContext) {
+    super(iocContext);
+    this.interceptorGenerator = new InterceptorGenerator(iocContext);
   }
 
-  public abstract String build(BeanDefinition bean) throws IOException;
+  @Override
+  public String build(BeanDefinition bean) {
+    interceptorGenerator.generate(bean);
+    return "";
+  }
+
 }

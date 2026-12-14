@@ -13,8 +13,12 @@
  */
 package io.crysknife.platform;
 
+import java.util.List;
+
 import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
+import io.crysknife.logger.TreeLogger;
+import io.crysknife.task.Task;
 
 /**
  * A target platform of the generated code. It is chosen once per compilation by
@@ -44,4 +48,9 @@ public abstract class Platform {
 
   /** Renders the proxy of a {@code @CircularDependency} bean. */
   public abstract AbstractProxyWriter proxyWriter(IOCContext iocContext);
+
+  /** Tasks only this platform runs, after the factories are generated. */
+  public List<Task> extraTasks(IOCContext iocContext, TreeLogger logger) {
+    return List.of();
+  }
 }

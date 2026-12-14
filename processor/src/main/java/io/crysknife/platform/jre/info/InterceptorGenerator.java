@@ -12,7 +12,7 @@
  * the License.
  */
 
-package io.crysknife.generator.info;
+package io.crysknife.platform.jre.info;
 
 import java.io.IOException;
 import java.io.Writer;
