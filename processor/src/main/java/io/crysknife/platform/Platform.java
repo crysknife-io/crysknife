@@ -14,6 +14,7 @@
 package io.crysknife.platform;
 
 import io.crysknife.generator.context.ExecutionEnv;
+import io.crysknife.generator.context.IOCContext;
 
 /**
  * A target platform of the generated code. It is chosen once per compilation by
@@ -27,4 +28,7 @@ public abstract class Platform {
 
   /** The directory of this platform's templates, under {@code templates/}. */
   public abstract String templateDir();
+
+  /** How generated code reaches the members of a bean. */
+  public abstract MemberAccess memberAccess(IOCContext iocContext);
 }

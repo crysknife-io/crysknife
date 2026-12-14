@@ -14,6 +14,8 @@
 package io.crysknife.platform.j2cl;
 
 import io.crysknife.generator.context.ExecutionEnv;
+import io.crysknife.generator.context.IOCContext;
+import io.crysknife.platform.MemberAccess;
 import io.crysknife.platform.Platform;
 
 /** Code for J2CL and the Closure Compiler. */
@@ -27,5 +29,10 @@ public class J2clPlatform extends Platform {
   @Override
   public String templateDir() {
     return "j2cl";
+  }
+
+  @Override
+  public MemberAccess memberAccess(IOCContext iocContext) {
+    return new J2clMemberAccess(iocContext);
   }
 }

@@ -14,6 +14,8 @@
 package io.crysknife.platform.jre;
 
 import io.crysknife.generator.context.ExecutionEnv;
+import io.crysknife.generator.context.IOCContext;
+import io.crysknife.platform.MemberAccess;
 import io.crysknife.platform.Platform;
 
 /** Code for the JVM, with AspectJ weaving the lazy field injection. */
@@ -27,5 +29,10 @@ public class JrePlatform extends Platform {
   @Override
   public String templateDir() {
     return "jre";
+  }
+
+  @Override
+  public MemberAccess memberAccess(IOCContext iocContext) {
+    return new JreMemberAccess(iocContext);
   }
 }

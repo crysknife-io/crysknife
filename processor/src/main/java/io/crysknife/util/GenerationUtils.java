@@ -14,7 +14,6 @@
 
 package io.crysknife.util;
 
-import java.lang.reflect.Method;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -37,10 +36,6 @@ import com.github.javaparser.ast.Modifier;
 import com.github.javaparser.ast.NodeList;
 import com.github.javaparser.ast.body.BodyDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
-import com.github.javaparser.ast.body.Parameter;
-import com.github.javaparser.ast.expr.AssignExpr;
-import com.github.javaparser.ast.expr.CastExpr;
-import com.github.javaparser.ast.expr.EnclosedExpr;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.LambdaExpr;
@@ -49,14 +44,9 @@ import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.github.javaparser.ast.expr.ThisExpr;
-import com.github.javaparser.ast.expr.VariableDeclarationExpr;
-import com.github.javaparser.ast.stmt.BlockStmt;
-import com.github.javaparser.ast.stmt.CatchClause;
 import com.github.javaparser.ast.stmt.ExpressionStmt;
 import com.github.javaparser.ast.stmt.ReturnStmt;
 import com.github.javaparser.ast.stmt.Statement;
-import com.github.javaparser.ast.stmt.ThrowStmt;
-import com.github.javaparser.ast.stmt.TryStmt;
 import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
@@ -64,14 +54,10 @@ import io.crysknife.client.Reflect;
 import io.crysknife.client.internal.QualifierUtil;
 import io.crysknife.client.internal.SimpleInstanceFactoryImpl;
 import io.crysknife.client.internal.proxy.OnFieldAccessed;
-import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.InjectableVariableDefinition;
 import io.crysknife.definition.ProducesBeanDefinition;
 import io.crysknife.exception.GenerationException;
-import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
-import jsinterop.base.Js;
-import org.apache.commons.lang3.reflect.MethodUtils;
 import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
 /**
@@ -121,22 +107,6 @@ public class GenerationUtils {
       }
     }
     return typeQualifiedName;
-  }
-
-  public Expression getFieldAccessCallExpr(BeanDefinition beanDefinition, VariableElement field) {
-    if (!field.getModifiers().contains(javax.lang.model.element.Modifier.PRIVATE)) {
-      if (isTheSame(beanDefinition.getType(), field.getEnclosingElement().asType())) {
-        return new FieldAccessExpr(new NameExpr("instance"), field.getSimpleName().toString());
-      }
-    }
-    return new MethodCallExpr(
-        new MethodCallExpr(new NameExpr(Js.class.getSimpleName()), "asPropertyMap")
-            .addArgument("instance"),
-        "get").addArgument(
-            new MethodCallExpr(new NameExpr(Reflect.class.getSimpleName()), "objectProperty")
-                .addArgument(
-                    new StringLiteralExpr().setString(j2CLUtils.getVariableMangledName(field)))
-                .addArgument("instance"));
   }
 
   public boolean isTheSame(TypeMirror parent, TypeMirror child) {
@@ -237,116 +207,10 @@ public class GenerationUtils {
 
   public Statement generateMethodCall(TypeMirror parent, ExecutableElement method,
       Expression... args) {
-    if (method.getModifiers().contains(javax.lang.model.element.Modifier.PRIVATE)) {
-      if (context.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.JRE)) {
-        return generatePrivateJREMethodCall(method, args);
-      }
-
-      if (context.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.J2CL)) {
-        return generatePrivateJ2CLMethodCall(method, args);
-      }
-
-      throw new GenerationException("Private method calls aren't supported for GWT2");
-    } else {
-      if (isTheSame(parent, method.getEnclosingElement().asType())
-          || context.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.JRE)) {
-        MethodCallExpr result =
-            new MethodCallExpr(new NameExpr("instance"), method.getSimpleName().toString());
-        for (Expression arg : args) {
-          result.addArgument(
-              new MethodCallExpr(new NameExpr(Js.class.getCanonicalName()), "uncheckedCast")
-                  .addArgument(arg));
-        }
-        return new ExpressionStmt(result);
-      } else if (isAccessible(parent, method)) {
-        MethodCallExpr call =
-            new MethodCallExpr(new NameExpr("instance"), method.getSimpleName().toString());
-        for (Expression arg : args) {
-          call.addArgument(arg);
-        }
-        return new ExpressionStmt(call);
-      } else {
-
-        MethodCallExpr call =
-            new MethodCallExpr(
-                new MethodCallExpr(new NameExpr(Js.class.getCanonicalName()),
-                    "<elemental2.core.Function>uncheckedCast").addArgument(
-
-                        new MethodCallExpr(new NameExpr("elemental2.core.Reflect"), "get")
-                            .addArgument("instance").addArgument(
-                                new MethodCallExpr(new NameExpr(Reflect.class.getCanonicalName()),
-                                    "objectProperty")
-                                        .addArgument(new StringLiteralExpr().setString(
-                                            j2CLUtils.getMethodMangledName(method)))
-                                        .addArgument("instance"))),
-                "bind").addArgument("instance");
-
-        for (Expression arg : args) {
-          call.addArgument(arg);
-        }
-        return new ExpressionStmt(new MethodCallExpr(call, "call"));
-      }
-    }
+    return context.getGenerationContext().getPlatform().memberAccess(context)
+        .methodCall(parent, method, args);
   }
 
-  private TryStmt generatePrivateJREMethodCall(ExecutableElement method, Expression[] args) {
-    ThrowStmt throwStmt = new ThrowStmt(new ObjectCreationExpr()
-        .setType(new ClassOrInterfaceType().setName("Error")).addArgument("e"));
-
-    TryStmt ts = new TryStmt();
-    BlockStmt blockStmt = new BlockStmt();
-
-
-    MethodCallExpr getDeclaredMethod =
-        new MethodCallExpr(new NameExpr(MethodUtils.class.getCanonicalName()), "getMatchingMethod");
-    getDeclaredMethod.addArgument(method.getEnclosingElement().toString() + ".class");
-    getDeclaredMethod.addArgument(new StringLiteralExpr().setString(method.getSimpleName().toString()));
-
-    method.getParameters().forEach(param -> {
-      getDeclaredMethod.addArgument(param.asType().toString() + ".class");
-    });
-
-    blockStmt.addAndGetStatement(new AssignExpr()
-        .setTarget(new VariableDeclarationExpr(
-            new ClassOrInterfaceType().setName(Method.class.getCanonicalName()), "method"))
-        .setValue(getDeclaredMethod));
-
-    blockStmt.addAndGetStatement(
-        new MethodCallExpr(new NameExpr("method"), "setAccessible").addArgument("true"));
-    MethodCallExpr invoke =
-        new MethodCallExpr(new NameExpr("method"), "invoke").addArgument("instance");
-    for (Expression arg : args) {
-      invoke.addArgument(arg);
-    }
-
-    blockStmt.addAndGetStatement(invoke);
-    CatchClause catchClause1 = new CatchClause().setParameter(
-        new Parameter().setType(new ClassOrInterfaceType().setName("Exception")).setName("e"));
-    catchClause1.getBody().addAndGetStatement(throwStmt);
-    ts.getCatchClauses().add(catchClause1);
-    ts.setTryBlock(blockStmt);
-
-    return ts;
-  }
-
-  private Statement generatePrivateJ2CLMethodCall(ExecutableElement method, Expression[] args) {
-    String mangleName = j2CLUtils.getMethodMangledName(method);
-    TypeMirror parent =
-        context.getGenerationContext().getTypes().erasure(method.getEnclosingElement().asType());
-    String factoryName = TypeUtils.getQualifiedFactoryName(parent);
-
-    MethodCallExpr bind = new MethodCallExpr(new FieldAccessExpr(new EnclosedExpr(new CastExpr(
-        new ClassOrInterfaceType().setName(factoryName + "."
-            + MoreTypes.asTypeElement(parent).getSimpleName().toString() + "Proxy"),
-        new MethodCallExpr(new NameExpr("jsinterop.base.Js"), "uncheckedCast")
-            .addArgument("instance"))),
-        mangleName), "bind").addArgument("instance");
-    for (Expression arg : args) {
-      bind.addArgument(arg);
-    }
-
-    return new ExpressionStmt(new MethodCallExpr(bind, "call"));
-  }
 
   public boolean isAccessible(TypeMirror caller, ExecutableElement method) {
     TypeMirror methodEnclosingElement = method.getEnclosingElement().asType();

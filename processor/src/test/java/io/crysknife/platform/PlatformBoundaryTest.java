@@ -48,9 +48,9 @@ public class PlatformBoundaryTest {
   /** Files still to be split into platform backends; emptied as the split progresses. */
   private static final Set<String> KNOWN_OFFENDERS = Set.of("generator/ManagedBeanGenerator.java",
       "generator/BootstrapperGenerator.java", "generator/ProxyGenerator.java",
-      "generator/InterceptedSubclassGenerator.java", "generator/helpers/MethodCallGenerator.java",
+      "generator/InterceptedSubclassGenerator.java", 
       "util/GenerationUtils.java", "task/BeanInfoGenerator.java", "managedbean.ftlh",
-      "bootstrap.ftlh", "methodcall.ftlh", "intercepted.ftlh");
+      "bootstrap.ftlh", "intercepted.ftlh");
 
   private static final Pattern PLATFORM_CHECK = Pattern.compile(
       "\\bExecutionEnv\\b|getExecutionEnv|\\bJ2CLUtils\\b|io\\.crysknife\\.platform\\.(j2cl|jre|gwt2)");
