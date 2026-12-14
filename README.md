@@ -206,6 +206,8 @@ in case you want to have html templating engine and set of useful tools, add the
 
 tip: to speedup the build, you can reduce the scope of package scanning by specifying the packages attribute of the @Application annotation.
 
+tip: Crysknife generates code for J2CL, or for the JVM when AspectJ is on the classpath (used by the JRE tests). To choose explicitly, pass the processor option `-Acrysknife.platform=j2cl` (or `jre`) in the `compilerArgs` of `maven-compiler-plugin`.
+
 ```java
 package io.crysknife.demo.client;
 

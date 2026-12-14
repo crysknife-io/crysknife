@@ -45,9 +45,6 @@ public class PlatformBoundaryTest {
   private static final Set<String> SELECTION =
       Set.of("generator/context/ExecutionEnv.java", "generator/context/GenerationContext.java");
 
-  /** Files still to be split into platform backends; emptied as the split progresses. */
-  private static final Set<String> KNOWN_OFFENDERS = Set.of();
-
   private static final Pattern PLATFORM_CHECK = Pattern.compile(
       "\\bExecutionEnv\\b|getExecutionEnv|\\bJ2CLUtils\\b|io\\.crysknife\\.platform\\.(j2cl|jre|gwt2)");
 
@@ -58,7 +55,6 @@ public class PlatformBoundaryTest {
     List<String> offenders = files(SOURCES, ".java").stream()
         .filter(file -> !relative(SOURCES, file).startsWith(PLATFORM))
         .filter(file -> !SELECTION.contains(relative(SOURCES, file)))
-        .filter(file -> !KNOWN_OFFENDERS.contains(relative(SOURCES, file)))
         .filter(file -> PLATFORM_CHECK.matcher(read(file)).find())
         .map(file -> relative(SOURCES, file)).collect(Collectors.toList());
 
@@ -85,7 +81,6 @@ public class PlatformBoundaryTest {
   @Test
   public void templatesHaveNoPlatformFlag() {
     List<String> offenders = files(TEMPLATES, ".ftlh").stream()
-        .filter(file -> !KNOWN_OFFENDERS.contains(relative(TEMPLATES, file)))
         .filter(file -> TEMPLATE_FLAG.matcher(read(file)).find())
         .map(file -> relative(TEMPLATES, file)).collect(Collectors.toList());
 
