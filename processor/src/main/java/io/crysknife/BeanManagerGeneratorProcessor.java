@@ -26,7 +26,6 @@ import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.PrintWriterTreeLogger;
 import io.crysknife.logger.TreeLogger;
 import io.crysknife.task.BeanManagerGeneratorTask;
-import io.crysknife.task.CheckCyclesTask;
 import io.crysknife.task.FireAfterTask;
 import io.crysknife.task.RunContextTask;
 import io.crysknife.task.TaskGroup;
@@ -60,7 +59,6 @@ public class BeanManagerGeneratorProcessor extends AbstractProcessor {
     }
 
     TaskGroup taskGroup = new TaskGroup(logger.branch(TreeLogger.DEBUG, "start processing"));
-    taskGroup.addTask(new CheckCyclesTask(iocContext, logger));
     taskGroup.addTask(new BeanManagerGeneratorTask(iocContext, logger));
     taskGroup.addTask(new FireAfterTask(iocContext, logger));
     taskGroup.addTask(new RunContextTask(iocContext, logger));
