@@ -61,7 +61,7 @@
         <maven.checkstyle.plugin>3.2.0</maven.checkstyle.plugin>
         <maven.central.publishing.plugin>0.11.0</maven.central.publishing.plugin>
 
-        <version.checkstyle>8.29</version.checkstyle>
+        <version.checkstyle>10.21.4</version.checkstyle>
         <checkstyle.header.templateFile>LICENSE.header</checkstyle.header.templateFile>
         <checkstyle.header.template
         ><![CDATA[
