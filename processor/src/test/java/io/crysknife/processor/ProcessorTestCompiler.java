@@ -55,6 +55,12 @@ final class ProcessorTestCompiler {
         System.getProperty("java.class.path"), null, javacOptions);
   }
 
+  /** Runs only the given processor, e.g. one that hands the compiler's model to a test. */
+  static Result compileWithProcessor(Map<String, String> sources,
+      javax.annotation.processing.Processor processor) throws IOException {
+    return compile(sources, List.of(processor));
+  }
+
   /** Runs every crysknife processor, the bean manager's included. */
   static Result compileAll(Map<String, String> sources) throws IOException {
     return compile(sources, List.of(new ApplicationProcessor(),
