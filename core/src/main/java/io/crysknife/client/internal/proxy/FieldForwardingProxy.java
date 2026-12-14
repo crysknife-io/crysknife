@@ -13,8 +13,7 @@
  */
 package io.crysknife.client.internal.proxy;
 
-import jsinterop.annotations.JsMethod;
-import jsinterop.annotations.JsPackage;
+import elemental2.core.JsObject;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 
@@ -52,7 +51,7 @@ public final class FieldForwardingProxy {
    * initialize is on neither object yet, and goes to the bean, whose interceptors may inject it.
    */
   private Object owner(Object target, String key) {
-    if (delegate == null || hasOwn(delegate, key)) {
+    if (delegate == null || JsObject.hasOwn(delegate, key)) {
       return delegate != null ? delegate : target;
     }
     return Js.asPropertyMap(target).has(key) ? target : delegate;
@@ -65,7 +64,4 @@ public final class FieldForwardingProxy {
   public <T> T getProxy() {
     return Js.uncheckedCast(proxy);
   }
-
-  @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.hasOwn")
-  private static native boolean hasOwn(Object object, String key);
 }
