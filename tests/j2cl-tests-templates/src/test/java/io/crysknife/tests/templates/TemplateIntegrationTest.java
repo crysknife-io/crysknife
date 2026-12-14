@@ -593,6 +593,40 @@ public class TemplateIntegrationTest {
             driver.findElement(By.id("cycle-result")).getText().trim());
     }
 
+    /** A templated bean that is a circular dependency renders through the default getElement(). */
+    @Test
+    void testTemplatedCircularDependency() {
+        openPage("CycleViewPage", "cycle-view-page");
+        assertEquals(String.join("\n",
+            "element=cycle-view",
+            "sameElement=true",
+            "label=init",
+            "labelField=init",
+            "injectedField=true",
+            "writtenField=written",
+            "cycle=true",
+            "fieldInjected=true"),
+            driver.findElement(By.id("cycle-view-result")).getText().trim());
+        assertEquals("init", driver.findElement(By.id("cycle-view-label")).getText());
+    }
+
+    /** An event handler of a templated circular dependency runs on the bean the proxy wraps. */
+    @Test
+    void testTemplatedCircularDependencyEventHandler() {
+        openPage("CycleViewPage", "cycle-view-page");
+        clickElement("cycle-view-save");
+        assertEquals("saved 1", driver.findElement(By.id("cycle-view-label")).getText());
+    }
+
+    /** A page that is itself a circular dependency is shown and handles its events. */
+    @Test
+    void testCircularDependencyPage() {
+        openPage("CycleRootPage", "cycle-root-page");
+        assertEquals("init true", driver.findElement(By.id("cycle-root-label")).getText());
+        clickElement("cycle-root-save");
+        assertEquals("saved 1", driver.findElement(By.id("cycle-root-label")).getText());
+    }
+
     // ==================== Template roots ====================
 
     /** A bean without getElement() must get the template's root tag, not a {@code <div>}. */
