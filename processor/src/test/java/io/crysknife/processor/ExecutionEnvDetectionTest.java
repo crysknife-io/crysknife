@@ -54,7 +54,8 @@ public class ExecutionEnvDetectionTest {
     Result result = ProcessorTestCompiler.compile(Map.of("App", APP));
 
     assertFalse(result.warnings.toString(), result.hasWarning(JRE_MODE));
-    assertTrue(result.warnings.toString(), result.hasWarning(J2CL_MODE));
+    // a J2CL build stays free of warnings, so -Werror builds keep compiling
+    assertFalse(result.warnings.toString(), result.hasWarning(J2CL_MODE));
   }
 
   @Test
@@ -72,7 +73,8 @@ public class ExecutionEnvDetectionTest {
         List.of("-Acrysknife.platform=j2cl"));
 
     assertFalse(result.warnings.toString(), result.hasWarning(JRE_MODE));
-    assertTrue(result.warnings.toString(), result.hasWarning(J2CL_MODE));
+    // a J2CL build stays free of warnings, so -Werror builds keep compiling
+    assertFalse(result.warnings.toString(), result.hasWarning(J2CL_MODE));
   }
 
   @Test

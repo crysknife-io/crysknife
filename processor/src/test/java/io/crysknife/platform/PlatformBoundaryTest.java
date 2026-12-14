@@ -41,24 +41,30 @@ public class PlatformBoundaryTest {
   private static final String PLATFORM = "platform/";
   private static final List<String> PLATFORMS = List.of("j2cl", "jre", "gwt2");
 
-  /** Where the platform is chosen: the only places outside the platform packages that name it. */
+  /**
+   * Where the platform is chosen and declared: the only places outside the platform subpackages
+   * that name it. The shared code in io.crysknife.platform itself is checked like any other.
+   */
   private static final Set<String> SELECTION =
-      Set.of("generator/context/ExecutionEnv.java", "generator/context/GenerationContext.java");
+      Set.of("generator/context/ExecutionEnv.java", "generator/context/GenerationContext.java",
+          "platform/Platform.java", "platform/PlatformSelector.java");
 
   private static final Pattern PLATFORM_CHECK = Pattern.compile(
-      "\\bExecutionEnv\\b|getExecutionEnv|\\bJ2CLUtils\\b|io\\.crysknife\\.platform\\.(j2cl|jre|gwt2)");
+      "\\bExecutionEnv\\b|getExecutionEnv|\\bJ2CLUtils\\b|io\\.crysknife\\.platform\\.(j2cl|jre|gwt2)"
+          + "|\\.env\\(\\)|templateDir\\(\\)\\s*\\.(equals|contains|startsWith)");
 
   private static final Pattern TEMPLATE_FLAG = Pattern.compile("<#if !?jre|\\$\\{jre");
 
   @Test
   public void noPlatformChecksOutsidePlatformPackages() {
     List<String> offenders = files(SOURCES, ".java").stream()
-        .filter(file -> !relative(SOURCES, file).startsWith(PLATFORM))
+        .filter(file -> PLATFORMS.stream()
+            .noneMatch(own -> relative(SOURCES, file).startsWith(PLATFORM + own + "/")))
         .filter(file -> !SELECTION.contains(relative(SOURCES, file)))
         .filter(file -> PLATFORM_CHECK.matcher(read(file)).find())
         .map(file -> relative(SOURCES, file)).collect(Collectors.toList());
 
-    assertTrue("Platform checks outside io.crysknife.platform: " + offenders,
+    assertTrue("Platform checks outside the platform subpackages: " + offenders,
         offenders.isEmpty());
   }
 

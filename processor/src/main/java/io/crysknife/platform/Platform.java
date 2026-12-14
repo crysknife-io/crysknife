@@ -15,6 +15,8 @@ package io.crysknife.platform;
 
 import java.util.List;
 
+import javax.tools.Diagnostic;
+
 import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
@@ -48,6 +50,12 @@ public abstract class Platform {
 
   /** Renders the proxy of a {@code @CircularDependency} bean. */
   public abstract AbstractProxyWriter proxyWriter(IOCContext iocContext);
+
+  /**
+   * How the processor reports that it generates for this platform. J2CL builds stay free of
+   * warnings, so that builds failing on warnings keep compiling.
+   */
+  public abstract Diagnostic.Kind modeMessageKind();
 
   /** Tasks only this platform runs, after the factories are generated. */
   public List<Task> extraTasks(IOCContext iocContext, TreeLogger logger) {

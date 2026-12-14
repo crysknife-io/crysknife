@@ -13,6 +13,8 @@
  */
 package io.crysknife.platform.j2cl;
 
+import javax.tools.Diagnostic;
+
 import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.platform.AbstractBeanFactoryWriter;
@@ -58,5 +60,11 @@ public class J2clPlatform extends Platform {
   @Override
   public AbstractProxyWriter proxyWriter(IOCContext iocContext) {
     return new J2clProxyWriter(iocContext);
+  }
+
+  /** A NOTE: the default platform, nothing to warn about. */
+  @Override
+  public Diagnostic.Kind modeMessageKind() {
+    return Diagnostic.Kind.NOTE;
   }
 }

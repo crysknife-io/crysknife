@@ -15,6 +15,8 @@ package io.crysknife.platform.jre;
 
 import java.util.List;
 
+import javax.tools.Diagnostic;
+
 import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
@@ -67,5 +69,11 @@ public class JrePlatform extends Platform {
   @Override
   public List<Task> extraTasks(IOCContext iocContext, TreeLogger logger) {
     return List.of(new JreBeanInfoTask(iocContext, logger));
+  }
+
+  /** A WARNING, as before: JRE code is for tests, not for the browser. */
+  @Override
+  public Diagnostic.Kind modeMessageKind() {
+    return Diagnostic.Kind.WARNING;
   }
 }

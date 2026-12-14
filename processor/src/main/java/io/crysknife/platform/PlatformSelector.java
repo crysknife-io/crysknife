@@ -45,7 +45,7 @@ public final class PlatformSelector {
     if (platform == null) {
       platform = detect(env);
     }
-    env.getMessager().printMessage(Diagnostic.Kind.WARNING,
+    env.getMessager().printMessage(platform.modeMessageKind(),
         platform.env() + " generation mode.");
     return platform;
   }
