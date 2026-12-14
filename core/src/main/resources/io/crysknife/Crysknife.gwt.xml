@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The crysknife DI core for GWT 2 (inherit io.crysknife.Crysknife). Only the core: the UI modules
+  are J2CL-only.
+-->
+<!DOCTYPE module PUBLIC "-//Google Inc.//DTD Google Web Toolkit 2.10.0//EN"
+    "http://gwtproject.org/doctype/2.10.0/gwt-module.dtd">
+<module>
+  <inherits name="com.google.gwt.core.Core"/>
+  <inherits name="jsinterop.base.Base"/>
+  <inherits name="elemental2.core.Core"/>
+  <inherits name="elemental2.dom.Dom"/>
+  <inherits name="jakarta.CrysknifeJakarta"/>
+
+  <source path="annotation"/>
+  <source path="client">
+    <!-- goog.reflect exists only in J2CL output -->
+    <exclude name="Reflect.java"/>
+    <exclude name="internal/proxy/JreInvocationContextImpl.java"/>
+  </source>
+</module>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The jakarta APIs crysknife uses ship their sources (org.treblereel.gwt.jakarta) but no GWT module.
+-->
+<!DOCTYPE module PUBLIC "-//Google Inc.//DTD Google Web Toolkit 2.10.0//EN"
+    "http://gwtproject.org/doctype/2.10.0/gwt-module.dtd">
+<module>
+  <source path="annotation"/>
+  <source path="ejb"/>
+  <source path="enterprise"/>
+  <source path="inject"/>
+  <source path="interceptor"/>
+</module>
