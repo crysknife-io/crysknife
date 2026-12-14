@@ -22,6 +22,7 @@ package io.crysknife.generator;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import javax.annotation.processing.ProcessingEnvironment;
@@ -45,6 +46,7 @@ import io.crysknife.generator.api.WiringElementType;
 import io.crysknife.generator.context.GenerationContext;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
+import io.crysknife.platform.AbstractBeanFactoryWriter;
 import io.crysknife.task.FireAfterTask;
 import io.crysknife.task.FireBeforeTask;
 import io.crysknife.task.InitAndRegisterGeneratorsTask;
@@ -196,7 +198,7 @@ public class GeneratorOrderingTest {
 
   @Test
   public void testClassDecoratorsUsePriorityThenClassName() {
-    ManagedBeanGenerator owner = new ManagedBeanGenerator(TreeLogger.NULL, context);
+    DecoratorWriter owner = new DecoratorWriter(context);
     BeanDefinition bean = new BeanDefinition(mock(TypeMirror.class));
     for (int seed = 0; seed < 12; seed++) {
       bean.getDecorators().clear();
@@ -211,7 +213,7 @@ public class GeneratorOrderingTest {
 
   @Test
   public void testMethodDecoratorsUsePriorityThenClassName() {
-    ManagedBeanGenerator owner = new ManagedBeanGenerator(TreeLogger.NULL, context);
+    DecoratorWriter owner = new DecoratorWriter(context);
     BeanDefinition bean = new BeanDefinition(mock(TypeMirror.class));
     MethodDefinition method = new MethodDefinitionFactory(context, TreeLogger.NULL)
         .of(bean, mock(ExecutableElement.class));
@@ -244,7 +246,7 @@ public class GeneratorOrderingTest {
   }
 
   private void assertFieldDecoratorOrder(BeanDefinition bean, VariableDefinition field) {
-    ManagedBeanGenerator owner = new ManagedBeanGenerator(TreeLogger.NULL, context);
+    DecoratorWriter owner = new DecoratorWriter(context);
     for (int seed = 0; seed < 12; seed++) {
       field.getDecorators().clear();
       field.getDecorators().addAll(this.<VariableDefinition>generators(seed));
@@ -253,6 +255,33 @@ public class GeneratorOrderingTest {
       owner.fieldDecorators(bean, metadata);
 
       assertEquals(ORDER, metadata.getDoInitInstance());
+    }
+  }
+
+  /** Calls the decorators the way every platform's factory writer does. */
+  private static final class DecoratorWriter extends AbstractBeanFactoryWriter {
+
+    private DecoratorWriter(IOCContext iocContext) {
+      super(iocContext);
+    }
+
+    @Override
+    protected void platformData(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo,
+        Map<String, Object> root) {}
+
+    @Override
+    protected void classDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
+      super.classDecorators(beanDefinition, classMetaInfo);
+    }
+
+    @Override
+    protected void methodDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
+      super.methodDecorators(beanDefinition, classMetaInfo);
+    }
+
+    @Override
+    protected void fieldDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
+      super.fieldDecorators(beanDefinition, classMetaInfo);
     }
   }
 

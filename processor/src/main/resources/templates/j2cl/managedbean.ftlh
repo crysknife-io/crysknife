@@ -18,11 +18,11 @@ import io.crysknife.client.internal.BeanFactory;
 import io.crysknife.client.internal.proxy.OnFieldAccessed;
 import io.crysknife.client.internal.QualifierUtil;
 
-<#if !jre>
+
 import io.crysknife.client.internal.proxy.Interceptor;
 import io.crysknife.client.internal.proxy.OnFieldAccessed;
 import io.crysknife.client.Reflect;
-</#if>
+
 
 <#list imports as import>
 import ${import};
@@ -44,36 +44,32 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
      * Creates the proxy handed out while the cycle is resolved. It forwards calls, and in J2CL
      * field access, to the bean created and initialized by {@link #initDelegate()}.
      */
-<#if !jre>
+
     private io.crysknife.client.internal.proxy.FieldForwardingProxy proxyFields;
 
-</#if>
+
     @Override()
     public ${bean} createInstance() {
-    <#if !jre>
+    
         proxyFields = new io.crysknife.client.internal.proxy.FieldForwardingProxy(new Proxy${bean}());
         instance = proxyFields.getProxy();
-    <#else>
-        instance = new Proxy${bean}();
-    </#if>
+    
         return (${bean}) instance;
     }
 
     private void initDelegate() {
         Set<Object> deps = Collections.newSetFromMap(new IdentityHashMap<>());
-    <#if !jre>
+    
         final Interceptor interceptor = new Interceptor(${newInstance?no_esc});
         ${bean} instance = interceptor.getProxy();
         <#list fieldInterceptors as call>
         ${call?no_esc};
         </#list>
-    <#else>
-        ${bean} instance = ${newInstance?no_esc};
-    </#if>
+    
         ((Proxy${bean}) this.instance).setInstance(instance);
-    <#if !jre>
+    
         proxyFields.setDelegate(instance);
-    </#if>
+    
         addDependencyConstructor(instance, deps);
         deps.clear();
     <#list doCreateInstance as call>
@@ -85,7 +81,7 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
     @Override()
     public ${bean} createInstance() {
         Set<Object> deps = Collections.newSetFromMap(new IdentityHashMap<>());
-    <#if !jre>
+    
         <#if isDependent>
         final Interceptor interceptor = new Interceptor(${newInstance?no_esc});
         <#else>
@@ -102,21 +98,7 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
         <#list fieldInterceptors as call>
         ${call?no_esc};
         </#list>
-    <#else>
-
-  <#if isDependent>
-      ${bean} instance = ${newInstance?no_esc};
-  <#else>
-    <#if isProxy>
-        instance = new Proxy${bean}();
-    <#else>
-        if (this.instance != null) {
-          return (${bean}) instance;
-        }
-        instance = ${newInstance?no_esc};
-    </#if>
-  </#if>
-</#if>
+    
         addDependencyConstructor(instance, deps);
         deps.clear();
     <#list doCreateInstance as call>
@@ -178,7 +160,7 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
         </#list>
     }
 
-<#if !jre>
+
     <#if privateMethods?? && privateMethods?size != 0>
     @JsType(isNative=true, namespace="${package}", name="${bean}")
     public static class ${bean}Proxy {
@@ -190,6 +172,6 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
     </#if>
 
 
-</#if>
+
 
 }

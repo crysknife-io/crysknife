@@ -10,12 +10,12 @@ import io.crysknife.client.internal.BeanFactory;
 import io.crysknife.client.BeanManager;
 import io.crysknife.client.InstanceFactory;
 
-<#if !jre>
+
 import java.util.function.BiFunction;
 import io.crysknife.client.internal.proxy.Interceptor;
 import io.crysknife.client.internal.proxy.OnFieldAccessed;
 import io.crysknife.client.Reflect;
-</#if>
+
 
 <#list imports as import>
 import ${import};
@@ -23,9 +23,9 @@ import ${import};
 
 public class ${bean}Bootstrap {
 
-<#if !jre>
+
     private Interceptor interceptor;
-</#if>
+
 
     private final BeanManager beanManager = io.crysknife.client.BeanManagerImpl.get();
 
@@ -59,9 +59,9 @@ public class ${bean}Bootstrap {
     }
 
     void initialize() {
-<#if !jre>
+
         initInterceptors();
-</#if>
+
         runOnStartup();
         doInitInstance(instance);
     }
@@ -74,7 +74,7 @@ public class ${bean}Bootstrap {
 </#if>
     }
 
-<#if !jre>
+
     private void initInterceptors() {
         this.interceptor = new Interceptor(instance);
         instance = interceptor.getProxy();
@@ -82,9 +82,9 @@ public class ${bean}Bootstrap {
         ${call?no_esc};
 </#list>
     }
-</#if>
 
-<#if !jre>
+
+
     public final class OnFieldAccessed implements BiFunction<Object, String, Object> {
 
         private final Supplier<InstanceFactory> supplier;
@@ -101,5 +101,5 @@ public class ${bean}Bootstrap {
             return elemental2.core.Reflect.get(o, propertyKey);
        }
     }
-</#if>
+
 }

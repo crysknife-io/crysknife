@@ -15,6 +15,8 @@ package io.crysknife.platform.j2cl;
 
 import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
+import io.crysknife.platform.AbstractBeanFactoryWriter;
+import io.crysknife.platform.AbstractBootstrapWriter;
 import io.crysknife.platform.MemberAccess;
 import io.crysknife.platform.Platform;
 
@@ -34,5 +36,15 @@ public class J2clPlatform extends Platform {
   @Override
   public MemberAccess memberAccess(IOCContext iocContext) {
     return new J2clMemberAccess(iocContext);
+  }
+
+  @Override
+  public AbstractBeanFactoryWriter beanFactoryWriter(IOCContext iocContext) {
+    return new J2clBeanFactoryWriter(iocContext);
+  }
+
+  @Override
+  public AbstractBootstrapWriter bootstrapWriter(IOCContext iocContext) {
+    return new J2clBootstrapWriter(iocContext);
   }
 }

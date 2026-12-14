@@ -37,28 +37,20 @@ import com.github.javaparser.ast.NodeList;
 import com.github.javaparser.ast.body.BodyDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.expr.Expression;
-import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.LambdaExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
-import com.github.javaparser.ast.expr.StringLiteralExpr;
-import com.github.javaparser.ast.expr.ThisExpr;
 import com.github.javaparser.ast.stmt.ExpressionStmt;
 import com.github.javaparser.ast.stmt.ReturnStmt;
 import com.github.javaparser.ast.stmt.Statement;
 import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
-import io.crysknife.client.Reflect;
 import io.crysknife.client.internal.QualifierUtil;
 import io.crysknife.client.internal.SimpleInstanceFactoryImpl;
-import io.crysknife.client.internal.proxy.OnFieldAccessed;
 import io.crysknife.definition.InjectableVariableDefinition;
-import io.crysknife.definition.ProducesBeanDefinition;
-import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.context.IOCContext;
-import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
 /**
  * @author Dmitrii Tikhomirov Created by treblereel 8/19/21
@@ -66,11 +58,9 @@ import org.treblereel.j2cl.processors.utils.J2CLUtils;
 public class GenerationUtils {
 
   private final IOCContext context;
-  private final J2CLUtils j2CLUtils;
 
   public GenerationUtils(IOCContext context) {
     this.context = context;
-    this.j2CLUtils = new J2CLUtils(context.getGenerationContext().getProcessingEnvironment());
   }
 
   public TypeMirror asMemberOf(DeclaredType containing, Element element) {
@@ -256,39 +246,4 @@ public class GenerationUtils {
     return "_" + kind + "_" + name;
   }
 
-  public Expression getFieldAccessorExpression(InjectableVariableDefinition fieldPoint,
-      String kind) {
-
-    String varName = factoryFieldName(fieldPoint, kind);
-
-    if (fieldPoint.getEnclosingBeanDefinition() instanceof ProducesBeanDefinition) {
-      throw new GenerationException(fieldPoint.getVariableElement().getSimpleName().toString());
-    }
-
-    if (kind.equals("constructor")) {
-      return new MethodCallExpr(
-          new MethodCallExpr(new FieldAccessExpr(new ThisExpr(), varName), "get"), "getInstance");
-    }
-
-    String jsFieldName =
-        j2CLUtils.getVariableMangledName(fieldPoint.getVariableElement());
-    MethodCallExpr reflect =
-        new MethodCallExpr(new NameExpr(Reflect.class.getSimpleName()), "objectProperty")
-            .addArgument(new StringLiteralExpr().setString(jsFieldName))
-            .addArgument(new FieldAccessExpr(new ThisExpr(), "instance"));
-
-    LambdaExpr lambda = new LambdaExpr();
-    lambda.setEnclosingParameters(true);
-    lambda.setBody(new ExpressionStmt(
-        new MethodCallExpr(new FieldAccessExpr(new ThisExpr(), varName), "get")));
-
-    ObjectCreationExpr onFieldAccessedCreationExpr = new ObjectCreationExpr();
-    onFieldAccessedCreationExpr.setType(OnFieldAccessed.class.getSimpleName());
-    onFieldAccessedCreationExpr.addArgument(new NameExpr("this"));
-    onFieldAccessedCreationExpr.addArgument(new NameExpr("instance"));
-    onFieldAccessedCreationExpr.addArgument(lambda);
-
-    return new MethodCallExpr(new NameExpr("interceptor"), "addGetPropertyInterceptor")
-        .addArgument(reflect).addArgument(onFieldAccessedCreationExpr);
-  }
 }

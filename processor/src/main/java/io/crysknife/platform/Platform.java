@@ -31,4 +31,10 @@ public abstract class Platform {
 
   /** How generated code reaches the members of a bean. */
   public abstract MemberAccess memberAccess(IOCContext iocContext);
+
+  /** Renders the factories of managed beans. */
+  public abstract AbstractBeanFactoryWriter beanFactoryWriter(IOCContext iocContext);
+
+  /** Renders the bootstrap of the application. */
+  public abstract AbstractBootstrapWriter bootstrapWriter(IOCContext iocContext);
 }
