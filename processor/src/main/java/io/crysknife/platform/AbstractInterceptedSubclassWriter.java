@@ -11,7 +11,7 @@
  * or implied. See the License for the specific language governing permissions and limitations under
  * the License.
  */
-package io.crysknife.generator;
+package io.crysknife.platform;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,7 +42,6 @@ import com.google.auto.common.MoreTypes;
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.InjectionParameterDefinition;
 import io.crysknife.definition.InterceptorInfo;
-import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
 
@@ -56,18 +55,23 @@ import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
  * The subclass is a static nested class of the bean's factory, which creates it instead of the
  * bean, with the interceptor instances of the bean instance before the bean's own constructor
  * arguments. The interceptors are {@code @Dependent} objects of that instance.
+ *
+ * <p>
+ * What differs between platforms is added by {@link #platformData}; each platform renders the
+ * subclass with its own {@code intercepted.ftlh}.
  */
-public class InterceptedSubclassGenerator {
+public abstract class AbstractInterceptedSubclassWriter {
 
-  private final FreemarkerTemplateGenerator freemarkerTemplateGenerator =
-      new FreemarkerTemplateGenerator("intercepted.ftlh");
+  private final FreemarkerTemplateGenerator freemarkerTemplateGenerator;
 
-  private final IOCContext iocContext;
+  protected final IOCContext iocContext;
   private final Elements elements;
-  private final Types types;
+  protected final Types types;
 
-  public InterceptedSubclassGenerator(IOCContext iocContext) {
+  protected AbstractInterceptedSubclassWriter(IOCContext iocContext) {
     this.iocContext = iocContext;
+    this.freemarkerTemplateGenerator = new FreemarkerTemplateGenerator(
+        iocContext.getGenerationContext().getPlatform().templateDir() + "/intercepted.ftlh");
     this.elements = iocContext.getGenerationContext().getElements();
     this.types = iocContext.getGenerationContext().getTypes();
   }
@@ -100,8 +104,7 @@ public class InterceptedSubclassGenerator {
     }
   }
 
-  public Subclass generate(BeanDefinition beanDefinition, String clazz) {
-    boolean jre = iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.JRE);
+  public Subclass write(BeanDefinition beanDefinition, String clazz) {
     DeclaredType beanType = MoreTypes.asDeclared(beanDefinition.getType());
     TypeElement beanElement = MoreTypes.asTypeElement(beanType);
     String name = "Intercepted" + clazz;
@@ -114,14 +117,12 @@ public class InterceptedSubclassGenerator {
     List<Method> methods = new ArrayList<>();
     for (Map.Entry<ExecutableElement, List<InterceptorInfo>> entry : beanDefinition
         .getInterceptedMethods().entrySet()) {
-      methods.add(method(beanType, entry.getKey(), entry.getValue(), interceptors, methods.size(),
-          jre));
+      methods.add(method(beanType, entry.getKey(), entry.getValue(), interceptors, methods.size()));
     }
 
     List<? extends TypeParameterElement> typeParameters = beanElement.getTypeParameters();
     Map<String, Object> root = new HashMap<>();
     root.put("name", name);
-    root.put("jre", jre);
     root.put("typeParameters", typeParameters(typeParameters));
     root.put("superclass", types.erasure(beanType).toString() + (typeParameters.isEmpty() ? ""
         : typeParameters.stream().map(p -> p.getSimpleName().toString())
@@ -135,7 +136,7 @@ public class InterceptedSubclassGenerator {
   }
 
   private Method method(DeclaredType beanType, ExecutableElement element,
-      List<InterceptorInfo> chain, Map<String, String> interceptors, int index, boolean jre) {
+      List<InterceptorInfo> chain, Map<String, String> interceptors, int index) {
     ExecutableType member = (ExecutableType) types.asMemberOf(beanType, element);
     Method method = new Method();
     method.index = index;
@@ -172,17 +173,12 @@ public class InterceptedSubclassGenerator {
             info.getAroundInvokeMethod().getSimpleName()))
         .collect(Collectors.joining(", "));
 
-    if (jre) {
-      // getMethod() of the invocation context is the intercepted method of the bean
-      List<String> lookup = new ArrayList<>();
-      lookup.add(types.erasure(element.getEnclosingElement().asType()) + ".class");
-      lookup.add("\"" + method.name + "\"");
-      element.getParameters()
-          .forEach(p -> lookup.add(types.erasure(p.asType()).toString() + ".class"));
-      method.reflectiveLookup = String.join(", ", lookup);
-    }
+    platformData(element, method);
     return method;
   }
+
+  /** Adds to {@code method} what only this platform's template needs. */
+  protected abstract void platformData(ExecutableElement element, Method method);
 
   /**
    * The checked exceptions the interceptors may throw out of the method: the declared ones. Others
@@ -280,6 +276,14 @@ public class InterceptedSubclassGenerator {
     private String firstInterceptor;
     private String chain;
     private String reflectiveLookup;
+
+    /**
+     * The arguments of the reflective lookup of the intercepted method, for platforms whose
+     * invocation context exposes it.
+     */
+    public void setReflectiveLookup(String reflectiveLookup) {
+      this.reflectiveLookup = reflectiveLookup;
+    }
     private String undeclared;
 
     public int getIndex() {

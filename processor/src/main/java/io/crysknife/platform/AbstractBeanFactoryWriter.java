@@ -19,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 
 import io.crysknife.definition.BeanDefinition;
-import io.crysknife.generator.InterceptedSubclassGenerator;
 import io.crysknife.generator.ManagedBeanGenerator;
 import io.crysknife.generator.ManagedBeanGenerator.Dep;
 import io.crysknife.generator.api.ClassMetaInfo;
@@ -29,11 +28,8 @@ import io.crysknife.util.TypeUtils;
 /** Renders the {@code <Bean>_Factory} of a managed bean with the platform's template. */
 public abstract class AbstractBeanFactoryWriter extends AbstractFactoryWriter {
 
-  private final InterceptedSubclassGenerator interceptedSubclassGenerator;
-
   protected AbstractBeanFactoryWriter(IOCContext iocContext) {
     super(iocContext);
-    this.interceptedSubclassGenerator = new InterceptedSubclassGenerator(iocContext);
   }
 
   /** The source of the factory of {@code beanDefinition}. */
@@ -85,8 +81,9 @@ public abstract class AbstractBeanFactoryWriter extends AbstractFactoryWriter {
     List<String> arguments = new ArrayList<>();
     String type = beanDefinition.getSimpleClassName();
     if (!beanDefinition.getInterceptedMethods().isEmpty()) {
-      InterceptedSubclassGenerator.Subclass subclass =
-          interceptedSubclassGenerator.generate(beanDefinition, (String) root.get("clazz"));
+      AbstractInterceptedSubclassWriter.Subclass subclass = iocContext.getGenerationContext()
+          .getPlatform().interceptedSubclassWriter(iocContext)
+          .write(beanDefinition, (String) root.get("clazz"));
       classMetaInfo.addToBody(subclass::getSource);
       subclass.getInterceptors().forEach(fqdn -> arguments.add(String.format(
           "addDependencyConstructor(beanManager.lookupBean(%s.class), deps)", fqdn)));

@@ -46,9 +46,7 @@ public class PlatformBoundaryTest {
       Set.of("generator/context/ExecutionEnv.java", "generator/context/GenerationContext.java");
 
   /** Files still to be split into platform backends; emptied as the split progresses. */
-  private static final Set<String> KNOWN_OFFENDERS = Set.of("generator/ProxyGenerator.java",
-      "generator/InterceptedSubclassGenerator.java", "task/BeanInfoGenerator.java",
-      "intercepted.ftlh");
+  private static final Set<String> KNOWN_OFFENDERS = Set.of("task/BeanInfoGenerator.java");
 
   private static final Pattern PLATFORM_CHECK = Pattern.compile(
       "\\bExecutionEnv\\b|getExecutionEnv|\\bJ2CLUtils\\b|io\\.crysknife\\.platform\\.(j2cl|jre|gwt2)");

@@ -8,12 +8,7 @@
 <#list interceptors as type, field>
         private ${type} ${field};
 </#list>
-<#if jre>
-<#list methods as method>
-        private static final java.lang.reflect.Method method${method.index} =
-            io.crysknife.client.internal.proxy.JreInvocationContextImpl.method(${method.reflectiveLookup?no_esc});
-</#list>
-</#if>
+
 
         ${name}(<#list interceptors as type, field>${type} ${field}<#sep>, </#list><#list constructorParameters as param>, ${param?no_esc} c${param?index}</#list>) {
             super(<#list constructorParameters as param>c${param?index}<#sep>, </#list>);
@@ -34,7 +29,7 @@
 <#if method.rethrown??>
             try {
 </#if>
-                <#if !method.isVoid>return (${method.returnType?no_esc}) </#if>new io.crysknife.client.internal.proxy.<#if jre>JreInvocationContextImpl<#else>InvocationContextImpl</#if>(this,
+                <#if !method.isVoid>return (${method.returnType?no_esc}) </#if>new io.crysknife.client.internal.proxy.InvocationContextImpl(this,
                     new Object[] {${method.arguments}},
                     java.util.List.of(${method.chain?no_esc}),
                     ctx -> {
@@ -42,7 +37,7 @@
 <#if method.isVoid>
                         return null;
 </#if>
-                    }<#if jre>, method${method.index}</#if>).proceed();
+                    }).proceed();
 <#if method.rethrown??>
             } catch (RuntimeException e) {
                 throw e;

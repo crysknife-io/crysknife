@@ -37,4 +37,11 @@ public abstract class Platform {
 
   /** Renders the bootstrap of the application. */
   public abstract AbstractBootstrapWriter bootstrapWriter(IOCContext iocContext);
+
+  /** Renders the subclass of a bean that runs its interceptors. */
+  public abstract AbstractInterceptedSubclassWriter interceptedSubclassWriter(
+      IOCContext iocContext);
+
+  /** Renders the proxy of a {@code @CircularDependency} bean. */
+  public abstract AbstractProxyWriter proxyWriter(IOCContext iocContext);
 }

@@ -17,6 +17,8 @@ import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.platform.AbstractBeanFactoryWriter;
 import io.crysknife.platform.AbstractBootstrapWriter;
+import io.crysknife.platform.AbstractInterceptedSubclassWriter;
+import io.crysknife.platform.AbstractProxyWriter;
 import io.crysknife.platform.MemberAccess;
 import io.crysknife.platform.Platform;
 
@@ -46,5 +48,15 @@ public class JrePlatform extends Platform {
   @Override
   public AbstractBootstrapWriter bootstrapWriter(IOCContext iocContext) {
     return new JreBootstrapWriter(iocContext);
+  }
+
+  @Override
+  public AbstractInterceptedSubclassWriter interceptedSubclassWriter(IOCContext iocContext) {
+    return new JreInterceptedSubclassWriter(iocContext);
+  }
+
+  @Override
+  public AbstractProxyWriter proxyWriter(IOCContext iocContext) {
+    return new JreProxyWriter(iocContext);
   }
 }
