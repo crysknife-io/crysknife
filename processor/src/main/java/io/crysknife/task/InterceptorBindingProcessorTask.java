@@ -36,6 +36,7 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
@@ -44,6 +45,7 @@ import javax.tools.Diagnostic;
 import com.google.auto.common.MoreTypes;
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.InterceptorInfo;
+import io.crysknife.definition.ProducesBeanDefinition;
 import io.crysknife.exception.GenerationException;
 import io.crysknife.exception.UnableToCompleteException;
 import io.crysknife.generator.api.IOCGenerator;
@@ -210,16 +212,22 @@ public class InterceptorBindingProcessorTask implements Task {
       BeanDefinition bean = entry.getValue();
       TypeElement typeElement = MoreTypes.asTypeElement(entry.getKey());
 
-      if (typeElement.getAnnotation(Interceptor.class) != null) {
+      // only the beans whose factory creates them with new are intercepted
+      if (typeElement.getAnnotation(Interceptor.class) != null
+          || typeElement.getKind() != ElementKind.CLASS
+          || typeElement.getModifiers().contains(Modifier.ABSTRACT)
+          || bean instanceof ProducesBeanDefinition) {
         continue;
       }
 
-      Set<String> classLevelBindings = getBindingAnnotations(typeElement, bindingAnnotations);
+      // the bindings of the class, and those it inherits through @Inherited, apply to all the
+      // methods of the bean, including the ones it inherits
+      Set<String> classLevelBindings = elements.getAllAnnotationMirrors(typeElement).stream()
+          .map(am -> am.getAnnotationType().toString()).filter(bindingAnnotations::contains)
+          .collect(Collectors.toSet());
 
-      List<ExecutableElement> methods =
-          ElementFilter.methodsIn(typeElement.getEnclosedElements());
-      for (ExecutableElement method : methods) {
-        if (!isInterceptableMethod(method)) {
+      for (ExecutableElement method : businessMethods(elements, typeElement)) {
+        if (!isInterceptableMethod(method, typeElement)) {
           checkNoBindingOfItsOwn(method, bindingAnnotations);
           continue;
         }
@@ -243,6 +251,10 @@ public class InterceptorBindingProcessorTask implements Task {
           chain.sort(Comparator.comparingInt(InterceptorInfo::getPriority));
           bean.getInterceptedMethods().put(method, chain);
         }
+      }
+
+      if (!bean.getInterceptedMethods().isEmpty()) {
+        checkSubclassable(typeElement);
       }
     }
 
@@ -277,14 +289,15 @@ public class InterceptorBindingProcessorTask implements Task {
   }
 
   /** Reports the error at the method to the compiler and returns the exception that aborts. */
-  private GenerationException error(ExecutableElement method, String message) {
+  private GenerationException error(Element element, String message) {
     iocContext.getGenerationContext().getProcessingEnvironment().getMessager()
-        .printMessage(Diagnostic.Kind.ERROR, message, method);
-    return new GenerationException(
-        "Error at " + method.getEnclosingElement() + "." + method.getSimpleName() + " : " + message);
+        .printMessage(Diagnostic.Kind.ERROR, message, element);
+    String where = element instanceof ExecutableElement
+        ? element.getEnclosingElement() + "." + element.getSimpleName() : element.toString();
+    return new GenerationException("Error at " + where + " : " + message);
   }
 
-  private boolean isInterceptableMethod(ExecutableElement method) {
+  private boolean isInterceptableMethod(ExecutableElement method, TypeElement bean) {
     Set<Modifier> modifiers = method.getModifiers();
     if (modifiers.contains(Modifier.PRIVATE) || modifiers.contains(Modifier.STATIC)
         || modifiers.contains(Modifier.FINAL)) {
@@ -294,6 +307,61 @@ public class InterceptorBindingProcessorTask implements Task {
         || method.getAnnotation(PreDestroy.class) != null) {
       return false;
     }
-    return method.getKind() == ElementKind.METHOD;
+    return method.getKind() == ElementKind.METHOD && isOverridableFrom(method, bean);
   }
+
+  /**
+   * The methods of the bean class and of its superclasses, except those of {@code Object}, each
+   * signature once, as declared by the most specific class.
+   */
+  private List<ExecutableElement> businessMethods(Elements elements, TypeElement bean) {
+    List<ExecutableElement> methods = new ArrayList<>();
+    for (TypeElement type = bean; type != null; type = superclass(type)) {
+      if (type.getQualifiedName().contentEquals(Object.class.getCanonicalName())) {
+        break;
+      }
+      for (ExecutableElement method : ElementFilter.methodsIn(type.getEnclosedElements())) {
+        boolean overridden = methods.stream()
+            .anyMatch(known -> elements.overrides(known, method, bean));
+        if (!overridden) {
+          methods.add(method);
+        }
+      }
+    }
+    return methods;
+  }
+
+  private TypeElement superclass(TypeElement type) {
+    TypeMirror superclass = type.getSuperclass();
+    return superclass.getKind() == TypeKind.DECLARED ? MoreTypes.asTypeElement(superclass) : null;
+  }
+
+  /**
+   * A package-private method of a superclass in another package cannot be overridden by the
+   * subclass generated in the package of the bean.
+   */
+  private boolean isOverridableFrom(ExecutableElement method, TypeElement bean) {
+    Set<Modifier> modifiers = method.getModifiers();
+    if (modifiers.contains(Modifier.PUBLIC) || modifiers.contains(Modifier.PROTECTED)) {
+      return true;
+    }
+    Elements elements = iocContext.getGenerationContext().getElements();
+    return elements.getPackageOf(method).equals(elements.getPackageOf(bean));
+  }
+
+  /** Intercepted methods are overridden by a generated subclass of the bean. */
+  private void checkSubclassable(TypeElement bean) {
+    if (bean.getModifiers().contains(Modifier.FINAL)) {
+      throw error(bean, "Bean with intercepted methods must not be final");
+    }
+    boolean accessibleConstructor = ElementFilter.constructorsIn(bean.getEnclosedElements())
+        .stream().anyMatch(c -> !c.getModifiers().contains(Modifier.PRIVATE));
+    if (!accessibleConstructor) {
+      throw error(bean, "Bean with intercepted methods must have a non-private constructor");
+    }
+    if (bean.getNestingKind().isNested() && !bean.getModifiers().contains(Modifier.STATIC)) {
+      throw error(bean, "Bean with intercepted methods must not be an inner class");
+    }
+  }
+
 }

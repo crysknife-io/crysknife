@@ -175,8 +175,9 @@ public class PrivateMethodAnnotationTest {
         "Logged", LOGGED, "LogInterceptor", interceptor("public"));
     assertTrue(result.toString(), result.success);
     String generated = result.generatedSources();
-    assertTrue(generated, generated.contains("objectProperty(\"m_work__void\""));
-    assertFalse(generated, generated.contains("objectProperty(\"m_helper"));
+    // the generated subclass overrides the intercepted methods
+    assertTrue(generated, generated.contains("public void work()"));
+    assertFalse(generated, generated.contains("void helper("));
   }
 
   /** Not reported yet: initializer methods are not supported, whatever their visibility. */

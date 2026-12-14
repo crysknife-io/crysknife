@@ -32,4 +32,14 @@ public class JreInvocationContextImpl extends InvocationContextImpl {
   public java.lang.reflect.Method getMethod() {
     return method;
   }
+
+  /** The method of an intercepted bean, for the invocation contexts of its calls. */
+  public static java.lang.reflect.Method method(Class<?> type, String name,
+      Class<?>... parameterTypes) {
+    try {
+      return type.getDeclaredMethod(name, parameterTypes);
+    } catch (NoSuchMethodException e) {
+      throw new IllegalStateException(e);
+    }
+  }
 }

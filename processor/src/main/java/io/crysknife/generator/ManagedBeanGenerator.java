@@ -16,7 +16,6 @@ package io.crysknife.generator;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,7 +28,6 @@ import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import javax.lang.model.element.AnnotationMirror;
-import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.util.ElementFilter;
 
@@ -44,7 +42,6 @@ import elemental2.core.Function;
 import io.crysknife.client.InstanceFactory;
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.InjectableVariableDefinition;
-import io.crysknife.definition.InterceptorInfo;
 import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.api.ClassMetaInfo;
 import io.crysknife.generator.api.Generator;
@@ -73,6 +70,7 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
     private final FreemarkerTemplateGenerator freemarkerTemplateGenerator =
             new FreemarkerTemplateGenerator("managedbean.ftlh");
     private final J2CLUtils j2CLUtils;
+    private final InterceptedSubclassGenerator interceptedSubclassGenerator;
     private PreDestroyAnnotationGenerator preDestroyAnnotation =
             new PreDestroyAnnotationGenerator(iocContext);
     private PostConstructAnnotationGenerator postConstructAnnotation =
@@ -81,6 +79,7 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
     public ManagedBeanGenerator(TreeLogger treeLogger, IOCContext iocContext) {
         super(treeLogger, iocContext);
         this.j2CLUtils = new J2CLUtils(iocContext.getGenerationContext().getProcessingEnvironment());
+        this.interceptedSubclassGenerator = new InterceptedSubclassGenerator(iocContext);
     }
 
     @Override
@@ -107,12 +106,12 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
         beanDTO.put("isProxy", beanDefinition.isProxy());
 
         constructor(beanDefinition, beanDTO, fields);
+        newInstance(beanDefinition, classMetaInfo, beanDTO);
         deps(beanDefinition, fields);
 
         privateMethods(beanDefinition, classMetaInfo, beanDTO);
         fieldDecorators(beanDefinition, classMetaInfo);
         interceptorFieldDecorators(beanDefinition, beanDTO);
-        aroundInvokeInterceptors(beanDefinition, beanDTO);
         methodDecorators(beanDefinition, classMetaInfo);
         classDecorators(beanDefinition, classMetaInfo);
         postConstruct(beanDefinition, beanDTO);
@@ -276,59 +275,27 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
     }
 
     /**
-     * Each instance of the bean gets its own instance of each of its interceptors (CDI 4.0, 9.2),
-     * created with it as a {@code @Dependent} dependency, destroyed with it. In J2CL the chains of
-     * the instance call them; in the JRE they are bound to the instance for its AspectJ advice.
+     * The expression that creates the bean instance. A bean with intercepted methods is created
+     * as its generated subclass, with the interceptor instances of the instance first: they are
+     * {@code @Dependent} objects of the instance, created with it, destroyed with it.
      */
-    private void aroundInvokeInterceptors(BeanDefinition beanDefinition,
+    private void newInstance(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo,
         Map<String, Object> root) {
-        Map<ExecutableElement, List<InterceptorInfo>> intercepted =
-            beanDefinition.getInterceptedMethods();
-        if (intercepted.isEmpty()) {
-            return;
+        String constructorParams = (String) root.get("constructorParams");
+        List<String> arguments = new ArrayList<>();
+        String type = beanDefinition.getSimpleClassName();
+        if (!beanDefinition.getInterceptedMethods().isEmpty()) {
+            InterceptedSubclassGenerator.Subclass subclass = interceptedSubclassGenerator
+                .generate(beanDefinition, (String) root.get("clazz"));
+            classMetaInfo.addToBody(subclass::getSource);
+            subclass.getInterceptors().forEach(fqdn -> arguments.add(String.format(
+                "addDependencyConstructor(beanManager.lookupBean(%s.class), deps)", fqdn)));
+            type = subclass.getName();
         }
-
-        Map<String, String> interceptors = new LinkedHashMap<>();
-        intercepted.values().stream().flatMap(List::stream).map(InterceptorInfo::getInterceptorType)
-            .map(type -> MoreTypes.asTypeElement(type).getQualifiedName().toString())
-            .forEach(fqdn -> interceptors.putIfAbsent(fqdn, "aroundInvoke" + interceptors.size()));
-
-        if (!iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.J2CL)) {
-            root.put("interceptorInstances", interceptors.keySet().stream()
-                .map(fqdn -> String.format(
-                    "io.crysknife.client.internal.proxy.InterceptorInstances.bind(instance, "
-                        + "%1$s.class, addDependencyConstructor(beanManager.lookupBean(%1$s.class), "
-                        + "deps))", fqdn))
-                .collect(Collectors.toList()));
-            return;
+        if (constructorParams != null) {
+            arguments.add(constructorParams);
         }
-
-        List<String> methodInterceptors = new ArrayList<>();
-        interceptors.forEach((fqdn, variable) -> methodInterceptors.add(String.format(
-            "final %1$s %2$s = addDependencyConstructor(beanManager.lookupBean(%1$s.class), deps)",
-            fqdn, variable)));
-        for (Map.Entry<ExecutableElement, List<InterceptorInfo>> entry : intercepted.entrySet()) {
-            ExecutableElement method = entry.getKey();
-            List<InterceptorInfo> chain = entry.getValue();
-
-            String mangledName = j2CLUtils.getMethodMangledName(method);
-
-            String chainEntries = chain.stream().map(info -> {
-                String interceptorFqdn = MoreTypes.asTypeElement(info.getInterceptorType())
-                    .getQualifiedName().toString();
-                String aroundMethodName = info.getAroundInvokeMethod().getSimpleName().toString();
-                return String.format("(ctx) -> %s.%s(ctx)", interceptors.get(interceptorFqdn),
-                    aroundMethodName);
-            }).collect(Collectors.joining(", "));
-
-            String call = String.format(
-                "interceptor.addAroundInvokeInterceptor("
-                    + "Reflect.objectProperty(\"%s\", this.instance), "
-                    + "java.util.List.of(%s))",
-                mangledName, chainEntries);
-            methodInterceptors.add(call);
-        }
-        root.put("methodInterceptors", methodInterceptors);
+        root.put("newInstance", "new " + type + "(" + String.join(", ", arguments) + ")");
     }
 
     public static class Dep {

@@ -62,19 +62,13 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
     private void initDelegate() {
         Set<Object> deps = Collections.newSetFromMap(new IdentityHashMap<>());
     <#if !jre>
-        final Interceptor interceptor = new Interceptor(new ${bean}(<#if constructorParams??>${constructorParams?no_esc}</#if>));
+        final Interceptor interceptor = new Interceptor(${newInstance?no_esc});
         ${bean} instance = interceptor.getProxy();
         <#list fieldInterceptors as call>
         ${call?no_esc};
         </#list>
-        <#list methodInterceptors![] as call>
-        ${call?no_esc};
-        </#list>
     <#else>
-        ${bean} instance = new ${bean}(<#if constructorParams??>${constructorParams?no_esc}</#if>);
-        <#list interceptorInstances![] as call>
-        ${call?no_esc};
-        </#list>
+        ${bean} instance = ${newInstance?no_esc};
     </#if>
         ((Proxy${bean}) this.instance).setInstance(instance);
     <#if !jre>
@@ -93,7 +87,7 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
         Set<Object> deps = Collections.newSetFromMap(new IdentityHashMap<>());
     <#if !jre>
         <#if isDependent>
-        final Interceptor interceptor = new Interceptor(new ${bean}(<#if constructorParams??>${constructorParams?no_esc}</#if>));
+        final Interceptor interceptor = new Interceptor(${newInstance?no_esc});
         <#else>
         <#if isProxy>
         final Interceptor interceptor = new Interceptor(new Proxy${bean}());
@@ -101,20 +95,17 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
         if (this.instance != null) {
             return (${bean}) instance;
         }
-        final Interceptor interceptor = new Interceptor(new ${bean}(<#if constructorParams??>${constructorParams?no_esc}</#if>));
+        final Interceptor interceptor = new Interceptor(${newInstance?no_esc});
         </#if>
     </#if>
         <#if isDependent>${bean} </#if>instance = interceptor.getProxy();
         <#list fieldInterceptors as call>
         ${call?no_esc};
         </#list>
-        <#list methodInterceptors![] as call>
-        ${call?no_esc};
-        </#list>
     <#else>
 
   <#if isDependent>
-      ${bean} instance = new ${bean}(<#if constructorParams??>${constructorParams?no_esc}</#if>);
+      ${bean} instance = ${newInstance?no_esc};
   <#else>
     <#if isProxy>
         instance = new Proxy${bean}();
@@ -122,12 +113,9 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
         if (this.instance != null) {
           return (${bean}) instance;
         }
-        instance = new ${bean}(<#if constructorParams??>${constructorParams?no_esc}</#if>);
+        instance = ${newInstance?no_esc};
     </#if>
   </#if>
-  <#list interceptorInstances![] as call>
-        ${call?no_esc};
-  </#list>
 </#if>
         addDependencyConstructor(instance, deps);
         deps.clear();
