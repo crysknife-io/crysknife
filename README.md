@@ -360,6 +360,8 @@ public class Customers {
 
 The proxy forwards the bean's non-private methods, its inherited ones included, generic methods and methods that throw checked exceptions alike, and `equals` and `hashCode`: the proxy is equal to itself and to the bean. `BeanManager.destroyBean` takes the proxy and destroys the bean, calling its `@PreDestroy` methods; the next lookup creates a new proxy and bean.
 
+Everything the factory does to a bean is done to the bean, not to the proxy: field injection, interceptors, and for a `@Templated` bean its template, data fields and event handlers. Such a bean may also be a `@Page`. In J2CL the proxy's fields are the bean's fields: reading or writing a field through an injected reference reaches the bean. In the JRE they stay empty, so read the bean's fields through its methods there.
+
 Final methods cannot be forwarded and run on the proxy, whose fields are not initialized: avoid them in such beans. Neither can protected and package-private methods declared in a superclass in another package. Inside the bean, `this` is the bean, not the proxy: the bean's own `equals` compares with the proxy as written, by identity unless it is overridden.
 
 ## 2.5 Qualifiers

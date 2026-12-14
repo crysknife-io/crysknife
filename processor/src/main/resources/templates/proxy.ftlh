@@ -1,7 +1,7 @@
 final class Proxy${bean} extends ${bean} implements io.crysknife.client.internal.proxy.CircularDependencyProxy<${bean}> {
 
     private Proxy${bean}() {
-        super(<#if constructorParams??>${nullConstructorParams?no_esc}</#if>);
+        super(<#if nullConstructorParams??>${nullConstructorParams?no_esc}</#if>);
     }
 
     private ${bean} instance;
@@ -41,24 +41,12 @@ final class Proxy${bean} extends ${bean} implements io.crysknife.client.internal
 
     @Override()
     public void setInstance(${bean} delegate) {
-     instance = delegate;
+        instance = delegate;
+<#list bridges as bridge>
+        io.crysknife.client.internal.proxy.ProxyBridge.forward(this, delegate, Reflect.objectProperty("${bridge}", delegate));
+</#list>
     }
 }
-
-    private void initDelegate() {
-        Set<Object> deps = Collections.newSetFromMap(new IdentityHashMap<>());
-        <#if jre>
-        ${bean} delegate = new ${bean}(<#if constructorParams??>${constructorParams}</#if>);
-        <#else>
-        Interceptor interceptor = new Interceptor(new ${bean}(<#if constructorParams??>${constructorParams}</#if>));
-        ${bean} delegate = interceptor.getProxy();
-        </#if>
-
-        ((Proxy${bean}) instance).setInstance(delegate);
-        addDependencyConstructor(delegate, deps);
-        deps.clear();
-        doInitInstance(delegate);
-    }
 
     @Override
     public void dependantBeanReady(Class clazz) {

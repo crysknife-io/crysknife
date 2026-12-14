@@ -16,8 +16,10 @@
 package io.crysknife.generator;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,6 +48,7 @@ import io.crysknife.generator.context.IOCContext;
 import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
 import io.crysknife.logger.TreeLogger;
 import io.crysknife.util.TypeUtils;
+import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
 
 /**
@@ -63,8 +66,11 @@ public class ProxyGenerator extends IOCGenerator<BeanDefinition> {
     private final FreemarkerTemplateGenerator freemarkerTemplateGenerator =
             new FreemarkerTemplateGenerator("proxy.ftlh");
 
+    private final J2CLUtils j2CLUtils;
+
     public ProxyGenerator(TreeLogger treeLogger, IOCContext iocContext) {
         super(treeLogger, iocContext);
+        this.j2CLUtils = new J2CLUtils(iocContext.getGenerationContext().getProcessingEnvironment());
     }
 
     @Override
@@ -79,7 +85,6 @@ public class ProxyGenerator extends IOCGenerator<BeanDefinition> {
         classMetaInfo.addImport(ProxyBeanFactory.class);
         root.put("package", beanDefinition.getPackageName());
         root.put("bean", beanDefinition.getSimpleClassName());
-        root.put("jre", iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.JRE));
 
         String nullConstructorParams = null;
         if (!beanDefinition.getConstructorParams().isEmpty()) {
@@ -90,20 +95,11 @@ public class ProxyGenerator extends IOCGenerator<BeanDefinition> {
         }
         root.put("nullConstructorParams", nullConstructorParams);
 
-        String params = null;
-        if (!beanDefinition.getConstructorParams().isEmpty()) {
-            params = beanDefinition.getConstructorParams().stream()
-                    .map(p -> "_constructor_" + p.getVariableElement().getSimpleName().toString())
-                    .map(f -> "addDependencyConstructor(this." + f + ".get(), deps)")
-                    .collect(Collectors.joining(","));
-        }
-
-        root.put("constructorParams", params);
-
         DeclaredType beanType = MoreTypes.asDeclared(beanDefinition.getType());
         TypeElement beanElement = MoreTypes.asTypeElement(beanType);
         String beanPackage = elements.getPackageOf(beanElement).getQualifiedName().toString();
         Map<String, Method> methods = new LinkedHashMap<>();
+        Set<String> bridges = new LinkedHashSet<>();
         boolean finalEqualsOrHashCode = false;
         for (ExecutableElement elm : TypeUtils.getAllMethodsIn(elements, beanElement)) {
             Set<Modifier> modifiers = elm.getModifiers();
@@ -129,10 +125,15 @@ public class ProxyGenerator extends IOCGenerator<BeanDefinition> {
             String signature = elm.getSimpleName() + member.getParameterTypes().stream()
                     .map(t -> types.erasure(t).toString()).collect(Collectors.joining(",", "(", ")"));
             // the bean's own methods come first, so an overridden method is kept once
-            methods.putIfAbsent(signature, addMethod(elm, member));
+            if (methods.putIfAbsent(signature, addMethod(elm, member)) == null
+                    && elm.getModifiers().contains(Modifier.DEFAULT) && !isErasureOf(elm, member)) {
+                bridges.add(j2CLUtils.getMethodMangledName(elm));
+            }
         }
         root.put("delegateEquals", !finalEqualsOrHashCode);
         root.put("methods", methods.values());
+        boolean jre = iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.JRE);
+        root.put("bridges", jre ? Collections.emptySet() : bridges);
 
         String source = freemarkerTemplateGenerator.toSource(root);
         classMetaInfo.addToBody(() -> source);
@@ -214,5 +215,25 @@ public class ProxyGenerator extends IOCGenerator<BeanDefinition> {
         public boolean isIsVoid() {
             return isVoid;
         }
+    }
+
+    /**
+     * Whether the proxy's override of {@code method}, with the types of {@code member}, has the
+     * erased signature of the method itself. If not, J2CL names the override differently from the
+     * inherited default method, and the proxy needs a bridge for the latter.
+     */
+    private boolean isErasureOf(ExecutableElement method, ExecutableType member) {
+        if (!types.isSameType(types.erasure(method.getReturnType()),
+                types.erasure(member.getReturnType()))) {
+            return false;
+        }
+        List<? extends VariableElement> params = method.getParameters();
+        for (int i = 0; i < params.size(); i++) {
+            if (!types.isSameType(types.erasure(params.get(i).asType()),
+                    types.erasure(member.getParameterTypes().get(i)))) {
+                return false;
+            }
+        }
+        return true;
     }
 }

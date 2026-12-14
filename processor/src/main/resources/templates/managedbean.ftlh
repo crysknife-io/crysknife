@@ -39,6 +39,55 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
     private final Supplier<InstanceFactory<${dep.fqdn}>> ${dep.fieldName} = ${dep.call?no_esc};
     </#list>
 
+<#if isProxy>
+    /**
+     * Creates the proxy handed out while the cycle is resolved. It forwards calls, and in J2CL
+     * field access, to the bean created and initialized by {@link #initDelegate()}.
+     */
+<#if !jre>
+    private io.crysknife.client.internal.proxy.FieldForwardingProxy proxyFields;
+
+</#if>
+    @Override()
+    public ${bean} createInstance() {
+    <#if !jre>
+        proxyFields = new io.crysknife.client.internal.proxy.FieldForwardingProxy(new Proxy${bean}());
+        instance = proxyFields.getProxy();
+    <#else>
+        instance = new Proxy${bean}();
+    </#if>
+        return (${bean}) instance;
+    }
+
+    private void initDelegate() {
+        Set<Object> deps = Collections.newSetFromMap(new IdentityHashMap<>());
+    <#if !jre>
+        final Interceptor interceptor = new Interceptor(new ${bean}(<#if constructorParams??>${constructorParams?no_esc}</#if>));
+        ${bean} instance = interceptor.getProxy();
+        <#list fieldInterceptors as call>
+        ${call?no_esc};
+        </#list>
+        <#list methodInterceptors![] as call>
+        ${call?no_esc};
+        </#list>
+    <#else>
+        ${bean} instance = new ${bean}(<#if constructorParams??>${constructorParams?no_esc}</#if>);
+        <#list interceptorInstances![] as call>
+        ${call?no_esc};
+        </#list>
+    </#if>
+        ((Proxy${bean}) this.instance).setInstance(instance);
+    <#if !jre>
+        proxyFields.setDelegate(instance);
+    </#if>
+        addDependencyConstructor(instance, deps);
+        deps.clear();
+    <#list doCreateInstance as call>
+        ${call?no_esc};
+    </#list>
+        doInitInstance(instance);
+    }
+<#else>
     @Override()
     public ${bean} createInstance() {
         Set<Object> deps = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -87,6 +136,7 @@ public class ${clazz}_Factory extends <#if isProxy>Proxy</#if>BeanFactory<${bean
     </#list>
         return (${bean}) instance;
     }
+</#if>
 
     @Override()
     public void doInitInstance(${bean} instance) {
