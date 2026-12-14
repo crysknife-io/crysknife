@@ -9,6 +9,13 @@ on:
   pull_request:
     branches: [ master ]
 
+# Maven Central answers 429 when too many runners download at once. Retry longer than the
+# resolver's default of 3 attempts 5 s apart.
+env:
+  MAVEN_OPTS: >-
+    -Daether.connector.http.retryHandler.count=6
+    -Daether.connector.http.retryHandler.interval=10000
+
 jobs:
   build:
 
@@ -21,6 +28,13 @@ jobs:
       with:
         java-version: '21'
         distribution: 'temurin'
-        cache: maven
+    # Not setup-java's cache: its key is the hash of every pom.xml and it has no fallback, so any POM
+    # change downloaded everything again.
+    - name: Cache Maven repository
+      uses: actions/cache@v4
+      with:
+        path: ~/.m2/repository
+        key: maven-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/pom.xml') }}
+        restore-keys: maven-build-${{ runner.os }}-${{ runner.arch }}-
     - name: Build with Maven
       run: mvn -B package --file pom.xml
