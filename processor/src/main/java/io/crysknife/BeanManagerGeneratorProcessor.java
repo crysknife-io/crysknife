@@ -62,6 +62,9 @@ public class BeanManagerGeneratorProcessor extends AbstractProcessor {
     taskGroup.addTask(new BeanManagerGeneratorTask(iocContext, logger));
     taskGroup.addTask(new FireAfterTask(iocContext, logger));
     taskGroup.addTask(new RunContextTask(iocContext, logger));
+    // last: every factory, the bootstrap and every generator's after-step are done by now
+    iocContext.getGenerationContext().getPlatform().finalTasks(iocContext, logger)
+        .forEach(taskGroup::addTask);
     taskGroup.execute();
 
     return false;

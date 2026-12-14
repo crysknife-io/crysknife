@@ -33,6 +33,10 @@ public class ExecutionEnvDetectionTest {
 
   private static final String JRE_MODE = "JRE generation mode";
   private static final String J2CL_MODE = "J2CL generation mode";
+  private static final String GWT2_MODE = "GWT2 generation mode";
+
+  private static final String GWT = "package com.google.gwt.core.client;\n"
+      + "public final class GWT {}\n";
 
   private static final String APP = "package test.q;\n"
       + "import io.crysknife.annotation.Application;\n"
@@ -78,11 +82,39 @@ public class ExecutionEnvDetectionTest {
   }
 
   @Test
+  public void gwtVisibleSelectsGwt2() throws IOException {
+    Result result = ProcessorTestCompiler
+        .compile(Map.of("App", APP, "com/google/gwt/core/client/GWT", GWT));
+
+    assertTrue(result.notes.toString(), result.hasNote(GWT2_MODE));
+    assertFalse(result.warnings.toString(), result.hasWarning(GWT2_MODE));
+  }
+
+  @Test
+  public void gwtWinsOverAspectj() throws IOException {
+    Result result = ProcessorTestCompiler.compile(Map.of("App", APP,
+        "com/google/gwt/core/client/GWT", GWT, "org/aspectj/lang/ProceedingJoinPoint", JOIN_POINT));
+
+    assertTrue(result.notes.toString(), result.hasNote(GWT2_MODE));
+    assertFalse(result.warnings.toString(), result.hasWarning(JRE_MODE));
+  }
+
+  @Test
+  public void optionWinsOverGwt() throws IOException {
+    Result result = ProcessorTestCompiler.compileWithOptions(
+        Map.of("App", APP, "com/google/gwt/core/client/GWT", GWT),
+        List.of("-Acrysknife.platform=j2cl"));
+
+    assertTrue(result.notes.toString(), result.hasNote(J2CL_MODE));
+    assertFalse(result.notes.toString(), result.hasNote(GWT2_MODE));
+  }
+
+  @Test
   public void unknownPlatformIsAnError() throws IOException {
     Result result = ProcessorTestCompiler.compileWithOptions(Map.of("App", APP),
         List.of("-Acrysknife.platform=gwt3"));
 
     assertTrue(result.errors.toString(), result.errors.stream()
-        .anyMatch(error -> error.contains("gwt3") && error.contains("j2cl, jre")));
+        .anyMatch(error -> error.contains("gwt3") && error.contains("gwt2, j2cl, jre")));
   }
 }

@@ -35,6 +35,9 @@ public abstract class Platform {
   /** The directory of this platform's templates, under {@code templates/}. */
   public abstract String templateDir();
 
+  /** The value of the {@code crysknife.platform} option that selects this platform. */
+  public abstract String name();
+
   /** How generated code reaches the members of a bean. */
   public abstract MemberAccess memberAccess(IOCContext iocContext);
 
@@ -59,6 +62,14 @@ public abstract class Platform {
 
   /** Tasks only this platform runs, after the factories are generated. */
   public List<Task> extraTasks(IOCContext iocContext, TreeLogger logger) {
+    return List.of();
+  }
+
+  /**
+   * Tasks only this platform runs, last, from the bean manager step: after every factory, the
+   * bootstrap and every generator's after-step are generated.
+   */
+  public List<Task> finalTasks(IOCContext iocContext, TreeLogger logger) {
     return List.of();
   }
 }

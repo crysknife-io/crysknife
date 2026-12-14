@@ -13,30 +13,35 @@
  */
 package io.crysknife.platform;
 
+import java.util.List;
 import java.util.Locale;
-import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.tools.Diagnostic;
 
 import io.crysknife.exception.GenerationException;
+import io.crysknife.platform.gwt2.Gwt2Platform;
 import io.crysknife.platform.j2cl.J2clPlatform;
 import io.crysknife.platform.jre.JrePlatform;
 
 /**
  * Chooses the target platform: the {@value #OPTION} processor option if it is set, otherwise the
  * classpath of the application being compiled (not the classpath the processor was loaded from:
- * the two differ once annotationProcessorPaths is used). AspectJ there means JRE, otherwise J2CL.
+ * the two differ once annotationProcessorPaths is used). GWT there means GWT2, else AspectJ means
+ * JRE, otherwise J2CL.
  */
 public final class PlatformSelector {
 
   public static final String OPTION = "crysknife.platform";
 
-  private static final Map<String, Supplier<Platform>> PLATFORMS =
-      Map.of("j2cl", J2clPlatform::new, "jre", JrePlatform::new);
+  private static final List<Supplier<Platform>> PLATFORMS =
+      List.of(J2clPlatform::new, JrePlatform::new, Gwt2Platform::new);
 
-  private static final String NAMES = "j2cl, jre";
+  private static final String NAMES = PLATFORMS.stream().map(p -> p.get().name()).sorted()
+      .collect(Collectors.joining(", "));
 
   private PlatformSelector() {}
 
@@ -55,8 +60,10 @@ public final class PlatformSelector {
     if (value == null) {
       return null;
     }
-    Supplier<Platform> platform = PLATFORMS.get(value.trim().toLowerCase(Locale.ROOT));
-    if (platform == null) {
+    String name = value.trim().toLowerCase(Locale.ROOT);
+    Optional<Platform> platform =
+        PLATFORMS.stream().map(Supplier::get).filter(p -> p.name().equals(name)).findFirst();
+    if (platform.isEmpty()) {
       String message = "Unknown " + OPTION + " '" + value + "', expected one of: " + NAMES;
       env.getMessager().printMessage(Diagnostic.Kind.ERROR, message);
       throw new GenerationException(message);
@@ -65,6 +72,9 @@ public final class PlatformSelector {
   }
 
   private static Platform detect(ProcessingEnvironment env) {
+    if (env.getElementUtils().getTypeElement("com.google.gwt.core.client.GWT") != null) {
+      return new Gwt2Platform();
+    }
     if (env.getElementUtils().getTypeElement("org.aspectj.lang.ProceedingJoinPoint") != null) {
       return new JrePlatform();
     }

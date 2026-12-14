@@ -38,6 +38,11 @@ public class J2clPlatform extends Platform {
   }
 
   @Override
+  public String name() {
+    return "j2cl";
+  }
+
+  @Override
   public MemberAccess memberAccess(IOCContext iocContext) {
     return new J2clMemberAccess(iocContext);
   }

@@ -42,6 +42,11 @@ public class JrePlatform extends Platform {
   }
 
   @Override
+  public String name() {
+    return "jre";
+  }
+
+  @Override
   public MemberAccess memberAccess(IOCContext iocContext) {
     return new JreMemberAccess(iocContext);
   }
