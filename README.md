@@ -920,7 +920,7 @@ A bean, annotated with @Startup, must be a @ApplicationScoped/@Singleton bean. I
 
 ## 2.9 Interceptors
 
-Crysknife supports Jakarta Interceptors, allowing you to intercept method invocations using `@InterceptorBinding` and `@AroundInvoke` annotations. In J2CL mode, interception is implemented via ES6 Proxy `get` traps. In JRE mode (for testing), AspectJ `@Around` advice is generated at compile time.
+Crysknife supports Jakarta Interceptors, allowing you to intercept method invocations using `@InterceptorBinding` and `@AroundInvoke` annotations. A bean with intercepted methods is created as a subclass generated at compile time, in J2CL and in the JRE alike. The subclass overrides each intercepted method to call the interceptors, which then call the bean's method. The interceptors are part of every call, so the Closure Compiler keeps a call even when its result is unused or the method has no other effect.
 
 ### 2.9.1 @InterceptorBinding
 
@@ -955,9 +955,11 @@ An interceptor is `@Dependent` (CDI 4.0, 9.2): each instance of an intercepted b
 
 ### 2.9.2 @AroundInvoke
 
-Apply the interceptor binding annotation to individual methods or to the entire class. When applied to a class, all public non-static non-final business methods are intercepted.
+Apply the interceptor binding annotation to individual methods or to the entire class. A binding of the class applies to all its non-private, non-static, non-final methods, including those it inherits from its superclasses, except the methods of `Object` it does not override. A binding of a superclass applies too when the binding annotation is `@Inherited`. A binding placed on a method of a superclass applies to that method in every bean that inherits it.
 
-A private, static or final method cannot be intercepted. A class-level binding skips such methods; a binding placed on such a method itself is a compile error. The `@AroundInvoke` method of the interceptor must not be private either.
+A private, static or final method cannot be intercepted, nor can a package-private method of a superclass in another package. A class-level binding skips such methods; a binding placed on such a method itself is a compile error. The `@AroundInvoke` method of the interceptor must not be private either.
+
+A bean with intercepted methods must not be final and must have a non-private constructor. Calls made by the bean to its own intercepted methods are intercepted too, but calls made while its constructor runs are not. The intercepted instance is that subclass, so `getClass()` returns it, not the bean class.
 
 Method-level binding:
 
@@ -1026,10 +1028,10 @@ Because J2CL does not support `java.lang.reflect`, the following `InvocationCont
 * `getMethod()` — cannot return `java.lang.reflect.Method` in J2CL
 * `getConstructor()` — cannot return `java.lang.reflect.Constructor` in J2CL
 
-These methods are marked `@GwtIncompatible` in the Jakarta Interceptors API and are stripped by the J2CL transpiler. They work normally in JRE mode (e.g., in unit tests with AspectJ).
+These methods are marked `@GwtIncompatible` in the Jakarta Interceptors API and are stripped by the J2CL transpiler. In JRE mode `getMethod()` returns the intercepted method, as declared by the bean class or by the superclass it inherits it from.
 
 Additionally:
-* Only `public`, non-`static`, non-`final` methods can be intercepted
+* Private, `static` and `final` methods cannot be intercepted
 * `@PostConstruct` and `@PreDestroy` lifecycle methods are excluded from interception
 * Interceptor classes must be `@Dependent`, or declare no scope
 
