@@ -25,8 +25,10 @@ import io.crysknife.util.GenerationUtils;
 /**
  * Lazy field injection on GWT2: the bean instance is wrapped in a JS {@code Proxy} whose get trap
  * injects a field on its first read. The trap is keyed by the name GWT gives the field, which
- * {@code Impl.getNameOf} knows; the field is read and written by its JSNI accessors. A field
- * nobody reads has no name ({@code null}) and gets no trap.
+ * {@code Impl.getNameOf} knows; the field is read and written by its JSNI accessors. Those
+ * accessors reference the field, so GWT keeps every injected field, read or not, and the key is
+ * never {@code null} for generated code; the {@code null} check only guards a field GWT pruned
+ * anyway.
  */
 final class Gwt2LazyFields {
 

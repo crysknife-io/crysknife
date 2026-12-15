@@ -107,4 +107,39 @@ public class Gwt2AccessorsTest {
     assertTrue(inner, inner.contains("instance.@p.Outer.Inner::run()();"));
     assertTrue(inner, inner.contains("public final class Outer_Inner_JsniAccess"));
   }
+
+  /** A later round hands out new member objects for the same members: one accessor each. */
+  @Test
+  public void sameMemberFromAnotherRoundGetsOneAccessor() throws IOException {
+    AtomicReference<List<String>> calls = new AtomicReference<>();
+    ProcessorTestCompiler.Result result = compile(m -> {
+      Gwt2Accessors accessors = new Gwt2Accessors(m.env());
+      VariableElement dep = (VariableElement) m.member("p.Bean", "dep");
+      ExecutableElement init = (ExecutableElement) m.member("p.Bean", "init", 0);
+      accessors.getter(dep);
+      accessors.getter(reentered(dep, VariableElement.class));
+      calls.set(List.of(accessors.call(init, "instance", List.of()),
+          accessors.call(reentered(init, ExecutableElement.class), "instance", List.of())));
+      accessors.write();
+    });
+    assertEquals(calls.get().get(0), calls.get().get(1));
+    String bean = result.generated("p/Bean_JsniAccess.java");
+    assertEquals(bean, 1, bean.split("get_dep\\(", -1).length - 1);
+    assertEquals(bean, 1, bean.split("call_init_", -1).length - 1);
+  }
+
+  /** The same member as a different, unequal object, as javac re-enters members each round. */
+  @SuppressWarnings("unchecked")
+  private static <T> T reentered(T member, Class<T> type) {
+    return (T) java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(),
+        new Class<?>[] {type}, (proxy, method, args) -> {
+          if (method.getName().equals("equals")) {
+            return proxy == args[0];
+          }
+          if (method.getName().equals("hashCode")) {
+            return System.identityHashCode(proxy);
+          }
+          return method.invoke(member, args);
+        });
+  }
 }

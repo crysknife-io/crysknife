@@ -88,7 +88,7 @@ public class Gwt2Platform extends Platform {
     return List.of(all::write);
   }
 
-  /** One registry per round: the platform is chosen once per round. */
+  /** One registry per compilation: the platform lives as long as its generation context. */
   private Gwt2Accessors accessors(IOCContext iocContext) {
     if (accessors == null) {
       accessors =

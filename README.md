@@ -264,7 +264,7 @@ public class App implements EntryPoint {
 }
 ```
 
-* Compile with the GWT compiler, any style (`OBFUSCATED` included), or run SuperDevMode. Classic DevMode is not supported: the generated code uses JSNI accessors and JS proxies that only exist in compiled JavaScript.
+* Compile with the GWT compiler, any style (`OBFUSCATED` included). Only production compiles are tested; SuperDevMode is not. Classic DevMode is not supported: the generated code uses JSNI accessors and JS proxies that only exist in compiled JavaScript.
 
 `tests/gwt2-tests` is a complete example: an `OBFUSCATED` build run in Chrome.
 

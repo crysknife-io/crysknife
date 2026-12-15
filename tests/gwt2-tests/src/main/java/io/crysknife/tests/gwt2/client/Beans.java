@@ -213,7 +213,10 @@ public class Beans {
     }
   }
 
-  /** Its injected field is never read: GWT gives it no name, and it gets no trap. */
+  /**
+   * Its injected field is never read. Its JSNI accessors still keep it in the build, so it gets a
+   * trap like any other field; the app must start all the same.
+   */
   @ApplicationScoped
   public static class UnreadField {
     @Inject

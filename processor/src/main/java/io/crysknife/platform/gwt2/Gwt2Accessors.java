@@ -49,7 +49,7 @@ public final class Gwt2Accessors {
       new FreemarkerTemplateGenerator("gwt2/jsniaccess.ftlh");
   private final ProcessingEnvironment env;
   private final Types types;
-  private final Map<TypeElement, AccessClass> classes = new LinkedHashMap<>();
+  private final Map<String, AccessClass> classes = new LinkedHashMap<>();
 
   public Gwt2Accessors(ProcessingEnvironment env) {
     this.env = env;
@@ -59,7 +59,7 @@ public final class Gwt2Accessors {
   /** A call of {@code method} on {@code instance}, e.g. {@code p.Bean_JsniAccess.call_init_0(instance)}. */
   public String call(ExecutableElement method, String instance, List<String> args) {
     AccessClass access = accessClass(method);
-    String name = access.names.computeIfAbsent(method, m -> {
+    String name = access.names.computeIfAbsent(JsniNames.methodRef(types, method), m -> {
       String accessor = "call_" + method.getSimpleName() + "_" + access.methods++;
       access.accessors.add(methodAccessor(method, accessor));
       return accessor;
@@ -103,7 +103,7 @@ public final class Gwt2Accessors {
 
   private void register(VariableElement field) {
     AccessClass access = accessClass(field);
-    access.names.computeIfAbsent(field, f -> {
+    access.names.computeIfAbsent(JsniNames.fieldRef(field), f -> {
       String ref = JsniNames.fieldRef(field);
       access.accessors.add(new Accessor(false, "Object", "get_" + field.getSimpleName(),
           "Object instance", "return instance." + ref + ";"));
@@ -131,14 +131,15 @@ public final class Gwt2Accessors {
 
   private AccessClass accessClass(Element member) {
     TypeElement type = (TypeElement) member.getEnclosingElement();
-    return classes.computeIfAbsent(type, AccessClass::new);
+    return classes.computeIfAbsent(JsniNames.typeRef(type), ref -> new AccessClass(type));
   }
 
   private static final class AccessClass {
     private final String pkg;
     private final String simpleName;
     private final String name;
-    private final Map<Element, String> names = new HashMap<>();
+    /** By JSNI reference: javac hands out new member objects for the same members each round. */
+    private final Map<String, String> names = new HashMap<>();
     private final List<Accessor> accessors = new ArrayList<>();
     private int methods;
 
