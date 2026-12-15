@@ -206,7 +206,7 @@ in case you want to have html templating engine and set of useful tools, add the
 
 tip: to speedup the build, you can reduce the scope of package scanning by specifying the packages attribute of the @Application annotation.
 
-tip: Crysknife generates code for J2CL, or for the JVM when AspectJ is on the classpath (used by the JRE tests). To choose explicitly, pass the processor option `-Acrysknife.platform=j2cl` (or `jre`) in the `compilerArgs` of `maven-compiler-plugin`.
+tip: Crysknife generates code for J2CL, for GWT 2 when `gwt-user` is on the classpath (see [GWT 2](#133-gwt-2)), or for the JVM when AspectJ is on the classpath (used by the JRE tests). To choose explicitly, pass the processor option `-Acrysknife.platform=j2cl` (or `gwt2`, or `jre`) in the `compilerArgs` of `maven-compiler-plugin`.
 
 ```java
 package io.crysknife.demo.client;
@@ -238,6 +238,35 @@ public class App {
 ```
 
 How to compile and run your application and how to run development mode, please read in the J2CL Maven Plugin documentation.
+
+## 1.3.3. GWT 2
+
+Crysknife also generates code for GWT 2 (tested with 2.13.1), for the DI core only: beans, scopes, injection, producers and disposers, events, lifecycle callbacks, interceptors and `@CircularDependency`. The UI modules (templates, navigation, data binding, translation, REST, WebSocket) are J2CL only; their generators stop the build with an error on GWT 2.
+
+* Write the application code for Java 17, the newest level GWT 2.13 reads. Build it with JDK 21 or newer, which the processor needs.
+* Inherit the core in your module descriptor:
+
+```xml
+<inherits name="io.crysknife.Crysknife"/>
+```
+
+* Add `crysknife-processor` to the `annotationProcessorPaths` of `maven-compiler-plugin`. The processor picks GWT 2 when `gwt-user` is on the classpath; to say so explicitly, pass `-Acrysknife.platform=gwt2` in its `compilerArgs`.
+* Call the generated bootstrap from your entry point, as on J2CL:
+
+```java
+@Application
+public class App implements EntryPoint {
+
+    @Override
+    public void onModuleLoad() {
+        new AppBootstrap(this).initialize();
+    }
+}
+```
+
+* Compile with the GWT compiler, any style (`OBFUSCATED` included), or run SuperDevMode. Classic DevMode is not supported: the generated code uses JSNI accessors and JS proxies that only exist in compiled JavaScript.
+
+`tests/gwt2-tests` is a complete example: an `OBFUSCATED` build run in Chrome.
 
 # 2. A Gentle Introduction to CDI
 
