@@ -1,11 +1,5 @@
 <#ftl auto_esc=false>
 <#-- Values are printed into Java source, not HTML: no HTML escaping. Strings are Java-escaped by the generator; css and html are whole Java expressions. -->
-<#if initRootElement>
-@jsinterop.annotations.JsFunction
-    private interface HTMLElementAccessor {
-        elemental2.dom.HTMLElement getElement();
-    }
-</#if>
     private final EventHandlerRegistration eventHandlerRegistration = new EventHandlerRegistration();
 
     private static boolean isInjected = false;
@@ -23,18 +17,8 @@
         }
 </#if>
 <#if initRootElement>
+        // IsElement.getElement() of a bean that does not implement it returns this property
         elemental2.core.Reflect.set(instance, "__root_element__", elemental2.dom.DomGlobal.document.createElement("${rootTag}"));
-        interceptor.addGetMethodInterceptor(Reflect.objectProperty("${rootElementPropertyName}", instance), new java.util.function.BiFunction<Object, String, Object>() {
-                @Override
-                public Object apply(Object o, String s) {
-                    return new HTMLElementAccessor() {
-                    @Override
-                    public elemental2.dom.HTMLElement getElement() {
-                        return (elemental2.dom.HTMLElement) elemental2.core.Reflect.get(instance, "__root_element__");
-                        }
-                    };
-                }
-        });
 </#if>
 <#list attributes as attribute>
        instance.getElement().setAttribute("${attribute.name}", "${attribute.value}");

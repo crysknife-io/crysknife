@@ -127,9 +127,6 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
 
             if (executableElement.isPresent()) {
                 templateDefinition.setInitRootElement(true);
-                String mangledName =
-                        j2CLUtils.getMethodMangledName(executableElement.get());
-                templateDefinition.setRootElementPropertyName(mangledName);
             }
         }
     }
