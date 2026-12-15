@@ -241,7 +241,7 @@ How to compile and run your application and how to run development mode, please 
 
 ## 1.3.3. GWT 2
 
-Crysknife also generates code for GWT 2 (tested with 2.13.1), for the DI core only: beans, scopes, injection, producers and disposers, events, lifecycle callbacks, interceptors and `@CircularDependency`. The UI modules (templates, navigation, data binding, translation, REST, WebSocket) are J2CL only; their generators stop the build with an error on GWT 2.
+Crysknife also generates code for GWT 2 (tested with 2.13.1): the DI core (beans, scopes, injection, producers and disposers, events, lifecycle callbacks, interceptors and `@CircularDependency`) and translations (`@TranslationBundle`, see below). The other UI modules (templates, navigation, data binding, REST, WebSocket) are J2CL only; their generators stop the build with an error on GWT 2.
 
 * Write the application code for Java 17, the newest level GWT 2.13 reads. Build it with JDK 21 or newer, which the processor needs.
 * Inherit the core in your module descriptor:
@@ -267,6 +267,33 @@ public class App implements EntryPoint {
 * Compile with the GWT compiler, any style (`OBFUSCATED` included). Only production compiles are tested; SuperDevMode is not. Classic DevMode is not supported: the generated code uses JSNI accessors and JS proxies that only exist in compiled JavaScript.
 
 `tests/gwt2-tests` is a complete example: an `OBFUSCATED` build run in Chrome.
+
+### Translations on GWT 2
+
+`@TranslationBundle` interfaces and their `.properties`/`.json` files are written as on J2CL (see [Internationalization](#35-internationalization-i18n)), and the bundles return the same strings. On GWT 2 they are built on GWT's own i18n: each bundle gets a generated `com.google.gwt.i18n.client.Messages` interface, and GWT compiles one permutation per language.
+
+* Depend on `crysknife-ui-translation-api` (the annotations and their GWT module, without the J2CL beans of `crysknife-ui-core`):
+
+```xml
+<dependency>
+    <groupId>io.crysknife.ui</groupId>
+    <artifactId>crysknife-ui-translation-api</artifactId>
+</dependency>
+```
+
+* Add `crysknife-ui-translation-generator` to the `annotationProcessorPaths`, next to `crysknife-processor`. Do not add `crysknife-ui-generator`: its other generators stop a GWT 2 build.
+* Inherit the translations and declare each language with its own `extend-property`:
+
+```xml
+<inherits name="io.crysknife.ui.translation.CrysknifeTranslation"/>
+<extend-property name="locale" values="ru"/>
+<extend-property name="locale" values="de"/>
+```
+
+A language that has a `Msgs_de.properties` file but no `extend-property` is never selected, and GWT reports no error: the page shows the default messages.
+
+* The language is picked when the page loads: `?locale=ru` in the URL, or `<meta name="gwt:property" content="locale=ru">` in the host page. `ru_RU` falls back to `ru`, then to the default messages.
+* A file without a language suffix (`Msgs.properties`) is not used, as on J2CL: the default messages are the `defaultValue`s of `@TranslationKey`.
 
 # 2. A Gentle Introduction to CDI
 
