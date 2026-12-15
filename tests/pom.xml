@@ -35,5 +35,6 @@
     <module>j2cl-tests-websocket</module>
     <module>j2cl-tests-translation-en</module>
     <module>j2cl-tests-translation-ru</module>
+    <module>gwt2-tests</module>
   </modules>
 </project>

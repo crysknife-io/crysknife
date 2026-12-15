@@ -1,0 +1,162 @@
+/*
+ * Copyright © 2020 Treblereel
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the License
+ * is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+ * or implied. See the License for the specific language governing permissions and limitations under
+ * the License.
+ */
+package io.crysknife.tests.gwt2.client;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.event.Event;
+import jakarta.inject.Inject;
+
+import com.google.gwt.core.client.EntryPoint;
+import elemental2.dom.DomGlobal;
+import elemental2.dom.HTMLElement;
+import io.crysknife.annotation.Application;
+import io.crysknife.client.BeanManager;
+import io.crysknife.client.ManagedInstance;
+import io.crysknife.tests.gwt2.client.Beans.AppScoped;
+import io.crysknife.tests.gwt2.client.Beans.Child;
+import io.crysknife.tests.gwt2.client.Beans.Counted;
+import io.crysknife.tests.gwt2.client.Beans.CtorBean;
+import io.crysknife.tests.gwt2.client.Beans.CycleA;
+import io.crysknife.tests.gwt2.client.Beans.DependentBean;
+import io.crysknife.tests.gwt2.client.Beans.Handle;
+import io.crysknife.tests.gwt2.client.Beans.HasDefault;
+import io.crysknife.tests.gwt2.client.Beans.LazyHolder;
+import io.crysknife.tests.gwt2.client.Beans.Lifecycle;
+import io.crysknife.tests.gwt2.client.Beans.Ping;
+import io.crysknife.tests.gwt2.client.Beans.PingObserver;
+import io.crysknife.tests.gwt2.client.Beans.SingletonBean;
+import io.crysknife.tests.gwt2.client.Beans.Trace;
+import io.crysknife.tests.gwt2.client.Beans.TracedBean;
+import io.crysknife.tests.gwt2.client.Beans.UnreadField;
+
+/**
+ * Runs each scenario once the application is initialized and writes its result into the page,
+ * {@code <div id="scenario">PASS</div>} or {@code FAIL: ...}; {@code #done} marks the end.
+ */
+@Application
+public class App implements EntryPoint {
+
+  @Inject
+  BeanManager beanManager;
+
+  @Inject
+  Event<Ping> ping;
+
+  @Inject
+  ManagedInstance<Lifecycle> lifecycles;
+
+  @Override
+  public void onModuleLoad() {
+    new AppBootstrap(this).initialize();
+  }
+
+  /** Called on the proxy of the application: its fields are injected on first read. */
+  @PostConstruct
+  private void run() {
+    scenario("scopes", () -> {
+      check(lookup(AppScoped.class) == lookup(AppScoped.class), "@ApplicationScoped differs");
+      check(lookup(SingletonBean.class) == lookup(SingletonBean.class), "@Singleton differs");
+      check(lookup(DependentBean.class) != lookup(DependentBean.class), "@Dependent is shared");
+    });
+    scenario("constructorInjection", () -> {
+      CtorBean bean = lookup(CtorBean.class);
+      check(bean.dep() != null && "ok".equals(bean.dep().ping()), "constructor not injected");
+    });
+    scenario("lazyFieldInjection", () -> {
+      LazyHolder holder = lookup(LazyHolder.class);
+      int before = Counted.created;
+      Counted first = holder.counted();
+      check(first != null, "field not injected");
+      check(Counted.created == before + 1, "created " + (Counted.created - before));
+      check(holder.counted() == first, "injected twice");
+      check(Counted.created == before + 1, "created again");
+    });
+    scenario("fieldCycle", () -> {
+      CycleA a = lookup(CycleA.class);
+      check(a.b() != null && a.b().a() == a, "cycle through fields broken");
+    });
+    scenario("privatePostConstructAndPreDestroy", () -> {
+      int constructs = Lifecycle.postConstructs;
+      int destroys = Lifecycle.preDestroys;
+      Lifecycle bean = lookup(Lifecycle.class);
+      check(Lifecycle.postConstructs == constructs + 1, "@PostConstruct did not run");
+      beanManager.destroyBean(bean);
+      check(Lifecycle.preDestroys == destroys + 1, "@PreDestroy did not run");
+    });
+    scenario("inheritedPrivatePostConstruct",
+        () -> check(lookup(Child.class).isInitialized(), "inherited @PostConstruct did not run"));
+    scenario("observers", () -> {
+      PingObserver observer = lookup(PingObserver.class);
+      ping.fire(new Ping("hi"));
+      check("hi".equals(observer.received()), "received " + observer.received());
+    });
+    scenario("producersAndDisposes", () -> {
+      Handle handle = lookup(Handle.class);
+      check(handle != null, "not produced");
+      beanManager.destroyBean(handle);
+      check(handle.closeCalls == 1, "disposed " + handle.closeCalls + " times");
+    });
+    scenario("subclassInterception", () -> {
+      String result = lookup(TracedBean.class).hello("gwt");
+      check("[hello gwt]".equals(result), "returned " + result);
+      check("gwt".equals(lookup(Trace.class).seen), "interceptor saw " + lookup(Trace.class).seen);
+    });
+    scenario("circularDependencyGenericDefault", () -> {
+      HasDefault<String> bean = lookup(CircularBean.class);
+      Integer five = bean.echo(5);
+      check(five == 5, "echo returned " + five);
+      check("a".equals(bean.self("a")), "self returned " + bean.self("a"));
+    });
+    scenario("unreadFieldDoesNotBreakStartup",
+        () -> check("ok".equals(lookup(UnreadField.class).ping()), "bean broken"));
+    scenario("managedInstance", () -> {
+      int constructs = Lifecycle.postConstructs;
+      int destroys = Lifecycle.preDestroys;
+      Lifecycle first = lifecycles.get();
+      check(first != null && first != lifecycles.get(), "not a new @Dependent per get()");
+      check(Lifecycle.postConstructs == constructs + 2, "@PostConstruct did not run");
+      lifecycles.destroy(first);
+      check(Lifecycle.preDestroys == destroys + 1, "@PreDestroy did not run on destroy");
+    });
+    report("done", "PASS");
+  }
+
+  private <T> T lookup(Class<T> type) {
+    return beanManager.lookupBean(type).getInstance();
+  }
+
+  private static void check(boolean condition, String message) {
+    if (!condition) {
+      throw new IllegalStateException(message);
+    }
+  }
+
+  private static void scenario(String name, Runnable scenario) {
+    String result;
+    try {
+      scenario.run();
+      result = "PASS";
+    } catch (Throwable e) {
+      result = "FAIL: " + e;
+    }
+    report(name, result);
+  }
+
+  private static void report(String name, String result) {
+    HTMLElement div = (HTMLElement) DomGlobal.document.createElement("div");
+    div.id = name;
+    div.textContent = result;
+    DomGlobal.document.getElementById("results").appendChild(div);
+  }
+}
