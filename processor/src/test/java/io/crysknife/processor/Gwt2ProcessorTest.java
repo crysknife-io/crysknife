@@ -67,6 +67,16 @@ public class Gwt2ProcessorTest {
   }
 
   @Test
+  public void unsupportedGeneratorIsSkippedWithWarning() throws IOException {
+    io.crysknife.testfixture.J2clOnlyGenerator.registered = false;
+    Result result = compile(Map.of("test/Dep", DEP), "Dep");
+    assertTrue(result.warnings.toString(), result.hasWarning(
+        "io.crysknife.testfixture.J2clOnlyGenerator does not support the gwt2 platform, "
+            + "only: j2cl, jre; skipped"));
+    assertFalse(io.crysknife.testfixture.J2clOnlyGenerator.registered);
+  }
+
+  @Test
   public void lazyFieldUsesGetNameOfAndAccessors() throws IOException {
     Result result = compile(Map.of("test/Dep", DEP, "test/Bean", BEAN), "Bean");
 

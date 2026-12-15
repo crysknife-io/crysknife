@@ -13,17 +13,17 @@
  */
 package io.crysknife.platform;
 
-import io.crysknife.exception.GenerationException;
+import java.util.Optional;
+
 import io.crysknife.generator.api.Generator;
 import io.crysknife.platform.gwt2.Gwt2Platform;
 import io.crysknife.platform.j2cl.J2clPlatform;
 import io.crysknife.platform.jre.JrePlatform;
 import org.junit.Test;
 
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.Assert.assertEquals;
 
-/** A generator may declare the platforms it supports; on any other one it is a compile error. */
+/** A generator may declare the platforms it supports; on any other one it is skipped. */
 public class GeneratorPlatformsTest {
 
   @Generator(platforms = {"j2cl", "jre"})
@@ -33,26 +33,22 @@ public class GeneratorPlatformsTest {
   static class Everywhere {}
 
   @Test
-  public void uiOnlyGeneratorIsRejectedOnGwt2() {
-    try {
-      new Gwt2Platform().checkGenerator(UiOnly.class);
-      fail("expected a GenerationException");
-    } catch (GenerationException e) {
-      assertTrue(e.getMessage(), e.getMessage().contains(UiOnly.class.getName()
-          + " does not support the gwt2 platform, only: j2cl, jre"));
-    }
+  public void uiOnlyGeneratorIsUnsupportedOnGwt2() {
+    assertEquals(Optional.of("Generator " + UiOnly.class.getName()
+        + " does not support the gwt2 platform, only: j2cl, jre; skipped"),
+        new Gwt2Platform().unsupportedGenerator(UiOnly.class));
   }
 
   @Test
   public void generatorWithoutPlatformsRunsEverywhere() {
-    new J2clPlatform().checkGenerator(Everywhere.class);
-    new JrePlatform().checkGenerator(Everywhere.class);
-    new Gwt2Platform().checkGenerator(Everywhere.class);
+    assertEquals(Optional.empty(), new J2clPlatform().unsupportedGenerator(Everywhere.class));
+    assertEquals(Optional.empty(), new JrePlatform().unsupportedGenerator(Everywhere.class));
+    assertEquals(Optional.empty(), new Gwt2Platform().unsupportedGenerator(Everywhere.class));
   }
 
   @Test
   public void uiOnlyGeneratorRunsOnJ2clAndJre() {
-    new J2clPlatform().checkGenerator(UiOnly.class);
-    new JrePlatform().checkGenerator(UiOnly.class);
+    assertEquals(Optional.empty(), new J2clPlatform().unsupportedGenerator(UiOnly.class));
+    assertEquals(Optional.empty(), new JrePlatform().unsupportedGenerator(UiOnly.class));
   }
 }

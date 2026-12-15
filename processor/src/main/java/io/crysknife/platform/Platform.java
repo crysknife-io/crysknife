@@ -15,10 +15,10 @@ package io.crysknife.platform;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 import javax.tools.Diagnostic;
 
-import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.api.Generator;
 import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
@@ -76,15 +76,17 @@ public abstract class Platform {
     return List.of();
   }
 
-  /** Fails if {@code generatorType} declares platforms and this one is not among them. */
-  public void checkGenerator(Class<?> generatorType) {
+  /**
+   * Why a generator is skipped on this platform: present when its {@code @Generator(platforms)}
+   * lists others only; empty when it lists none or this one.
+   */
+  public Optional<String> unsupportedGenerator(Class<?> generatorType) {
     Generator generator = generatorType.getAnnotation(Generator.class);
     if (generator == null || generator.platforms().length == 0
         || Arrays.asList(generator.platforms()).contains(name())) {
-      return;
+      return Optional.empty();
     }
-    throw new GenerationException("Generator " + generatorType.getName()
-        + " does not support the " + name() + " platform, only: "
-        + String.join(", ", generator.platforms()));
+    return Optional.of("Generator " + generatorType.getName() + " does not support the " + name()
+        + " platform, only: " + String.join(", ", generator.platforms()) + "; skipped");
   }
 }

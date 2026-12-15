@@ -27,6 +27,7 @@ import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
+import javax.tools.Diagnostic;
 
 import io.crysknife.annotation.Application;
 import io.crysknife.exception.GenerationException;
@@ -201,8 +202,18 @@ public class ApplicationProcessor extends AbstractProcessor {
         }
         generatorTypes.stream().distinct().sorted(GeneratorOrder.TYPE_COMPARATOR)
                 .filter(type -> buildIn.stream().noneMatch(generator -> generator.getClass() == type))
+                .filter(type -> supportsPlatform(type, iocContext))
                 .map(type -> createGenerator(type, iocContext, logger)).forEach(buildIn::add);
         buildIn.stream().sorted(GeneratorOrder.COMPARATOR).forEach(IOCGenerator::register);
+    }
+
+    /** Reports a generator whose {@code @Generator(platforms)} leaves this platform out. */
+    private boolean supportsPlatform(Class<?> type, IOCContext iocContext) {
+        Optional<String> unsupported =
+                iocContext.getGenerationContext().getPlatform().unsupportedGenerator(type);
+        unsupported.ifPresent(message -> processingEnv.getMessager()
+                .printMessage(Diagnostic.Kind.WARNING, message));
+        return unsupported.isEmpty();
     }
 
     private IOCGenerator<?> createGenerator(Class<?> type, IOCContext iocContext, TreeLogger logger) {
