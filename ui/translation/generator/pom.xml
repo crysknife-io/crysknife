@@ -61,7 +61,8 @@
     </dependency>
     <dependency>
       <groupId>io.crysknife.ui</groupId>
-      <artifactId>crysknife-ui-core</artifactId>
+      <artifactId>crysknife-ui-translation-api</artifactId>
+      <version>${project.version}</version>
     </dependency>
     <dependency>
       <groupId>com.google.code.gson</groupId>

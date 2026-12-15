@@ -41,6 +41,12 @@
 
   <dependencies>
     <dependency>
+      <!-- @TranslationBundle and @TranslationKey, in their own artifact so that GWT 2 apps can use them without this one -->
+      <groupId>io.crysknife.ui</groupId>
+      <artifactId>crysknife-ui-translation-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>io.crysknife</groupId>
       <artifactId>crysknife-core</artifactId>
     </dependency>
