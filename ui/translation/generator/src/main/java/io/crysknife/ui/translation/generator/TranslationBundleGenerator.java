@@ -63,12 +63,13 @@ import io.crysknife.ui.translation.client.annotation.TranslationKey;
 /**
  * Derived from GWT3-processor TranslationBundleGenerator, adapted for Crysknife.
  */
-@Generator(priority = 100002, platforms = {"j2cl", "jre"})
+@Generator(priority = 100002, platforms = {"j2cl", "jre", "gwt2"})
 public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
 
   /** One backend per platform name; the keys are the {@code platforms} declared above. */
   static final Map<String, Function<IOCContext, TranslationBackend>> BACKENDS =
-      Map.of("j2cl", J2clTranslationBackend::new, "jre", J2clTranslationBackend::new);
+      Map.of("j2cl", J2clTranslationBackend::new, "jre", J2clTranslationBackend::new,
+          "gwt2", Gwt2TranslationBackend::new);
 
   private final TranslationBackend backend;
 

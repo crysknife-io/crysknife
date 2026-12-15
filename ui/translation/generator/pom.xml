@@ -68,6 +68,13 @@
       <artifactId>gson</artifactId>
     </dependency>
     <dependency>
+      <!-- tests only: type-checks the generated GWT 2 code (Messages, GWT.create) -->
+      <groupId>org.gwtproject</groupId>
+      <artifactId>gwt-user</artifactId>
+      <version>2.13.1</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>junit</groupId>
       <artifactId>junit</artifactId>
       <scope>test</scope>

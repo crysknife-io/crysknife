@@ -109,6 +109,10 @@ final class TranslationTestCompiler {
       if (procOnly) {
         options.add("-proc:only");
       }
+      // gwt-user is on the test classpath, so detection would pick GWT2: J2CL unless a test says
+      if (javacOptions.stream().noneMatch(o -> o.startsWith("-Acrysknife.platform="))) {
+        options.add("-Acrysknife.platform=j2cl");
+      }
       options.addAll(javacOptions);
 
       JavaCompiler.CompilationTask task =
