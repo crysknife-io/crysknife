@@ -247,9 +247,10 @@ Crysknife also generates code for GWT 2 (tested with 2.13.1):
 * translations (`@TranslationBundle`, see below);
 * from the UI runtime, injection of elemental2 elements (`@Inject HTMLDivElement`) and `@OnAttach`/`@OnDetach` (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2));
 * `@Templated` beans: data fields (private ones too), event handlers, `data-i18n-key`, stylesheets and `@IfRole`;
-* data binding: `DataBinder`, `@Bindable`, `@Bound`, converters, `ListComponent` and `ComponentList` (see [Data binding on GWT 2](#data-binding-on-gwt-2)).
+* data binding: `DataBinder`, `@Bindable`, `@Bound`, converters, `ListComponent` and `ComponentList` (see [Data binding on GWT 2](#data-binding-on-gwt-2));
+* navigation: `@Page`, `Navigation`, `TransitionTo`, `@PageState`, lifecycle methods, filters and security redirects (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2)).
 
-The other UI modules (navigation, REST, WebSocket) are J2CL only for now. On GWT 2 their generators are skipped, with a compiler note naming each one (a note, not a warning, so builds that fail on warnings keep compiling); a `@Page` bean, for one, gets no route.
+The other UI modules (REST, WebSocket) are J2CL only for now. On GWT 2 their generators are skipped, with a compiler note naming each one (a note, not a warning, so builds that fail on warnings keep compiling).
 
 * Write the application code for Java 17, the newest level GWT 2.13 reads. Build it with JDK 21 or newer, which the processor needs.
 * Inherit the core in your module descriptor:
@@ -274,7 +275,7 @@ public class App implements EntryPoint {
 
 * Compile with the GWT compiler, any style (`OBFUSCATED` included). Only production compiles are tested; SuperDevMode is not. Classic DevMode is not supported: the generated code uses JSNI accessors and JS proxies that only exist in compiled JavaScript.
 
-`tests/gwt2-tests` is a complete example: an `OBFUSCATED` build run in Chrome.
+`tests/gwt2-tests` is a complete example: an `OBFUSCATED` build run in Chrome. `tests/gwt2-tests-navigation` is one for navigation.
 
 ### UI runtime on GWT 2
 
@@ -286,9 +287,10 @@ To inject elemental2 elements, use `@OnAttach`/`@OnDetach` or write `@Templated`
 <inherits name="io.crysknife.ui.CrysknifeUI"/>
 ```
 
-* add `io.crysknife.ui:crysknife-ui-generator` to the `annotationProcessorPaths`.
+* add `io.crysknife.ui:crysknife-ui-generator` to the `annotationProcessorPaths`;
+* to inject `TransitionTo`, `TransitionToRole` or `TransitionAnchorFactory`, add `crysknife-ui-core` to the `annotationProcessorPaths` too: the processor finds their providers there. Without it the build stops with `Unable to find Bean [io.crysknife.ui.navigation.client.TransitionTo]`.
 
-Templates are written as on J2CL (see [Basic templated bean](#31-basic-templated-bean)); nothing else needs configuring.
+Templates and pages are written as on J2CL (see [Basic templated bean](#31-basic-templated-bean)); nothing else needs configuring.
 
 Data fields typed as elemento's `org.jboss.elemento.IsElement` work too; inherit `org.jboss.elemento.Core` (tested with elemento 2.6.0).
 
