@@ -43,6 +43,7 @@ import io.crysknife.tests.gwt2.client.Beans.SingletonBean;
 import io.crysknife.tests.gwt2.client.Beans.Trace;
 import io.crysknife.tests.gwt2.client.Beans.TracedBean;
 import io.crysknife.tests.gwt2.client.Beans.UnreadField;
+import io.crysknife.tests.gwt2.client.BindingBeans.Smoke;
 import io.crysknife.tests.gwt2.client.TemplateBeans.FromFile;
 import io.crysknife.tests.gwt2.client.TemplateBeans.Guarded;
 import io.crysknife.tests.gwt2.client.TemplateBeans.Handlers;
@@ -188,6 +189,7 @@ public class App implements EntryPoint {
       throw new IllegalStateException("getElement() did not throw");
     });
     templateScenarios();
+    bindingScenarios();
     // the messages themselves: the test compares them per locale
     report("greeting", messages.greeting("Bob", "5"));
     report("reordered", messages.reordered("one", "two"));
@@ -297,6 +299,19 @@ public class App implements EntryPoint {
       beanManager.destroyBean(bean);
       button.click();
       check(bean.clicks == 1, "handler still runs after destroy");
+    });
+  }
+
+  /** Data binding, ported from j2cl-tests-databinding. */
+  private void bindingScenarios() {
+    scenario("bindingSmoke", () -> {
+      Smoke bean = lookup(Smoke.class);
+      bean.name.value = "Ann";
+      bean.name.dispatchEvent(new elemental2.dom.Event("input"));
+      check("Ann".equals(bean.binder.getModel().getName()),
+          "model name is " + bean.binder.getModel().getName());
+      bean.binder.getModel().setName("Bob");
+      check("Bob".equals(bean.name.value), "input value is " + bean.name.value);
     });
   }
 

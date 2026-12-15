@@ -50,6 +50,12 @@
             <version>${crysknife.version}</version>
         </dependency>
         <dependency>
+            <!-- data binding and its GWT module, io.crysknife.ui.databinding.CrysknifeDataBinding -->
+            <groupId>io.crysknife.ui</groupId>
+            <artifactId>crysknife-ui-databinding-api</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
             <!-- the UI runtime and its GWT module, io.crysknife.ui.CrysknifeUI -->
             <groupId>io.crysknife.ui</groupId>
             <artifactId>crysknife-ui-core</artifactId>
@@ -122,6 +128,18 @@
                             <!-- the UI generators; those that do not support GWT 2 yet are skipped -->
                             <groupId>io.crysknife.ui</groupId>
                             <artifactId>crysknife-ui-generator</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-databinding-generator</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <!-- the processor finds the api's @IOCProviders (DataBinder, ComponentList)
+                                 by scanning the processor path, as in j2cl-tests-databinding -->
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-databinding-api</artifactId>
                             <version>${crysknife.version}</version>
                         </path>
                         <path>

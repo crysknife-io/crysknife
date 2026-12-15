@@ -133,8 +133,8 @@ class Gwt2IntegrationTest {
       "templatePrivateDataField", "templateUnreferencedDataField", "templateInjectedDataField",
       "templateInheritedDataField", "templatePrivateEventHandler",
       "templateInheritedPrivateEventHandler", "templateRootEventHandler", "templateNestedComponent",
-      "templateProxiedBean", "templateI18nKey", "templateIfRole", "templateElementoDataField", "templateDestroyClearsHandlers",
-      "done");
+      "templateProxiedBean", "templateI18nKey", "templateIfRole", "templateElementoDataField",
+      "templateDestroyClearsHandlers", "bindingSmoke", "done");
 
   /** Every permutation, default and {@code ru}, runs the DI core alike. */
   @ParameterizedTest(name = "[{0}] {1}")
