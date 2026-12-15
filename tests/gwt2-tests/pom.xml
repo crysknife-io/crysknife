@@ -38,6 +38,12 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- elemento IsElement data fields; the version patternfly-java brings in j2cl-tests -->
+        <dependency>
+            <groupId>org.jboss.elemento</groupId>
+            <artifactId>elemento-core</artifactId>
+            <version>2.6.0</version>
+        </dependency>
         <dependency>
             <groupId>io.crysknife</groupId>
             <artifactId>crysknife-core</artifactId>

@@ -51,6 +51,7 @@ import io.crysknife.tests.gwt2.client.TemplateBeans.Parent;
 import io.crysknife.tests.gwt2.client.TemplateBeans.PrivateFields;
 import io.crysknife.tests.gwt2.client.TemplateBeans.Proxied;
 import io.crysknife.tests.gwt2.client.TemplateBeans.Translated;
+import io.crysknife.tests.gwt2.client.TemplateBeans.WithElemento;
 import io.crysknife.tests.gwt2.client.UiBeans.ElementHolder;
 import io.crysknife.tests.gwt2.client.UiBeans.Observed;
 import io.crysknife.tests.gwt2.client.UiBeans.ProxiedRooted;
@@ -274,6 +275,12 @@ public class App implements EntryPoint {
       Guarded bean = lookup(Guarded.class);
       check("none".equals(bean.admin.style.display),
           "element for a missing role is shown: " + bean.admin.style.display);
+    });
+    scenario("templateElementoDataField", () -> {
+      WithElemento bean = lookup(WithElemento.class);
+      HTMLElement bold = bean.label.element();
+      check(bold.parentElement == bean.getElement(), "elemento element is not where data-field was");
+      check(bean.getElement().querySelector("i") == null, "template element was not replaced");
     });
     scenario("templateDestroyClearsHandlers", () -> {
       Handlers bean = lookup(Handlers.class);

@@ -154,6 +154,26 @@ public class TemplateBeans {
     HTMLElement hello;
   }
 
+  /** An elemento component, not a crysknife IsElement. */
+  @Dependent
+  public static class ElementoLabel implements org.jboss.elemento.IsElement<HTMLElement> {
+    private final HTMLElement bold =
+        (HTMLElement) elemental2.dom.DomGlobal.document.createElement("b");
+
+    @Override
+    public HTMLElement element() {
+      return bold;
+    }
+  }
+
+  @Dependent
+  @Templated(inline = "<div><i data-field='label'>placeholder</i></div>")
+  public static class WithElemento implements IsElement<HTMLDivElement> {
+    @Inject
+    @DataField
+    ElementoLabel label;
+  }
+
   @Dependent
   @Templated(inline = "<div><p data-field='admin'>admin only</p></div>")
   public static class Guarded implements IsElement<HTMLDivElement> {

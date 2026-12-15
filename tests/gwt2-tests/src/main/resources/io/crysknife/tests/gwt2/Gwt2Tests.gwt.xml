@@ -6,6 +6,7 @@
   <inherits name="io.crysknife.Crysknife"/>
   <inherits name="io.crysknife.ui.translation.CrysknifeTranslation"/>
   <inherits name="io.crysknife.ui.CrysknifeUI"/>
+  <inherits name="org.jboss.elemento.Core"/>
 
   <!-- one permutation per language: the page picks one with ?locale=ru -->
   <extend-property name="locale" values="ru"/>

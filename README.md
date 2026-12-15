@@ -289,6 +289,8 @@ To inject elemental2 elements, use `@OnAttach`/`@OnDetach` or write `@Templated`
 
 Templates are written as on J2CL (see [Basic templated bean](#31-basic-templated-bean)); nothing else needs configuring.
 
+Data fields typed as elemento's `org.jboss.elemento.IsElement` work too; inherit `org.jboss.elemento.Core` (tested with elemento 2.6.0).
+
 On GWT 2 the Trusted Types settings `crysknife.trustedtype.policy.name` and `crysknife.trustedtype.script.url.allowlist` are configuration properties. Set them in your module descriptor:
 
 ```xml
