@@ -667,21 +667,12 @@ public class Navigation {
         return navigationContainer;
     }
 
+    /** The root element of a page: every {@code @Page} implements IsElement (the generator checks). */
     @SuppressWarnings("rawtypes")
     private JsArray<HTMLElement> pageElements(Object page) {
         JsArray<HTMLElement> elements = new JsArray<>();
-        if (page != null) {
-            if (page instanceof io.crysknife.client.IsElement) {
-                elements.push(((io.crysknife.client.IsElement) page).getElement());
-            } else if (page instanceof Iterable) {
-                for (Object o : ((Iterable) page)) {
-                    if (page instanceof io.crysknife.client.IsElement) {
-                        elements.push(((io.crysknife.client.IsElement) o).getElement());
-                    } else if (o instanceof HTMLElement) {
-                        elements.push(((HTMLElement) o));
-                    }
-                }
-            }
+        if (page instanceof io.crysknife.client.IsElement) {
+            elements.push(((io.crysknife.client.IsElement) page).getElement());
         }
         return elements;
     }
