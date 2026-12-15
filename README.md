@@ -246,9 +246,10 @@ Crysknife also generates code for GWT 2 (tested with 2.13.1):
 * the DI core: beans, scopes, injection, producers and disposers, events, lifecycle callbacks, interceptors and `@CircularDependency`;
 * translations (`@TranslationBundle`, see below);
 * from the UI runtime, injection of elemental2 elements (`@Inject HTMLDivElement`) and `@OnAttach`/`@OnDetach` (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2));
-* `@Templated` beans: data fields (private ones too), event handlers, `data-i18n-key`, stylesheets and `@IfRole`.
+* `@Templated` beans: data fields (private ones too), event handlers, `data-i18n-key`, stylesheets and `@IfRole`;
+* data binding: `DataBinder`, `@Bindable`, `@Bound`, converters, `ListComponent` and `ComponentList` (see [Data binding on GWT 2](#data-binding-on-gwt-2)).
 
-The other UI modules (navigation, data binding, REST, WebSocket) are J2CL only for now. On GWT 2 their generators are skipped, with a compiler note naming each one (a note, not a warning, so builds that fail on warnings keep compiling); a `@Page` bean, for one, gets no route.
+The other UI modules (navigation, REST, WebSocket) are J2CL only for now. On GWT 2 their generators are skipped, with a compiler note naming each one (a note, not a warning, so builds that fail on warnings keep compiling); a `@Page` bean, for one, gets no route.
 
 * Write the application code for Java 17, the newest level GWT 2.13 reads. Build it with JDK 21 or newer, which the processor needs.
 * Inherit the core in your module descriptor:
@@ -296,6 +297,18 @@ On GWT 2 the Trusted Types settings `crysknife.trustedtype.policy.name` and `cry
 ```xml
 <set-configuration-property name="crysknife.trustedtype.policy.name" value="myapp"/>
 ```
+
+### Data binding on GWT 2
+
+Data binding is written as on J2CL (see [Data Binding](#36-data-binding)):
+
+* depend on `io.crysknife.ui:crysknife-ui-databinding-api`, and inherit its module:
+
+```xml
+<inherits name="io.crysknife.ui.databinding.CrysknifeDataBinding"/>
+```
+
+* add `io.crysknife.ui:crysknife-ui-databinding-generator` **and** `crysknife-ui-databinding-api` to the `annotationProcessorPaths`: the processor finds the `DataBinder` and `ComponentList` providers there. Without the api the build stops with `Unable to find Bean [io.crysknife.ui.databinding.api.DataBinder]`.
 
 ### Translations on GWT 2
 

@@ -134,7 +134,14 @@ class Gwt2IntegrationTest {
       "templateInheritedDataField", "templatePrivateEventHandler",
       "templateInheritedPrivateEventHandler", "templateRootEventHandler", "templateNestedComponent",
       "templateProxiedBean", "templateI18nKey", "templateIfRole", "templateElementoDataField",
-      "templateDestroyClearsHandlers", "bindingSmoke", "done");
+      "templateDestroyClearsHandlers", "bindingSmoke", "bindingTyping",
+      "bindingNumberConvertsAndIgnoresInvalid", "bindingCheckbox", "bindingSelectEnum",
+      "bindingRadioEnum", "bindingMultiSelectEnumSet", "bindingHasValue", "bindingOnKeyUpFalse",
+      "bindingDate", "bindingPauseResumeFromModel", "bindingPauseResumeFromUi",
+      "bindingComponentListRows", "bindingRowEdit", "bindingCodeChangeUpdatesRow",
+      "bindingFocusSurvivesRemoval", "bindingAddKeepsTypedValue", "bindingTextarea",
+      "bindingNestedPath", "bindingBusinessMethod", "bindingBusinessMethodList",
+      "bindingSetThroughGetter", "bindingMapThroughGetter", "bindingSetModel", "done");
 
   /** Every permutation, default and {@code ru}, runs the DI core alike. */
   @ParameterizedTest(name = "[{0}] {1}")

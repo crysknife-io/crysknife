@@ -1,0 +1,58 @@
+<div data-field="root" id="databinding-page">
+  <div>
+    <input data-field="nameInput" id="name-input" type="text">
+    <input data-field="nameInput2" id="name-input-2" type="text">
+    <span data-field="nameLabel" id="name-label"></span>
+  </div>
+  <div>
+    <input data-field="ageInput" id="age-input" type="text">
+    <span data-field="ageLabel" id="age-label"></span>
+  </div>
+  <div>
+    <input data-field="activeCheckbox" id="active-checkbox" type="checkbox">
+    <select data-field="roleSelect" id="role-select">
+      <option value=""></option>
+      <option value="ADMIN">Admin</option>
+      <option value="USER">User</option>
+    </select>
+  </div>
+  <div>
+    <textarea data-field="bioArea" id="bio-area"></textarea>
+    <input data-field="cityInput" id="city-input" type="text">
+  </div>
+  <div>
+    <input data-field="roleAdmin" id="role-admin" type="radio" name="role" value="ADMIN">
+    <input data-field="roleUser" id="role-user" type="radio" name="role" value="USER">
+    <select data-field="permissionsSelect" id="permissions-select" multiple>
+      <option value="ADMIN">Admin</option>
+      <option value="USER">User</option>
+    </select>
+    <div data-field="ageStepper" id="age-stepper"></div>
+  </div>
+  <div>
+    <input data-field="bioOnChange" id="bio-on-change" type="text">
+    <input data-field="birthdayInput" id="birthday-input" type="date">
+    <span data-field="birthdayLabel" id="birthday-label"></span>
+    <button data-field="pauseBtn" id="pause-btn">pause()</button>
+    <button data-field="resumeBtn" id="resume-btn">resume()</button>
+    <button data-field="resumeFromUiBtn" id="resume-from-ui-btn">resume(FROM_UI)</button>
+  </div>
+  <ul data-field="tagsList" id="tags-list"></ul>
+  <ul data-field="membersList" id="members-list"></ul>
+  <div>
+    <button data-field="addMemberBtn" id="add-member-btn">add member</button>
+    <button data-field="removeFirstMemberBtn" id="remove-first-member-btn">remove first</button>
+    <button data-field="renameSecondMemberBtn" id="rename-second-member-btn">rename second</button>
+  </div>
+  <div>
+    <button data-field="renameBtn" id="rename-btn">rename()</button>
+    <button data-field="addTagBtn" id="add-tag-btn">addTag()</button>
+    <button data-field="addLabelBtn" id="add-label-btn">getLabels().add()</button>
+    <button data-field="putScoreBtn" id="put-score-btn">getScores().merge()</button>
+    <button data-field="replaceAddressBtn" id="replace-address-btn">setAddress()</button>
+    <button data-field="loadBtn" id="load-btn">setModel()</button>
+    <button data-field="resetEventsBtn" id="reset-events-btn">reset events</button>
+  </div>
+  <pre data-field="state" id="state"></pre>
+  <pre data-field="events" id="events"></pre>
+</div>

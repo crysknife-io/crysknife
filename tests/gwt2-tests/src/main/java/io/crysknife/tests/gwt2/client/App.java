@@ -45,6 +45,8 @@ import io.crysknife.tests.gwt2.client.Beans.TracedBean;
 import io.crysknife.tests.gwt2.client.Beans.UnreadField;
 import io.crysknife.tests.gwt2.client.BindingBeans.Smoke;
 import io.crysknife.tests.gwt2.client.TemplateBeans.FromFile;
+import io.crysknife.tests.gwt2.client.binding.BindingScenarios;
+import io.crysknife.tests.gwt2.client.binding.DataBindingPage;
 import io.crysknife.tests.gwt2.client.TemplateBeans.Guarded;
 import io.crysknife.tests.gwt2.client.TemplateBeans.Handlers;
 import io.crysknife.tests.gwt2.client.TemplateBeans.InjectedField;
@@ -313,6 +315,7 @@ public class App implements EntryPoint {
       bean.binder.getModel().setName("Bob");
       check("Bob".equals(bean.name.value), "input value is " + bean.name.value);
     });
+    BindingScenarios.run(App::scenario, () -> lookup(DataBindingPage.class));
   }
 
   private <T> T lookup(Class<T> type) {
