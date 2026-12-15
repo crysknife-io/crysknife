@@ -11,8 +11,9 @@
   <inherits name="elemental2.core.Core"/>
   <inherits name="elemental2.dom.Dom"/>
   <inherits name="jakarta.CrysknifeJakarta"/>
+  <!-- io.crysknife.annotation lives in crysknife-annotations -->
+  <inherits name="io.crysknife.CrysknifeAnnotations"/>
 
-  <source path="annotation"/>
   <source path="client">
     <!-- goog.reflect exists only in J2CL output -->
     <exclude name="Reflect.java"/>
