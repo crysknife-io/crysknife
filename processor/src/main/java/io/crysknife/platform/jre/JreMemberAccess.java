@@ -20,6 +20,7 @@ import java.util.Map;
 
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 
 import com.github.javaparser.ast.body.Parameter;
@@ -42,6 +43,7 @@ import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
 import io.crysknife.platform.MemberAccess;
 import jsinterop.base.Js;
 import org.apache.commons.lang3.reflect.MethodUtils;
+import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
 /** Reaches private members through reflection; every other member is called directly. */
 public class JreMemberAccess extends MemberAccess {
@@ -115,5 +117,22 @@ public class JreMemberAccess extends MemberAccess {
     }
     root.put("parent", parent.toString());
     return methodCallTemplate.toSource(root);
+  }
+
+  /** The J2CL source, so templates read the same on the JRE; needs {@code jsinterop.base.Js} and {@code io.crysknife.client.Reflect} imported. */
+  @Override
+  public String fieldGetSource(VariableElement field, String instance) {
+    return "Js.asPropertyMap(" + instance + ").get(" + property(field, instance) + ")";
+  }
+
+  @Override
+  public String fieldSetSource(VariableElement field, String instance, String value) {
+    return "Js.asPropertyMap(" + instance + ").set(" + property(field, instance) + ", " + value
+        + ")";
+  }
+
+  private String property(VariableElement field, String instance) {
+    return "Reflect.objectProperty(\"" + new J2CLUtils(iocContext.getGenerationContext().getProcessingEnvironment()).getVariableMangledName(field) + "\", " + instance
+        + ")";
   }
 }

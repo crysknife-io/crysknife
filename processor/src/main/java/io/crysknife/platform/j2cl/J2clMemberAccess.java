@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 
 import com.github.javaparser.ast.expr.CastExpr;
@@ -131,5 +132,22 @@ public class J2clMemberAccess extends MemberAccess {
     }
     root.put("parent", parent.toString());
     return methodCallTemplate.toSource(root);
+  }
+
+  /** Needs {@code jsinterop.base.Js} and {@code io.crysknife.client.Reflect} imported. */
+  @Override
+  public String fieldGetSource(VariableElement field, String instance) {
+    return "Js.asPropertyMap(" + instance + ").get(" + property(field, instance) + ")";
+  }
+
+  @Override
+  public String fieldSetSource(VariableElement field, String instance, String value) {
+    return "Js.asPropertyMap(" + instance + ").set(" + property(field, instance) + ", " + value
+        + ")";
+  }
+
+  private String property(VariableElement field, String instance) {
+    return "Reflect.objectProperty(\"" + j2CLUtils.getVariableMangledName(field) + "\", " + instance
+        + ")";
   }
 }

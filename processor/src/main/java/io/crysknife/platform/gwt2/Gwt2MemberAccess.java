@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 
 import com.github.javaparser.StaticJavaParser;
@@ -97,5 +98,16 @@ public class Gwt2MemberAccess extends MemberAccess {
     List<String> sources =
         Arrays.stream(args).map(Expression::toString).collect(Collectors.toList());
     return StaticJavaParser.parseStatement(accessors.call(method, "instance", sources) + ";");
+  }
+
+  /** A JSNI accessor: it also keeps the field, which GWT would prune if Java never touched it. */
+  @Override
+  public String fieldGetSource(VariableElement field, String instance) {
+    return accessors.getter(field) + "(" + instance + ")";
+  }
+
+  @Override
+  public String fieldSetSource(VariableElement field, String instance, String value) {
+    return accessors.setter(field) + "(" + instance + ", " + value + ")";
   }
 }

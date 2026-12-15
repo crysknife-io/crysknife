@@ -105,10 +105,14 @@ public final class Gwt2Accessors {
     AccessClass access = accessClass(field);
     access.names.computeIfAbsent(JsniNames.fieldRef(field), f -> {
       String ref = JsniNames.fieldRef(field);
-      access.accessors.add(new Accessor(false, "Object", "get_" + field.getSimpleName(),
+      // a primitive is read and written as itself: as Object, GWT would see a raw JS number
+      TypeKind kind = field.asType().getKind();
+      String type = kind.isPrimitive() ? field.asType().toString() : "Object";
+      boolean unsafeLong = kind == TypeKind.LONG;
+      access.accessors.add(new Accessor(unsafeLong, type, "get_" + field.getSimpleName(),
           "Object instance", "return instance." + ref + ";"));
-      access.accessors.add(new Accessor(false, "void", "set_" + field.getSimpleName(),
-          "Object instance, Object value", "instance." + ref + " = value;"));
+      access.accessors.add(new Accessor(unsafeLong, "void", "set_" + field.getSimpleName(),
+          "Object instance, " + type + " value", "instance." + ref + " = value;"));
       return "";
     });
   }

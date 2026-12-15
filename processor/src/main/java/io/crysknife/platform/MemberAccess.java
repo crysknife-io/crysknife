@@ -16,6 +16,7 @@ package io.crysknife.platform;
 import java.util.List;
 
 import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 
 import com.github.javaparser.ast.expr.Expression;
@@ -44,4 +45,13 @@ public abstract class MemberAccess {
   /** The source of a statement that calls {@code method} of {@code instance}. */
   public abstract String methodCallSource(TypeMirror parent, ExecutableElement method,
       List<String> args);
+
+  /** The source of an expression that reads {@code field} of the bean held in {@code instance}. */
+  public abstract String fieldGetSource(VariableElement field, String instance);
+
+  /**
+   * The source of an expression that writes {@code value} into {@code field} of the bean held in
+   * {@code instance}.
+   */
+  public abstract String fieldSetSource(VariableElement field, String instance, String value);
 }
