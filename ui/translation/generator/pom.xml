@@ -69,6 +69,13 @@
       <artifactId>gson</artifactId>
     </dependency>
     <dependency>
+      <!-- tests only: the generated factories and bootstrap compile against the runtime -->
+      <groupId>io.crysknife</groupId>
+      <artifactId>crysknife-core</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <!-- tests only: type-checks the generated GWT 2 code (Messages, GWT.create) -->
       <groupId>org.gwtproject</groupId>
       <artifactId>gwt-user</artifactId>
