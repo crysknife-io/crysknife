@@ -78,7 +78,7 @@ public class Gwt2RestGenerationTest {
   @Test
   public void appWithoutRestApiBuilds() {
     String classpath = Arrays.stream(System.getProperty("java.class.path").split(File.pathSeparator))
-        .filter(entry -> Stream.of("/gwt/jakarta/rest/api/").noneMatch(entry::contains))
+        .filter(entry -> Stream.of("/gwt/jakarta/rest/api/", "crysknife-ui-rest-api", "rest/api/target").noneMatch(entry::contains))
         .collect(Collectors.joining(File.pathSeparator));
     Result result = compile(Map.of("App", "package test.q;\n"
         + "import io.crysknife.annotation.Application;\n"

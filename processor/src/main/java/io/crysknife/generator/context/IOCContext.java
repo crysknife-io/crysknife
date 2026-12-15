@@ -249,6 +249,10 @@ public class IOCContext {
         for (ClassInfo routeClassInfo : routeClassInfoList) {
             if (!routeClassInfo.getDeclaredMethodInfo().asMap().isEmpty()) {
                 TypeElement type = elements.getTypeElement(routeClassInfo.getName());
+                if (type == null) {
+                    // on the processor path only: not part of the application
+                    continue;
+                }
                 type.getEnclosedElements().stream()
                         .filter(elm -> elm.getAnnotationMirrors().stream()
                                 .map(a -> a.getAnnotationType().toString()).filter(a -> a.equals(annotation))
@@ -275,6 +279,10 @@ public class IOCContext {
         for (ClassInfo routeClassInfo : routeClassInfoList) {
             if (!routeClassInfo.getDeclaredMethodInfo().asMap().isEmpty()) {
                 TypeElement type = elements.getTypeElement(routeClassInfo.getName());
+                if (type == null) {
+                    // on the processor path only: not part of the application
+                    continue;
+                }
                 for (Element elm : type.getEnclosedElements()) {
                     if ((elm instanceof ExecutableElement)) {
                         ExecutableElement method = ((ExecutableElement) elm);
