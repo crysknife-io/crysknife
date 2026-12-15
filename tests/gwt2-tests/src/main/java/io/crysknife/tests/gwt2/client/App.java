@@ -19,12 +19,12 @@ import jakarta.inject.Inject;
 
 import com.google.gwt.core.client.EntryPoint;
 import elemental2.dom.DomGlobal;
+import elemental2.dom.HTMLDivElement;
 import elemental2.dom.HTMLElement;
 import elemental2.dom.HTMLScriptElement;
 import io.crysknife.annotation.Application;
 import io.crysknife.client.BeanManager;
 import io.crysknife.client.ManagedInstance;
-import io.crysknife.ui.common.client.SafeHtmlUtils;
 import io.crysknife.tests.gwt2.client.Beans.AppScoped;
 import io.crysknife.tests.gwt2.client.Beans.Child;
 import io.crysknife.tests.gwt2.client.Beans.Counted;
@@ -41,6 +41,12 @@ import io.crysknife.tests.gwt2.client.Beans.SingletonBean;
 import io.crysknife.tests.gwt2.client.Beans.Trace;
 import io.crysknife.tests.gwt2.client.Beans.TracedBean;
 import io.crysknife.tests.gwt2.client.Beans.UnreadField;
+import io.crysknife.tests.gwt2.client.UiBeans.ElementHolder;
+import io.crysknife.tests.gwt2.client.UiBeans.Observed;
+import io.crysknife.tests.gwt2.client.UiBeans.ProxiedRooted;
+import io.crysknife.tests.gwt2.client.UiBeans.Rooted;
+import io.crysknife.ui.common.client.SafeHtmlUtils;
+import jsinterop.base.Js;
 
 /**
  * Runs each scenario once the application is initialized and writes its result into the page,
@@ -140,6 +146,36 @@ public class App implements EntryPoint {
       SafeHtmlUtils.setScriptSrc(script, "probe.js");
       check(script.src.endsWith("/probe.js"), "src is " + script.src);
     });
+    scenario("injectedElements", () -> {
+      ElementHolder holder = lookup(ElementHolder.class);
+      check("DIV".equals(holder.div.tagName), "div is " + holder.div.tagName);
+      check("SECTION".equals(holder.section.tagName), "section is " + holder.section.tagName);
+    });
+    // the result arrives from Observed.attached once the element is in the document
+    DomGlobal.document.body.appendChild(lookup(Observed.class).root);
+    scenario("isElementRoot", () -> {
+      Rooted bean = lookup(Rooted.class);
+      HTMLDivElement div = (HTMLDivElement) DomGlobal.document.createElement("div");
+      Js.asPropertyMap(bean).set("__root_element__", div);
+      check(bean.getElement() == div, "getElement() did not return the root");
+    });
+    scenario("isElementRootThroughProxy", () -> {
+      ProxiedRooted bean = lookup(ProxiedRooted.class);
+      HTMLDivElement div = (HTMLDivElement) DomGlobal.document.createElement("div");
+      Js.asPropertyMap(bean).set("__root_element__", div);
+      check(bean.getElement() == div, "getElement() did not return the root");
+    });
+    scenario("isElementWithoutRootThrows", () -> {
+      Rooted bean = lookup(Rooted.class);
+      try {
+        bean.getElement();
+      } catch (Throwable e) {
+        check(String.valueOf(e.getMessage()).contains("must be implemented"),
+            "threw " + e.getMessage());
+        return;
+      }
+      throw new IllegalStateException("getElement() did not throw");
+    });
     // the messages themselves: the test compares them per locale
     report("greeting", messages.greeting("Bob", "5"));
     report("reordered", messages.reordered("one", "two"));
@@ -172,7 +208,7 @@ public class App implements EntryPoint {
     report(name, result);
   }
 
-  private static void report(String name, String result) {
+  static void report(String name, String result) {
     HTMLElement div = (HTMLElement) DomGlobal.document.createElement("div");
     div.id = name;
     div.textContent = result;

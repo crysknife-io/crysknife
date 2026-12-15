@@ -113,7 +113,12 @@
                             <version>${crysknife.version}</version>
                         </path>
                         <path>
-                            <!-- only the translation generator: the other UI generators are J2CL-only -->
+                            <!-- the UI generators; those that do not support GWT 2 yet are skipped -->
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-generator</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
                             <groupId>io.crysknife.ui</groupId>
                             <artifactId>crysknife-ui-translation-generator</artifactId>
                             <version>${crysknife.version}</version>

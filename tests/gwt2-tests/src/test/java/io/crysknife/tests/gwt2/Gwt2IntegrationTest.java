@@ -88,8 +88,14 @@ class Gwt2IntegrationTest {
     loaded = locale;
   }
 
-  /** The text of the element named after a scenario or a message, markup characters raw. */
+  /**
+   * The text of the element named after a scenario or a message, markup characters raw; waits for
+   * the element.
+   */
   private static String text(String id) {
+    // some results, such as attach observers, arrive after #done
+    new WebDriverWait(driver, Duration.ofSeconds(10))
+        .until(ExpectedConditions.presenceOfElementLocated(By.id(id)));
     return driver.findElement(By.id(id)).getAttribute("textContent");
   }
 
@@ -122,7 +128,8 @@ class Gwt2IntegrationTest {
   private static final List<String> SCENARIOS = List.of("scopes", "constructorInjection", "lazyFieldInjection", "fieldCycle",
       "privatePostConstructAndPreDestroy", "inheritedPrivatePostConstruct", "observers",
       "producersAndDisposes", "subclassInterception", "circularDependencyGenericDefault",
-      "unreadFieldDoesNotBreakStartup", "managedInstance", "safeHtmlScriptSrc", "done");
+      "unreadFieldDoesNotBreakStartup", "managedInstance", "safeHtmlScriptSrc", "injectedElements", "mutationObserverOnAttach", "isElementRoot",
+      "isElementRootThroughProxy", "isElementWithoutRootThrows", "done");
 
   /** Every permutation, default and {@code ru}, runs the DI core alike. */
   @ParameterizedTest(name = "[{0}] {1}")

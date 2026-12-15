@@ -241,7 +241,13 @@ How to compile and run your application and how to run development mode, please 
 
 ## 1.3.3. GWT 2
 
-Crysknife also generates code for GWT 2 (tested with 2.13.1): the DI core (beans, scopes, injection, producers and disposers, events, lifecycle callbacks, interceptors and `@CircularDependency`) and translations (`@TranslationBundle`, see below). The other UI modules (templates, navigation, data binding, REST, WebSocket) are J2CL only; their generators stop the build with an error on GWT 2.
+Crysknife also generates code for GWT 2 (tested with 2.13.1):
+
+* the DI core: beans, scopes, injection, producers and disposers, events, lifecycle callbacks, interceptors and `@CircularDependency`;
+* translations (`@TranslationBundle`, see below);
+* from the UI runtime, injection of elemental2 elements (`@Inject HTMLDivElement`) and `@OnAttach`/`@OnDetach` (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2)).
+
+The other UI modules (templates, navigation, data binding, REST, WebSocket) are J2CL only for now. On GWT 2 their generators are skipped with a compiler warning naming the generator, so a `@Templated` bean, for one, gets no template.
 
 * Write the application code for Java 17, the newest level GWT 2.13 reads. Build it with JDK 21 or newer, which the processor needs.
 * Inherit the core in your module descriptor:
@@ -268,11 +274,29 @@ public class App implements EntryPoint {
 
 `tests/gwt2-tests` is a complete example: an `OBFUSCATED` build run in Chrome.
 
+### UI runtime on GWT 2
+
+To inject elemental2 elements or use `@OnAttach`/`@OnDetach`:
+
+* depend on `io.crysknife.ui:crysknife-ui-core`, and inherit its module:
+
+```xml
+<inherits name="io.crysknife.ui.CrysknifeUI"/>
+```
+
+* add `io.crysknife.ui:crysknife-ui-generator` to the `annotationProcessorPaths`.
+
+On GWT 2 the Trusted Types settings `crysknife.trustedtype.policy.name` and `crysknife.trustedtype.script.url.allowlist` are configuration properties. Set them in your module descriptor:
+
+```xml
+<set-configuration-property name="crysknife.trustedtype.policy.name" value="myapp"/>
+```
+
 ### Translations on GWT 2
 
 `@TranslationBundle` interfaces and their `.properties`/`.json` files are written as on J2CL (see [Internationalization](#35-internationalization-i18n)), and the bundles return the same strings. On GWT 2 they are built on GWT's own i18n: each bundle gets a generated `com.google.gwt.i18n.client.Messages` interface, and GWT compiles one permutation per language.
 
-* Depend on `crysknife-ui-translation-api` (the annotations and their GWT module, without the J2CL beans of `crysknife-ui-core`):
+* Depend on `crysknife-ui-translation-api` (the annotations and their GWT module), or on `crysknife-ui-core`, which includes it:
 
 ```xml
 <dependency>
@@ -281,7 +305,7 @@ public class App implements EntryPoint {
 </dependency>
 ```
 
-* Add `crysknife-ui-translation-generator` to the `annotationProcessorPaths`, next to `crysknife-processor`. Do not add `crysknife-ui-generator`: its other generators stop a GWT 2 build.
+* Add `crysknife-ui-translation-generator` to the `annotationProcessorPaths`, next to `crysknife-processor`; `crysknife-ui-generator` brings it too.
 * Inherit the translations and declare each language with its own `extend-property`:
 
 ```xml
