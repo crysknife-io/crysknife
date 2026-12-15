@@ -122,7 +122,7 @@ class Gwt2IntegrationTest {
   private static final List<String> SCENARIOS = List.of("scopes", "constructorInjection", "lazyFieldInjection", "fieldCycle",
       "privatePostConstructAndPreDestroy", "inheritedPrivatePostConstruct", "observers",
       "producersAndDisposes", "subclassInterception", "circularDependencyGenericDefault",
-      "unreadFieldDoesNotBreakStartup", "managedInstance", "done");
+      "unreadFieldDoesNotBreakStartup", "managedInstance", "safeHtmlScriptSrc", "done");
 
   /** Every permutation, default and {@code ru}, runs the DI core alike. */
   @ParameterizedTest(name = "[{0}] {1}")

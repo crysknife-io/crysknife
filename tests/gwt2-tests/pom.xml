@@ -44,6 +44,12 @@
             <version>${crysknife.version}</version>
         </dependency>
         <dependency>
+            <!-- the UI runtime and its GWT module, io.crysknife.ui.CrysknifeUI -->
+            <groupId>io.crysknife.ui</groupId>
+            <artifactId>crysknife-ui-core</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
             <!-- @TranslationBundle, @TranslationKey and their GWT module; no beans -->
             <groupId>io.crysknife.ui</groupId>
             <artifactId>crysknife-ui-translation-api</artifactId>

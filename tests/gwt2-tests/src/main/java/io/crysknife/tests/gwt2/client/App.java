@@ -20,9 +20,11 @@ import jakarta.inject.Inject;
 import com.google.gwt.core.client.EntryPoint;
 import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLElement;
+import elemental2.dom.HTMLScriptElement;
 import io.crysknife.annotation.Application;
 import io.crysknife.client.BeanManager;
 import io.crysknife.client.ManagedInstance;
+import io.crysknife.ui.common.client.SafeHtmlUtils;
 import io.crysknife.tests.gwt2.client.Beans.AppScoped;
 import io.crysknife.tests.gwt2.client.Beans.Child;
 import io.crysknife.tests.gwt2.client.Beans.Counted;
@@ -131,6 +133,12 @@ public class App implements EntryPoint {
       check(Lifecycle.postConstructs == constructs + 2, "@PostConstruct did not run");
       lifecycles.destroy(first);
       check(Lifecycle.preDestroys == destroys + 1, "@PreDestroy did not run on destroy");
+    });
+    scenario("safeHtmlScriptSrc", () -> {
+      HTMLScriptElement script =
+          (HTMLScriptElement) DomGlobal.document.createElement("script");
+      SafeHtmlUtils.setScriptSrc(script, "probe.js");
+      check(script.src.endsWith("/probe.js"), "src is " + script.src);
     });
     // the messages themselves: the test compares them per locale
     report("greeting", messages.greeting("Bob", "5"));
