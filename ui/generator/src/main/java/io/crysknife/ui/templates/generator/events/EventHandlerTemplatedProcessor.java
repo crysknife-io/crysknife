@@ -32,6 +32,7 @@ import com.google.auto.common.MoreTypes;
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.exception.UnableToCompleteException;
 import io.crysknife.generator.context.IOCContext;
+import io.crysknife.generator.helpers.FieldAccessGenerator;
 import io.crysknife.generator.helpers.MethodCallGenerator;
 import io.crysknife.ui.templates.client.annotation.EventHandler;
 import io.crysknife.ui.templates.client.annotation.ForEvent;
@@ -44,21 +45,20 @@ import org.jboss.gwt.elemento.processor.context.DataElementInfo;
 import org.jboss.gwt.elemento.processor.context.DataElementInfo.Kind;
 import org.jboss.gwt.elemento.processor.context.EventHandlerInfo;
 import org.jboss.gwt.elemento.processor.context.TemplateContext;
-import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
 public class EventHandlerTemplatedProcessor {
 
   private final IOCContext iocContext;
   private final TemplateMessages messages;
   private final EventHandlerValidator eventHandlerValidator;
-  private final J2CLUtils j2CLUtils;
+  private final FieldAccessGenerator fieldAccess;
   private final MethodCallGenerator methodCallGenerator;
 
   public EventHandlerTemplatedProcessor(IOCContext context, TemplateMessages messages) {
     this.iocContext = context;
     this.messages = messages;
     this.eventHandlerValidator = new EventHandlerValidator(iocContext);
-    this.j2CLUtils = new J2CLUtils(context.getGenerationContext().getProcessingEnvironment());
+    this.fieldAccess = new FieldAccessGenerator(context);
     this.methodCallGenerator = new MethodCallGenerator(context);
   }
 
@@ -156,11 +156,11 @@ public class EventHandlerTemplatedProcessor {
       String call = methodCallGenerator.generate(beanDefinition.getType(), method, List.of("e"));
       DataElementInfo info = eventHandlerInfo.getInfo();
       boolean rootBound = info == null;
-      String mangleName = rootBound ? null : j2CLUtils.getVariableMangledName(info.getField());
+      String getter = rootBound ? null : fieldAccess.get(info.getField(), "instance");
       boolean isElement = !rootBound && info.getKind() == Kind.IsElement;
       boolean elementoIsElement = !rootBound && info.getKind() == Kind.ElementoIsElement;
       templateDefinition.getEvents()
-          .add(new Event(eventTypes, mangleName, clazz, call, isElement, elementoIsElement, rootBound));
+          .add(new Event(eventTypes, getter, clazz, call, isElement, elementoIsElement, rootBound));
     }
   }
 }

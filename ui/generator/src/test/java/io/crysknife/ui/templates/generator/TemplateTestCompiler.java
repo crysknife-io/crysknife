@@ -74,7 +74,15 @@ final class TemplateTestCompiler {
    * of the application is.
    */
   static Result compileWithLibrary(Map<String, String> sources, Map<String, String> library) {
-    return run(sources, false, Map.of(), library);
+    return run(sources, false, Map.of(), library, List.of());
+  }
+
+  /**
+   * Runs the processor only, generating for the given platform ({@code -Acrysknife.platform}),
+   * so a platform whose runtime is not on the classpath can be checked on its generated sources.
+   */
+  static Result processForPlatform(Map<String, String> sources, String platform) {
+    return run(sources, true, Map.of(), Map.of(), List.of("-Acrysknife.platform=" + platform));
   }
 
   private static Result run(Map<String, String> sources, boolean procOnly) {
@@ -83,11 +91,11 @@ final class TemplateTestCompiler {
 
   private static Result run(Map<String, String> sources, boolean procOnly,
       Map<String, String> files) {
-    return run(sources, procOnly, files, Map.of());
+    return run(sources, procOnly, files, Map.of(), List.of());
   }
 
   private static Result run(Map<String, String> sources, boolean procOnly,
-      Map<String, String> files, Map<String, String> library) {
+      Map<String, String> files, Map<String, String> library, List<String> extraOptions) {
     try {
       JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
       DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
@@ -124,6 +132,7 @@ final class TemplateTestCompiler {
       if (procOnly) {
         options.add("-proc:only");
       }
+      options.addAll(extraOptions);
 
       JavaCompiler.CompilationTask task =
           compiler.getTask(null, null, diagnostics, options, null, units);
@@ -154,7 +163,7 @@ final class TemplateTestCompiler {
       }
       return new Result(success, messages(diagnostics, Diagnostic.Kind.ERROR),
           messages(diagnostics, Diagnostic.Kind.WARNING, Diagnostic.Kind.MANDATORY_WARNING),
-          failure, out);
+          messages(diagnostics, Diagnostic.Kind.NOTE), failure, out);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
@@ -186,14 +195,16 @@ final class TemplateTestCompiler {
     final boolean success;
     final List<String> errors;
     final List<String> warnings;
+    final List<String> notes;
     final String failure;
     private final Path out;
 
-    private Result(boolean success, List<String> errors, List<String> warnings, String failure,
-        Path out) {
+    private Result(boolean success, List<String> errors, List<String> warnings,
+        List<String> notes, String failure, Path out) {
       this.success = success;
       this.errors = errors;
       this.warnings = warnings;
+      this.notes = notes;
       this.failure = failure;
       this.out = out;
     }
@@ -204,6 +215,10 @@ final class TemplateTestCompiler {
 
     boolean hasWarning(String fragment) {
       return warnings.stream().anyMatch(e -> e.contains(fragment));
+    }
+
+    boolean hasNote(String fragment) {
+      return notes.stream().anyMatch(e -> e.contains(fragment));
     }
 
     /** All generated Java sources concatenated, for asserting on emitted code. */

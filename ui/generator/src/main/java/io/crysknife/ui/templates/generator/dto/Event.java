@@ -17,17 +17,18 @@ package io.crysknife.ui.templates.generator.dto;
 public class Event {
 
   private final String[] eventTypes;
-  private final String mangleName;
+  private final String getter;
   private final String clazz;
   private final String call;
   private final boolean isElement;
   private final boolean elementoIsElement;
   private final boolean rootBound;
 
-  public Event(String[] eventTypes, String mappedName, String clazz, String call,
+  /** @param getter the source reading the data field on {@code instance}, null if root-bound */
+  public Event(String[] eventTypes, String getter, String clazz, String call,
       boolean isElement, boolean elementoIsElement, boolean rootBound) {
     this.eventTypes = eventTypes;
-    this.mangleName = mappedName;
+    this.getter = getter;
     this.clazz = clazz;
     this.call = call;
     this.isElement = isElement;
@@ -35,8 +36,8 @@ public class Event {
     this.rootBound = rootBound;
   }
 
-  public String getMangleName() {
-    return mangleName;
+  public String getGetter() {
+    return getter;
   }
 
   public String getClazz() {
