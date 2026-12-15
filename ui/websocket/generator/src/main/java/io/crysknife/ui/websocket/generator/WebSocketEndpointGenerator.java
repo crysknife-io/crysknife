@@ -49,7 +49,7 @@ import io.crysknife.logger.TreeLogger;
 import io.crysknife.ui.websocket.client.BrowserWebSocketConnector;
 import io.crysknife.ui.websocket.client.WebSocketConnector;
 
-@Generator(priority = 100003, platforms = {"j2cl", "jre"})
+@Generator(priority = 100003, platforms = {"j2cl", "jre", "gwt2"})
 public class WebSocketEndpointGenerator extends IOCGenerator<BeanDefinition> {
 
     private TypeMirror sessionType;
@@ -68,7 +68,13 @@ public class WebSocketEndpointGenerator extends IOCGenerator<BeanDefinition> {
         iocContext.register(Inject.class, WebSocketConnector.class,
                 WiringElementType.FIELD_TYPE, this);
         iocContext.getBuildIn().add(WebSocketConnector.class.getCanonicalName());
+    }
 
+    /** Resolved for the first endpoint: an application with none may lack the WebSocket api. */
+    private void resolveCallbackTypes() {
+        if (sessionType != null) {
+            return;
+        }
         sessionType = asType("jakarta.websocket.Session");
         closeReasonType = asType("jakarta.websocket.CloseReason");
         throwableType = asType("java.lang.Throwable");
@@ -81,6 +87,7 @@ public class WebSocketEndpointGenerator extends IOCGenerator<BeanDefinition> {
         if (typeElement.getAnnotation(ClientEndpoint.class) == null) {
             return;
         }
+        resolveCallbackTypes();
         String packageName = elements.getPackageOf(typeElement).getQualifiedName().toString();
         String simpleName = typeElement.getSimpleName().toString();
         String generatedName = simpleName + "_WebSocketEndpoint";

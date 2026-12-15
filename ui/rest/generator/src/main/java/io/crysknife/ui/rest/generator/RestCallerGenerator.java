@@ -55,7 +55,7 @@ import org.treblereel.gwt.rest.apt.validation.InterfaceValidator;
 import org.treblereel.gwt.rest.client.Caller;
 import org.treblereel.gwt.rest.client.RestConfig;
 
-@Generator(priority = 100001, platforms = {"j2cl", "jre"})
+@Generator(priority = 100001, platforms = {"j2cl", "jre", "gwt2"})
 public class RestCallerGenerator extends IOCGenerator<BeanDefinition> {
 
     private final Set<String> generatedCallers = new HashSet<>();

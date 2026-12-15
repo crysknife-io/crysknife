@@ -143,6 +143,17 @@
                             <version>${crysknife.version}</version>
                         </path>
                         <path>
+                            <!-- on the path with no @Path or @ClientEndpoint here: such an app still builds -->
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-rest-generator</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-websocket-generator</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
                             <groupId>io.crysknife.ui</groupId>
                             <artifactId>crysknife-ui-translation-generator</artifactId>
                             <version>${crysknife.version}</version>

@@ -16,6 +16,7 @@ package io.crysknife.generator.context;
 
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -101,6 +102,11 @@ public class IOCContext {
                          final WiringElementType wiringElementType, final IOCGenerator generator) {
         TypeElement type =
                 getGenerationContext().getElements().getTypeElement(exactType.getCanonicalName());
+        if (type == null) {
+            // the type is not on the application's classpath, so no injection point can name it:
+            // a generator on the processor path whose api the application does not use
+            return;
+        }
         generators.put(new IOCGeneratorMeta(annotation.getCanonicalName(), type, wiringElementType),
                 generator);
         if (!exactType.equals(Object.class)) {
@@ -202,8 +208,16 @@ public class IOCContext {
 
     private Set<Element> getElementsByAnnotation(String annotation) {
         Elements elements = generationContext.getElements();
-        return (Set<Element>) generationContext.getRoundEnvironment()
-                .getElementsAnnotatedWith(elements.getTypeElement(annotation));
+        return (Set<Element>) annotatedWith(elements, annotation);
+    }
+
+    /** The elements of this round that carry the annotation; none if it is not on the classpath. */
+    private Set<? extends Element> annotatedWith(Elements elements, String annotation) {
+        TypeElement type = elements.getTypeElement(annotation);
+        if (type == null) {
+            return Collections.emptySet();
+        }
+        return generationContext.getRoundEnvironment().getElementsAnnotatedWith(type);
     }
 
     /**
@@ -226,8 +240,7 @@ public class IOCContext {
         }
 
         Elements elements = getGenerationContext().getElements();
-        Set<ExecutableElement> results = getGenerationContext().getRoundEnvironment()
-                .getElementsAnnotatedWith(elements.getTypeElement(annotation)).stream()
+        Set<ExecutableElement> results = annotatedWith(elements, annotation).stream()
                 .filter(elm -> (elm instanceof ExecutableElement))
                 .map(element -> ((ExecutableElement) element)).collect(Collectors.toSet());
 
@@ -253,8 +266,7 @@ public class IOCContext {
         }
 
         Elements elements = getGenerationContext().getElements();
-        Set<VariableElement> results = getGenerationContext().getRoundEnvironment()
-                .getElementsAnnotatedWith(elements.getTypeElement(annotation)).stream()
+        Set<VariableElement> results = annotatedWith(elements, annotation).stream()
                 .filter(elm -> elm.getKind().equals(ElementKind.PARAMETER))
                 .map(element -> ((VariableElement) element)).collect(Collectors.toSet());
 
@@ -292,8 +304,7 @@ public class IOCContext {
             return fieldsByAnnotation.get(annotation);
         }
         Elements elements = getGenerationContext().getElements();
-        Set<VariableElement> results = getGenerationContext().getRoundEnvironment()
-                .getElementsAnnotatedWith(elements.getTypeElement(annotation)).stream()
+        Set<VariableElement> results = annotatedWith(elements, annotation).stream()
                 .filter(elm -> (elm instanceof VariableElement)).map(element -> ((VariableElement) element))
                 .collect(Collectors.toSet());
 
