@@ -247,7 +247,7 @@ Crysknife also generates code for GWT 2 (tested with 2.13.1):
 * translations (`@TranslationBundle`, see below);
 * from the UI runtime, injection of elemental2 elements (`@Inject HTMLDivElement`) and `@OnAttach`/`@OnDetach` (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2)).
 
-The other UI modules (templates, navigation, data binding, REST, WebSocket) are J2CL only for now. On GWT 2 their generators are skipped with a compiler warning naming the generator, so a `@Templated` bean, for one, gets no template.
+The other UI modules (templates, navigation, data binding, REST, WebSocket) are J2CL only for now. On GWT 2 their generators are skipped, with a compiler note naming each one (a note, not a warning, so builds that fail on warnings keep compiling); a `@Templated` bean, for one, gets no template.
 
 * Write the application code for Java 17, the newest level GWT 2.13 reads. Build it with JDK 21 or newer, which the processor needs.
 * Inherit the core in your module descriptor:

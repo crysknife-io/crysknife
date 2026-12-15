@@ -67,12 +67,14 @@ public class Gwt2ProcessorTest {
   }
 
   @Test
-  public void unsupportedGeneratorIsSkippedWithWarning() throws IOException {
+  public void unsupportedGeneratorIsSkippedWithNote() throws IOException {
     io.crysknife.testfixture.J2clOnlyGenerator.registered = false;
     Result result = compile(Map.of("test/Dep", DEP), "Dep");
-    assertTrue(result.warnings.toString(), result.hasWarning(
-        "io.crysknife.testfixture.J2clOnlyGenerator does not support the gwt2 platform, "
-            + "only: j2cl, jre; skipped"));
+    String skipped = "io.crysknife.testfixture.J2clOnlyGenerator does not support the gwt2 "
+        + "platform, only: j2cl, jre; skipped";
+    // a note, not a warning: GWT2 builds stay free of warnings for builds that fail on them
+    assertTrue(result.notes.toString(), result.hasNote(skipped));
+    assertFalse(result.warnings.toString(), result.hasWarning(skipped));
     assertFalse(io.crysknife.testfixture.J2clOnlyGenerator.registered);
   }
 

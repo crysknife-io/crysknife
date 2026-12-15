@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Optional;
 
 import javax.lang.model.element.TypeElement;
-import javax.tools.Diagnostic;
 
 import io.crysknife.exception.GenerationException;
 import io.crysknife.exception.UnableToCompleteException;
@@ -78,7 +77,8 @@ public class InitAndRegisterGeneratorsTask implements Task {
                         .unsupportedGenerator(generatorType);
                 if (unsupported.isPresent()) {
                     context.getGenerationContext().getProcessingEnvironment().getMessager()
-                            .printMessage(Diagnostic.Kind.WARNING, unsupported.get());
+                            .printMessage(context.getGenerationContext().getPlatform()
+                                    .modeMessageKind(), unsupported.get());
                     continue;
                 }
                 Constructor<?> c = generatorType.getConstructor(TreeLogger.class, IOCContext.class);

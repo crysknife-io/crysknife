@@ -27,7 +27,6 @@ import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
-import javax.tools.Diagnostic;
 
 import io.crysknife.annotation.Application;
 import io.crysknife.exception.GenerationException;
@@ -44,6 +43,7 @@ import io.crysknife.generator.context.GenerationContext;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.PrintWriterTreeLogger;
 import io.crysknife.logger.TreeLogger;
+import io.crysknife.platform.Platform;
 import io.crysknife.platform.PlatformSelector;
 import io.crysknife.task.AfterBurnFactoryStepTask;
 import io.crysknife.task.BeanProcessorTask;
@@ -207,12 +207,15 @@ public class ApplicationProcessor extends AbstractProcessor {
         buildIn.stream().sorted(GeneratorOrder.COMPARATOR).forEach(IOCGenerator::register);
     }
 
-    /** Reports a generator whose {@code @Generator(platforms)} leaves this platform out. */
+    /**
+     * Reports a generator whose {@code @Generator(platforms)} leaves this platform out, as the
+     * platform reports its mode: a note where builds must stay free of warnings.
+     */
     private boolean supportsPlatform(Class<?> type, IOCContext iocContext) {
-        Optional<String> unsupported =
-                iocContext.getGenerationContext().getPlatform().unsupportedGenerator(type);
+        Platform platform = iocContext.getGenerationContext().getPlatform();
+        Optional<String> unsupported = platform.unsupportedGenerator(type);
         unsupported.ifPresent(message -> processingEnv.getMessager()
-                .printMessage(Diagnostic.Kind.WARNING, message));
+                .printMessage(platform.modeMessageKind(), message));
         return unsupported.isEmpty();
     }
 
