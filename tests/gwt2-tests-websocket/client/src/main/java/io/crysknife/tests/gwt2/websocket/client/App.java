@@ -27,6 +27,9 @@ public class App implements EntryPoint {
     @Inject
     WebSocketTestPanel webSocketTestPanel;
 
+    @Inject
+    ClientScenarios clientScenarios;
+
     @Override
     public void onModuleLoad() {
         new AppBootstrap(this).initialize();
@@ -35,5 +38,6 @@ public class App implements EntryPoint {
     @PostConstruct
     public void init() {
         webSocketTestPanel.getElement();
+        clientScenarios.start();
     }
 }

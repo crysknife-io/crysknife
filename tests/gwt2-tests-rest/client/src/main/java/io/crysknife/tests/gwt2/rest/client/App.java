@@ -26,6 +26,9 @@ public class App implements EntryPoint {
     @Inject
     RestTestPanel restTestPanel;
 
+    @Inject
+    RoundTripCheck roundTripCheck;
+
     @Override
     public void onModuleLoad() {
         new AppBootstrap(this).initialize();
@@ -34,5 +37,6 @@ public class App implements EntryPoint {
     @PostConstruct
     public void init() {
         DomGlobal.document.body.appendChild(restTestPanel.getElement());
+        roundTripCheck.start();
     }
 }
