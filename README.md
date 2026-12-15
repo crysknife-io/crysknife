@@ -288,7 +288,7 @@ To inject elemental2 elements, use `@OnAttach`/`@OnDetach` or write `@Templated`
 ```
 
 * add `io.crysknife.ui:crysknife-ui-generator` to the `annotationProcessorPaths`;
-* to inject `TransitionTo`, `TransitionToRole` or `TransitionAnchorFactory`, add `crysknife-ui-core` to the `annotationProcessorPaths` too: the processor finds their providers there. Without it the build stops with `Unable to find Bean [io.crysknife.ui.navigation.client.TransitionTo]`.
+* to inject `TransitionTo`, `TransitionToRole`, `TransitionAnchor` or `TransitionAnchorFactory`, add `crysknife-ui-core` to the `annotationProcessorPaths` too: the processor finds their providers there. Without it the build stops with `Unable to find Bean [io.crysknife.ui.navigation.client.TransitionTo]`.
 
 Templates and pages are written as on J2CL (see [Basic templated bean](#31-basic-templated-bean)); nothing else needs configuring.
 

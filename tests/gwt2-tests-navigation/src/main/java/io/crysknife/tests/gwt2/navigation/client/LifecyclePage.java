@@ -70,9 +70,12 @@ public class LifecyclePage implements IsElement<HTMLDivElement> {
     Js.asPropertyMap(DomGlobal.window).set("__redirectHeld", (Proceed) () -> held.redirect(PageA.class));
   }
 
-  /** With x=hold the page is shown only once a test calls __proceed(). */
+  /**
+   * With x=hold the page is shown only once a test calls __proceed(). Private: the graph calls it
+   * through the platform's private method access (JSNI accessor on GWT2).
+   */
   @PageShowing
-  void showing(NavigationControl control, HistoryToken token) {
+  private void showing(NavigationControl control, HistoryToken token) {
     NavigationTestLogger.log("[Lifecycle] showing " + token.getState().get("x"));
     if (n < 1) {
       n = 1;

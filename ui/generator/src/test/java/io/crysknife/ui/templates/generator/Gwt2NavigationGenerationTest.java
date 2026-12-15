@@ -38,6 +38,7 @@ public class Gwt2NavigationGenerationTest {
       + "import elemental2.dom.HTMLDivElement;\n"
       + "import io.crysknife.client.IsElement;\n"
       + "import io.crysknife.ui.navigation.client.annotation.*;\n"
+      + "import io.crysknife.ui.navigation.client.internal.NavigationControl;\n"
       + "import io.crysknife.ui.templates.client.annotation.*;\n"
       + "@Singleton @Page(path = \"items/{id}\")\n"
       + "@Templated(inline = \"<div data-field='root'></div>\")\n"
@@ -45,6 +46,7 @@ public class Gwt2NavigationGenerationTest {
       + "  @Inject @DataField HTMLDivElement root;\n"
       + "  @PageState String id;\n"
       + "  @PageShowing private void showing() {}\n"
+      + "  @PageHiding private void hiding(NavigationControl c) { c.proceed(); }\n"
       + "  @Override public HTMLDivElement getElement() { return root; }\n"
       + "}\n";
 
@@ -73,8 +75,21 @@ public class Gwt2NavigationGenerationTest {
 
   @Test
   public void privateLifecycleMethodUsesJsniAccessor() {
-    String generated = gwt2().generatedSources();
+    TemplateTestCompiler.Result result = gwt2();
+    String generated = result.generatedSources();
+    assertTrue(result.toString(), result.success);
     assertTrue(generated, generated.contains("Item_JsniAccess.call_showing_"));
     assertFalse(generated, generated.contains("instance.showing("));
+    // the accessor is declared, with the JSNI reference to the private method
+    assertTrue(generated, generated.contains("@test.q.Item::showing()()"));
+  }
+
+  @Test
+  public void privateLifecycleMethodWithArgumentsUsesJsniAccessor() {
+    String generated = gwt2().generatedSources();
+    assertTrue(generated, generated.contains("Item_JsniAccess.call_hiding_"));
+    assertFalse(generated, generated.contains("instance.hiding("));
+    assertTrue(generated, generated.contains(
+        "@test.q.Item::hiding(Lio/crysknife/ui/navigation/client/internal/NavigationControl;)(p0)"));
   }
 }
