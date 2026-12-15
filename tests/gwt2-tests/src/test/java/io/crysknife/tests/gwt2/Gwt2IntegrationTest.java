@@ -141,7 +141,8 @@ class Gwt2IntegrationTest {
       "bindingComponentListRows", "bindingRowEdit", "bindingCodeChangeUpdatesRow",
       "bindingFocusSurvivesRemoval", "bindingAddKeepsTypedValue", "bindingTextarea",
       "bindingNestedPath", "bindingBusinessMethod", "bindingBusinessMethodList",
-      "bindingSetThroughGetter", "bindingMapThroughGetter", "bindingSetModel", "done");
+      "bindingSetThroughGetter", "bindingMapThroughGetter", "bindingSetModel",
+      "bindingDestroyUnbinds", "done");
 
   /** Every permutation, default and {@code ru}, runs the DI core alike. */
   @ParameterizedTest(name = "[{0}] {1}")

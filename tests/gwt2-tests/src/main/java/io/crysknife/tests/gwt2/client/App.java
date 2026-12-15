@@ -315,7 +315,8 @@ public class App implements EntryPoint {
       bean.binder.getModel().setName("Bob");
       check("Bob".equals(bean.name.value), "input value is " + bean.name.value);
     });
-    BindingScenarios.run(App::scenario, () -> lookup(DataBindingPage.class));
+    BindingScenarios.run(App::scenario, () -> lookup(DataBindingPage.class),
+        beanManager::destroyBean);
   }
 
   private <T> T lookup(Class<T> type) {

@@ -309,6 +309,7 @@ Data binding is written as on J2CL (see [Data Binding](#36-data-binding)):
 ```
 
 * add `io.crysknife.ui:crysknife-ui-databinding-generator` **and** `crysknife-ui-databinding-api` to the `annotationProcessorPaths`: the processor finds the `DataBinder` and `ComponentList` providers there. Without the api the build stops with `Unable to find Bean [io.crysknife.ui.databinding.api.DataBinder]`.
+* bound elements that are injected (`@Inject @Bound HTMLInputElement name`) or are data fields of a `@Templated` bean also need the [UI runtime on GWT 2](#ui-runtime-on-gwt-2) setup.
 
 ### Translations on GWT 2
 

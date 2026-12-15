@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import elemental2.dom.DomGlobal;
@@ -52,16 +53,22 @@ public final class BindingScenarios {
 
   private final BiConsumer<String, Runnable> scenario;
   private final Supplier<DataBindingPage> pages;
+  private final Consumer<Object> destroy;
 
   private BindingScenarios(BiConsumer<String, Runnable> scenario,
-      Supplier<DataBindingPage> pages) {
+      Supplier<DataBindingPage> pages, Consumer<Object> destroy) {
     this.scenario = scenario;
     this.pages = pages;
+    this.destroy = destroy;
   }
 
-  /** Runs every scenario through {@code scenario}, which reports PASS or FAIL by name. */
-  public static void run(BiConsumer<String, Runnable> scenario, Supplier<DataBindingPage> pages) {
-    new BindingScenarios(scenario, pages).all();
+  /**
+   * Runs every scenario through {@code scenario}, which reports PASS or FAIL by name;
+   * {@code destroy} destroys a bean, as {@code BeanManager.destroyBean} does.
+   */
+  public static void run(BiConsumer<String, Runnable> scenario, Supplier<DataBindingPage> pages,
+      Consumer<Object> destroy) {
+    new BindingScenarios(scenario, pages, destroy).all();
   }
 
   private void onPage(String name, Runnable body) {
@@ -264,6 +271,26 @@ public final class BindingScenarios {
       eq("Loaded!", state(NAME), "state name");
       eq(List.of("a", "b", "tag1"), listItems(), "tags list after adding");
       eq(false, text("events").isEmpty(), "events empty");
+    });
+    destroyUnbinds();
+  }
+
+  // ---------------------------------------------------------------- GWT2 only
+
+  /** DataBinderDestroyDecorator: destroying the page unbinds its binder (not in the J2CL tests). */
+  private void destroyUnbinds() {
+    scenario.accept("bindingDestroyUnbinds", () -> {
+      DataBindingPage page = pages.get();
+      HTMLElement root = page.getElement();
+      Profile model = page.binder.getModel();
+      DomGlobal.document.body.appendChild(root);
+      try {
+        destroy.accept(page);
+        type("name-input", "After");
+        eq("", model.getName(), "model name after typing into a destroyed page");
+      } finally {
+        root.remove();
+      }
     });
   }
 

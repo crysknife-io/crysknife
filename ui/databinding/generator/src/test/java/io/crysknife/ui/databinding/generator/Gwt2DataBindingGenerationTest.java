@@ -56,6 +56,12 @@ public class Gwt2DataBindingGenerationTest {
   }
 
   @Test
+  public void gwt2IsSelected() {
+    DataBindingTestCompiler.Result result = gwt2();
+    assertTrue(result.notes.toString(), result.hasNote("GWT2 generation mode"));
+  }
+
+  @Test
   public void generatorsAreNotSkippedOnGwt2() {
     DataBindingTestCompiler.Result result = gwt2();
     assertFalse(result.notes.toString(), result.hasNote("BindableProxyGenerator does not support"));
