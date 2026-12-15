@@ -37,5 +37,6 @@
     <module>j2cl-tests-translation-ru</module>
     <module>gwt2-tests</module>
     <module>gwt2-tests-navigation</module>
+    <module>gwt2-tests-rest</module>
   </modules>
 </project>

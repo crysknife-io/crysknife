@@ -248,9 +248,11 @@ Crysknife also generates code for GWT 2 (tested with 2.13.1):
 * from the UI runtime, injection of elemental2 elements (`@Inject HTMLDivElement`) and `@OnAttach`/`@OnDetach` (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2));
 * `@Templated` beans: data fields (private ones too), event handlers, `data-i18n-key`, stylesheets and `@IfRole`;
 * data binding: `DataBinder`, `@Bindable`, `@Bound`, converters, `ListComponent` and `ComponentList` (see [Data binding on GWT 2](#data-binding-on-gwt-2));
-* navigation: `@Page`, `Navigation`, `TransitionTo`, `@PageState`, lifecycle methods, filters and security redirects (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2)).
+* navigation: `@Page`, `Navigation`, `TransitionTo`, `@PageState`, lifecycle methods, filters and security redirects (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2));
+* REST callers: `Caller<T>` over `@Path` interfaces with JSON-B models (see [REST on GWT 2](#rest-on-gwt-2));
+* WebSocket client endpoints: `@ClientEndpoint` and `WebSocketConnector<T>` (see [WebSocket on GWT 2](#websocket-on-gwt-2)).
 
-The other UI modules (REST, WebSocket) are J2CL only for now. On GWT 2 their generators are skipped, with a compiler note naming each one (a note, not a warning, so builds that fail on warnings keep compiling).
+A generator that does not support GWT 2 is skipped, with a compiler note naming it (a note, not a warning, so builds that fail on warnings keep compiling).
 
 * Write the application code for Java 17, the newest level GWT 2.13 reads. Build it with JDK 21 or newer, which the processor needs.
 * Inherit the core in your module descriptor:
@@ -275,7 +277,7 @@ public class App implements EntryPoint {
 
 * Compile with the GWT compiler, any style (`OBFUSCATED` included). Only production compiles are tested; SuperDevMode is not. Classic DevMode is not supported: the generated code uses JSNI accessors and JS proxies that only exist in compiled JavaScript.
 
-`tests/gwt2-tests` is a complete example: an `OBFUSCATED` build run in Chrome. `tests/gwt2-tests-navigation` is one for navigation.
+`tests/gwt2-tests` is a complete example: an `OBFUSCATED` build run in Chrome. `tests/gwt2-tests-navigation` is one for navigation, `tests/gwt2-tests-rest` for REST and `tests/gwt2-tests-websocket` for WebSocket (a GWT 2 client served by a Quarkus server).
 
 ### UI runtime on GWT 2
 
@@ -312,6 +314,32 @@ Data binding is written as on J2CL (see [Data Binding](#36-data-binding)):
 
 * add `io.crysknife.ui:crysknife-ui-databinding-generator` **and** `crysknife-ui-databinding-api` to the `annotationProcessorPaths`: the processor finds the `DataBinder` and `ComponentList` providers there. Without the api the build stops with `Unable to find Bean [io.crysknife.ui.databinding.api.DataBinder]`.
 * bound elements that are injected (`@Inject @Bound HTMLInputElement name`) or are data fields of a `@Templated` bean also need the [UI runtime on GWT 2](#ui-runtime-on-gwt-2) setup.
+
+### REST on GWT 2
+
+REST callers are written as on J2CL (see [REST Client](#37-rest-client)):
+
+* depend on `io.crysknife.ui:crysknife-ui-rest-api`, and inherit its module (it brings the REST client and the JSON mapper):
+
+```xml
+<inherits name="io.crysknife.ui.rest.CrysknifeRest"/>
+```
+
+* add `io.crysknife.ui:crysknife-ui-rest-generator` **and** `crysknife-ui-rest-api` to the `annotationProcessorPaths`: the processor finds the default `RestConfig` there. Without the api the build passes but the application fails at startup with `No beans matched org.treblereel.gwt.rest.client.RestConfig`.
+* the models and `@Path` interfaces are GWT sources: a shared module ships its `.java` files and a module descriptor with `<source path=""/>`.
+* JSON numbers are JavaScript numbers: a `long` above 2^53 loses precision, as on J2CL.
+
+### WebSocket on GWT 2
+
+Endpoints are written as on J2CL (see [WebSocket Client](#38-websocket-client)):
+
+* depend on `io.crysknife.ui:crysknife-ui-websocket-api`, and inherit its module:
+
+```xml
+<inherits name="io.crysknife.ui.websocket.CrysknifeWebSocket"/>
+```
+
+* add `io.crysknife.ui:crysknife-ui-websocket-generator` to the `annotationProcessorPaths`.
 
 ### Translations on GWT 2
 
