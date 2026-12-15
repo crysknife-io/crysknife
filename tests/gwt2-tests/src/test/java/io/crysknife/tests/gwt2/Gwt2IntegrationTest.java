@@ -129,7 +129,12 @@ class Gwt2IntegrationTest {
       "privatePostConstructAndPreDestroy", "inheritedPrivatePostConstruct", "observers",
       "producersAndDisposes", "subclassInterception", "circularDependencyGenericDefault",
       "unreadFieldDoesNotBreakStartup", "managedInstance", "safeHtmlScriptSrc", "injectedElements", "mutationObserverOnAttach", "isElementRoot",
-      "isElementRootThroughProxy", "isElementWithoutRootThrows", "done");
+      "isElementRootThroughProxy", "isElementWithoutRootThrows", "templateFileTemplate",
+      "templatePrivateDataField", "templateUnreferencedDataField", "templateInjectedDataField",
+      "templateInheritedDataField", "templatePrivateEventHandler",
+      "templateInheritedPrivateEventHandler", "templateRootEventHandler", "templateNestedComponent",
+      "templateProxiedBean", "templateI18nKey", "templateIfRole", "templateDestroyClearsHandlers",
+      "done");
 
   /** Every permutation, default and {@code ru}, runs the DI core alike. */
   @ParameterizedTest(name = "[{0}] {1}")

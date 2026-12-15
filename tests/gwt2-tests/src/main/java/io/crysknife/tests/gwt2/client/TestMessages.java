@@ -42,6 +42,10 @@ public interface TestMessages {
   @TranslationKey(defaultValue = "{{$n}} {}")
   String braces(String n);
 
+  /** Set by a template through data-i18n-key. */
+  @TranslationKey(defaultValue = "Hello template")
+  String templateHello();
+
   /** The ru translation leaves the placeholder out. */
   @TranslationKey(defaultValue = "{$n} new messages")
   String dropped(String n);

@@ -18,7 +18,9 @@ import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 
 import com.google.gwt.core.client.EntryPoint;
+import elemental2.core.Function;
 import elemental2.dom.DomGlobal;
+import elemental2.dom.HTMLButtonElement;
 import elemental2.dom.HTMLDivElement;
 import elemental2.dom.HTMLElement;
 import elemental2.dom.HTMLScriptElement;
@@ -41,6 +43,14 @@ import io.crysknife.tests.gwt2.client.Beans.SingletonBean;
 import io.crysknife.tests.gwt2.client.Beans.Trace;
 import io.crysknife.tests.gwt2.client.Beans.TracedBean;
 import io.crysknife.tests.gwt2.client.Beans.UnreadField;
+import io.crysknife.tests.gwt2.client.TemplateBeans.FromFile;
+import io.crysknife.tests.gwt2.client.TemplateBeans.Guarded;
+import io.crysknife.tests.gwt2.client.TemplateBeans.Handlers;
+import io.crysknife.tests.gwt2.client.TemplateBeans.InjectedField;
+import io.crysknife.tests.gwt2.client.TemplateBeans.Parent;
+import io.crysknife.tests.gwt2.client.TemplateBeans.PrivateFields;
+import io.crysknife.tests.gwt2.client.TemplateBeans.Proxied;
+import io.crysknife.tests.gwt2.client.TemplateBeans.Translated;
 import io.crysknife.tests.gwt2.client.UiBeans.ElementHolder;
 import io.crysknife.tests.gwt2.client.UiBeans.Observed;
 import io.crysknife.tests.gwt2.client.UiBeans.ProxiedRooted;
@@ -176,6 +186,7 @@ public class App implements EntryPoint {
       }
       throw new IllegalStateException("getElement() did not throw");
     });
+    templateScenarios();
     // the messages themselves: the test compares them per locale
     report("greeting", messages.greeting("Bob", "5"));
     report("reordered", messages.reordered("one", "two"));
@@ -185,6 +196,94 @@ public class App implements EntryPoint {
     report("braces", messages.braces("x"));
     report("dropped", messages.dropped("3"));
     report("done", "PASS");
+  }
+
+  /** {@code @Templated} beans, ported from j2cl-tests-templates. */
+  private void templateScenarios() {
+    scenario("templateFileTemplate", () -> {
+      FromFile bean = lookup(FromFile.class);
+      HTMLElement root = bean.getElement();
+      check("SECTION".equals(root.tagName), "root is " + root.tagName);
+      check(bean.text != null && "File template".equals(bean.text.textContent),
+          "text is " + (bean.text == null ? null : bean.text.textContent));
+      DomGlobal.document.body.appendChild(root);
+      // window.getComputedStyle, which this elemental2 does not declare
+      Function computedStyle =
+          Js.uncheckedCast(Js.asPropertyMap(DomGlobal.window).get("getComputedStyle"));
+      String color = Js.asPropertyMap(computedStyle.call(DomGlobal.window, bean.text))
+          .getAsAny("color").asString();
+      root.remove();
+      check("rgb(1, 2, 3)".equals(color), "stylesheet not applied, color " + color);
+    });
+    scenario("templatePrivateDataField", () -> {
+      PrivateFields bean = lookup(PrivateFields.class);
+      check(bean.input() != null, "data field not set");
+      check(bean.input() == bean.getElement().querySelector("input"),
+          "data field is not the template's input");
+    });
+    scenario("templateUnreferencedDataField", () -> check(
+        lookup(PrivateFields.class).getElement().querySelector("[data-field=unused]") != null,
+        "unread data field missing from the template"));
+    scenario("templateInjectedDataField", () -> {
+      InjectedField bean = lookup(InjectedField.class);
+      check("SPAN".equals(bean.label.tagName), "label is " + bean.label.tagName);
+      check(bean.getElement().contains(bean.label), "injected element is not in the template");
+      check(bean.getElement().querySelector("div") == null, "template element was not replaced");
+    });
+    scenario("templateInheritedDataField", () -> {
+      Handlers bean = lookup(Handlers.class);
+      check(bean.title != null && bean.title == bean.getElement().querySelector("h1"),
+          "inherited data field is not the template's h1");
+    });
+    scenario("templatePrivateEventHandler", () -> {
+      Handlers bean = lookup(Handlers.class);
+      bean.button().click();
+      check(bean.clicks == 1, "handler ran " + bean.clicks + " times");
+    });
+    scenario("templateInheritedPrivateEventHandler", () -> {
+      Handlers bean = lookup(Handlers.class);
+      bean.baseButton.click();
+      check(bean.baseClicks == 1, "inherited handler ran " + bean.baseClicks + " times");
+    });
+    scenario("templateRootEventHandler", () -> {
+      Handlers bean = lookup(Handlers.class);
+      bean.getElement().click();
+      check(bean.rootClicks == 1, "root handler ran " + bean.rootClicks + " times");
+    });
+    scenario("templateNestedComponent", () -> {
+      Parent bean = lookup(Parent.class);
+      HTMLElement child = bean.child.getElement();
+      check(child.parentElement == bean.getElement(), "child is not where data-field was");
+      check("child".equals(child.textContent), "child text is " + child.textContent);
+      child.click();
+      check(bean.childClicks == 1, "child handler ran " + bean.childClicks + " times");
+    });
+    scenario("templateProxiedBean", () -> {
+      Proxied bean = lookup(Proxied.class);
+      check(bean.bold() != null && bean.bold() == bean.getElement().querySelector("b"),
+          "data field not set through the proxy");
+      check(bean.counted() != null, "lazy field not injected");
+    });
+    scenario("templateI18nKey", () -> {
+      Translated bean = lookup(Translated.class);
+      String expected = messages.templateHello();
+      check(expected.equals(bean.hello.textContent),
+          "text is " + bean.hello.textContent + ", expected " + expected);
+    });
+    scenario("templateIfRole", () -> {
+      Guarded bean = lookup(Guarded.class);
+      check("none".equals(bean.admin.style.display),
+          "element for a missing role is shown: " + bean.admin.style.display);
+    });
+    scenario("templateDestroyClearsHandlers", () -> {
+      Handlers bean = lookup(Handlers.class);
+      HTMLButtonElement button = bean.button();
+      button.click();
+      check(bean.clicks == 1, "handler ran " + bean.clicks + " times");
+      beanManager.destroyBean(bean);
+      button.click();
+      check(bean.clicks == 1, "handler still runs after destroy");
+    });
   }
 
   private <T> T lookup(Class<T> type) {

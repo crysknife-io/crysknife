@@ -245,9 +245,10 @@ Crysknife also generates code for GWT 2 (tested with 2.13.1):
 
 * the DI core: beans, scopes, injection, producers and disposers, events, lifecycle callbacks, interceptors and `@CircularDependency`;
 * translations (`@TranslationBundle`, see below);
-* from the UI runtime, injection of elemental2 elements (`@Inject HTMLDivElement`) and `@OnAttach`/`@OnDetach` (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2)).
+* from the UI runtime, injection of elemental2 elements (`@Inject HTMLDivElement`) and `@OnAttach`/`@OnDetach` (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2));
+* `@Templated` beans: data fields (private ones too), event handlers, `data-i18n-key`, stylesheets and `@IfRole`.
 
-The other UI modules (templates, navigation, data binding, REST, WebSocket) are J2CL only for now. On GWT 2 their generators are skipped, with a compiler note naming each one (a note, not a warning, so builds that fail on warnings keep compiling); a `@Templated` bean, for one, gets no template.
+The other UI modules (navigation, data binding, REST, WebSocket) are J2CL only for now. On GWT 2 their generators are skipped, with a compiler note naming each one (a note, not a warning, so builds that fail on warnings keep compiling); a `@Page` bean, for one, gets no route.
 
 * Write the application code for Java 17, the newest level GWT 2.13 reads. Build it with JDK 21 or newer, which the processor needs.
 * Inherit the core in your module descriptor:
@@ -276,7 +277,7 @@ public class App implements EntryPoint {
 
 ### UI runtime on GWT 2
 
-To inject elemental2 elements or use `@OnAttach`/`@OnDetach`:
+To inject elemental2 elements, use `@OnAttach`/`@OnDetach` or write `@Templated` beans:
 
 * depend on `io.crysknife.ui:crysknife-ui-core`, and inherit its module:
 
@@ -285,6 +286,8 @@ To inject elemental2 elements or use `@OnAttach`/`@OnDetach`:
 ```
 
 * add `io.crysknife.ui:crysknife-ui-generator` to the `annotationProcessorPaths`.
+
+Templates are written as on J2CL (see [Basic templated bean](#31-basic-templated-bean)); nothing else needs configuring.
 
 On GWT 2 the Trusted Types settings `crysknife.trustedtype.policy.name` and `crysknife.trustedtype.script.url.allowlist` are configuration properties. Set them in your module descriptor:
 
