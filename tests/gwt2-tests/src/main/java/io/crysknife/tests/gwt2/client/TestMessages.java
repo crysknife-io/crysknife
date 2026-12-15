@@ -37,4 +37,12 @@ public interface TestMessages {
 
   @TranslationKey(defaultValue = "It's {$n} {braces}")
   String apostrophe(String n);
+
+  /** Braces next to each other and next to a placeholder. */
+  @TranslationKey(defaultValue = "{{$n}} {}")
+  String braces(String n);
+
+  /** The ru translation leaves the placeholder out. */
+  @TranslationKey(defaultValue = "{$n} new messages")
+  String dropped(String n);
 }

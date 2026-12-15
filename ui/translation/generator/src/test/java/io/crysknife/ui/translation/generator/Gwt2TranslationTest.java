@@ -59,8 +59,8 @@ public class Gwt2TranslationTest {
     String impl = compile().generatedFile("test/q/MsgsImpl.java");
     assertNotNull(impl);
     assertTrue(impl, impl.contains("GWT.create(test.q.Msgs_GwtMessages.class)"));
-    assertTrue(impl, impl.contains("return messages.hi(userName);"));
-    assertTrue(impl, impl.contains("return messages.farewell();"));
+    assertTrue(impl, impl.contains("return this.messages.hi(userName);"));
+    assertTrue(impl, impl.contains("return this.messages.farewell();"));
   }
 
   @Test
@@ -82,6 +82,55 @@ public class Gwt2TranslationTest {
     ru.load(new StringReader(file));
     assertEquals("Привет {0}", ru.getProperty("hi"));
     assertEquals("Пока", ru.getProperty("bye"));
+  }
+
+  /** A translation may leave out a placeholder; GWT rejects that unless the argument is optional. */
+  @Test
+  public void parametersAreOptional() {
+    String messages = compile().generatedFile("test/q/Msgs_GwtMessages.java");
+    assertTrue(messages, messages.contains("String hi(@Optional String userName);"));
+  }
+
+  /**
+   * The implementation's field must not be hidden by a parameter of the same name. The test
+   * compiler runs -proc:only, which does not attribute method bodies, so this checks the text.
+   */
+  @Test
+  public void parameterNamedMessages() {
+    String msgs = "package test.q;\n"
+        + "import io.crysknife.ui.translation.client.annotation.*;\n"
+        + "@TranslationBundle public interface Msgs {\n"
+        + "  @TranslationKey(defaultValue = \"You have {$messages}\") String inbox(String messages);\n"
+        + "}\n";
+    TranslationTestCompiler.Result result = TranslationTestCompiler.processWithOptions(
+        Map.of("App", APP, "Msgs", msgs), Map.of(), GWT2);
+    assertTrue(result.toString(), result.success);
+    String impl = result.generatedFile("test/q/MsgsImpl.java");
+    assertTrue(impl, impl.contains("return this.messages.inbox(messages);"));
+  }
+
+  @Test
+  public void regionLocale() throws IOException {
+    TranslationTestCompiler.Result result = TranslationTestCompiler.processWithOptions(
+        Map.of("App", APP, "Msgs", MSGS), Map.of("test/q/Msgs_ru_RU.properties", "bye=Пока\n"),
+        GWT2);
+    assertTrue(result.toString(), result.success);
+    String file = result.generatedFile("test/q/Msgs_GwtMessages_ru_RU.properties");
+    assertNotNull(result.generatedPaths().toString(), file);
+    Properties ru = new Properties();
+    ru.load(new StringReader(file));
+    assertEquals("Пока", ru.getProperty("bye"));
+  }
+
+  @Test
+  public void jsonTranslations() throws IOException {
+    TranslationTestCompiler.Result result = TranslationTestCompiler.processWithOptions(
+        Map.of("App", APP, "Msgs", MSGS),
+        Map.of("test/q/Msgs_ru.json", "{\"hi\": \"Привет {$userName}\"}"), GWT2);
+    assertTrue(result.toString(), result.success);
+    Properties ru = new Properties();
+    ru.load(new StringReader(result.generatedFile("test/q/Msgs_GwtMessages_ru.properties")));
+    assertEquals("Привет {0}", ru.getProperty("hi"));
   }
 
   @Test

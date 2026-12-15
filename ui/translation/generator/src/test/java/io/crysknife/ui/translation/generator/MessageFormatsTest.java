@@ -13,6 +13,7 @@
  */
 package io.crysknife.ui.translation.generator;
 
+import java.text.MessageFormat;
 import java.util.function.ToIntFunction;
 
 import io.crysknife.exception.GenerationException;
@@ -42,9 +43,23 @@ public class MessageFormatsTest {
     assertEquals("{1} / {0} / {1}", convert("{$b} / {$a} / {$b}"));
   }
 
+  /** What GWT prints for a pattern (its MessageFormat quoting is java.text.MessageFormat's). */
+  private static String format(String pattern, Object... args) {
+    return new MessageFormat(pattern).format(args);
+  }
+
   @Test
   public void quotesAndBraces() {
-    assertEquals("It''s {0} '{'x'}'", convert("It's {$a} {x}"));
+    assertEquals("It's x {braces}", format(convert("It's {$a} {braces}"), "x"));
+  }
+
+  @Test
+  public void adjacentBraces() {
+    assertEquals("{}", format(convert("{}")));
+    assertEquals("{{x}}", format(convert("{{x}}")));
+    assertEquals("a}{b", format(convert("a}{b")));
+    assertEquals("'{}'", format(convert("'{}'")));
+    assertEquals("'' x ''", format(convert("'' {$a} ''"), "x"));
   }
 
   @Test

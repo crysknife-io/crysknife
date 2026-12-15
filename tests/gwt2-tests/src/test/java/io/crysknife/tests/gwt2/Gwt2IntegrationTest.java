@@ -143,11 +143,15 @@ class Gwt2IntegrationTest {
         Arguments.of("", "escapedHtml", "&lt;b><em>Billy</em>&lt;/b>"),
         Arguments.of("", "unescapedHtml", "<b>&amp;</b> &"),
         Arguments.of("", "apostrophe", "It's x {braces}"),
+        Arguments.of("", "braces", "{x} {}"),
+        Arguments.of("", "dropped", "3 new messages"),
         Arguments.of("ru", "greeting", "Привет Bob, у вас 5 сообщений"),
         Arguments.of("ru", "reordered", "two / one / two"),
-        Arguments.of("ru", "escapedHtml", "&lt;b><em>Billy</em>&lt;/b>"),
+        Arguments.of("ru", "escapedHtml", "&lt;i><em>Billy</em>&lt;/i>"),
         Arguments.of("ru", "unescapedHtml", "<b>&amp;</b> &"),
-        Arguments.of("ru", "apostrophe", "Это x {скобки}"));
+        Arguments.of("ru", "apostrophe", "Это x {скобки}"),
+        Arguments.of("ru", "braces", "{}x}"),
+        Arguments.of("ru", "dropped", "Новые сообщения"));
   }
 
   @ParameterizedTest(name = "[{0}] {1}")

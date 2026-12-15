@@ -138,6 +138,8 @@ public class App implements EntryPoint {
     report("escapedHtml", messages.escapedHtml("<em>Billy</em>"));
     report("unescapedHtml", messages.unescapedHtml("&amp;"));
     report("apostrophe", messages.apostrophe("x"));
+    report("braces", messages.braces("x"));
+    report("dropped", messages.dropped("3"));
     report("done", "PASS");
   }
 

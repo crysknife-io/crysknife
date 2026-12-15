@@ -67,20 +67,23 @@ final class Gwt2TranslationBackend extends TranslationBackend {
       TranslationKey annotation = method.getAnnotation(TranslationKey.class);
       String params = method.getParameters().stream().map(p -> "String " + p.getSimpleName())
           .collect(Collectors.joining(", "));
+      // a translation may leave out a placeholder, which GWT allows only for optional arguments
+      String optionalParams = method.getParameters().stream()
+          .map(p -> "@Optional String " + p.getSimpleName()).collect(Collectors.joining(", "));
       String args = method.getParameters().stream().map(p -> p.getSimpleName().toString())
           .collect(Collectors.joining(", "));
       Message message = new Message(bundle, method);
       messages.put(messageKey(bundle, method), message);
 
       impl.append("\n  public String ").append(method.getSimpleName()).append("(").append(params)
-          .append(") {\n    return messages.").append(method.getSimpleName()).append("(")
+          .append(") {\n    return this.messages.").append(method.getSimpleName()).append("(")
           .append(args).append(");\n  }\n");
 
       gwtMessages.append("\n  @Key(\"").append(javaString(message.key)).append("\")\n");
       gwtMessages.append("  @DefaultMessage(\"")
           .append(javaString(message.toMessageFormat(annotation.defaultValue()))).append("\")\n");
-      gwtMessages.append("  String ").append(method.getSimpleName()).append("(").append(params)
-          .append(");\n");
+      gwtMessages.append("  String ").append(method.getSimpleName()).append("(")
+          .append(optionalParams).append(");\n");
     }
     impl.append("}\n");
     gwtMessages.append("}\n");

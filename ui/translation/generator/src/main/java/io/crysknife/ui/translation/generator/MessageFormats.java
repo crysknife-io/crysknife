@@ -61,8 +61,12 @@ final class MessageFormats {
     return pattern.toString();
   }
 
-  /** Literal text for MessageFormat: quotes doubled, braces quoted. */
+  /**
+   * Literal text for MessageFormat: quotes doubled and, if there are braces, the whole run quoted.
+   * Quoting each brace on its own breaks adjacent ones: {@code '{''}'} reads as {@code {'}}.
+   */
   private static String quote(String text) {
-    return text.replace("'", "''").replace("{", "'{'").replace("}", "'}'");
+    String doubled = text.replace("'", "''");
+    return text.indexOf('{') < 0 && text.indexOf('}') < 0 ? doubled : "'" + doubled + "'";
   }
 }
