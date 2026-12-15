@@ -222,9 +222,14 @@ public class App implements EntryPoint {
       check(bean.input() == bean.getElement().querySelector("input"),
           "data field is not the template's input");
     });
-    scenario("templateUnreferencedDataField", () -> check(
-        lookup(PrivateFields.class).getElement().querySelector("[data-field=unused]") != null,
-        "unread data field missing from the template"));
+    scenario("templateUnreferencedDataField", () -> {
+      // Java never reads the field: the @IfRole guard can only find the element through the
+      // field's accessor, so a hidden element proves the field was wired
+      HTMLElement unused = (HTMLElement) lookup(PrivateFields.class).getElement()
+          .querySelector("[data-field=unused]");
+      check(unused != null, "unread data field missing from the template");
+      check("none".equals(unused.style.display), "unread data field was not wired");
+    });
     scenario("templateInjectedDataField", () -> {
       InjectedField bean = lookup(InjectedField.class);
       check("SPAN".equals(bean.label.tagName), "label is " + bean.label.tagName);
@@ -267,6 +272,8 @@ public class App implements EntryPoint {
     });
     scenario("templateI18nKey", () -> {
       Translated bean = lookup(Translated.class);
+      // the test compares the text per locale
+      report("templateHello", bean.hello.textContent);
       String expected = messages.templateHello();
       check(expected.equals(bean.hello.textContent),
           "text is " + bean.hello.textContent + ", expected " + expected);

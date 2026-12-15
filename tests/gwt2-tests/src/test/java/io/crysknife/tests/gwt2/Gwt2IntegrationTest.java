@@ -150,6 +150,8 @@ class Gwt2IntegrationTest {
    */
   static Stream<Arguments> messages() {
     return Stream.of(
+        // set in a template by data-i18n-key
+        Arguments.of("", "templateHello", "Hello template"),
         Arguments.of("", "greeting", "Hello Bob, you have 5 messages"),
         Arguments.of("", "reordered", "two / one / two"),
         Arguments.of("", "escapedHtml", "&lt;b><em>Billy</em>&lt;/b>"),
@@ -163,7 +165,8 @@ class Gwt2IntegrationTest {
         Arguments.of("ru", "unescapedHtml", "<b>&amp;</b> &"),
         Arguments.of("ru", "apostrophe", "Это x {скобки}"),
         Arguments.of("ru", "braces", "{}x}"),
-        Arguments.of("ru", "dropped", "Новые сообщения"));
+        Arguments.of("ru", "dropped", "Новые сообщения"),
+        Arguments.of("ru", "templateHello", "Привет шаблон"));
   }
 
   @ParameterizedTest(name = "[{0}] {1}")

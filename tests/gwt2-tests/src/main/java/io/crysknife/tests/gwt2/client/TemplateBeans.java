@@ -48,7 +48,8 @@ public class TemplateBeans {
     @DataField
     private HTMLInputElement input;
 
-    /** Never read from Java. */
+    /** Never read from Java; the role guard reads it through its accessor. */
+    @IfRole("admin")
     @DataField
     private HTMLElement unused;
 
