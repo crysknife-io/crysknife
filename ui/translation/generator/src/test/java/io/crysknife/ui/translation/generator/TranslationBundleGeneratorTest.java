@@ -12,7 +12,7 @@
  * the License.
  */
 
-package io.crysknife.ui.templates.generator;
+package io.crysknife.ui.translation.generator;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -53,7 +53,7 @@ public class TranslationBundleGeneratorTest {
   /** A placeholder named in camel case maps to the parameter of that name. */
   @Test
   public void camelCasePlaceholder() {
-    TemplateTestCompiler.Result result = TemplateTestCompiler.processWithFiles(
+    TranslationTestCompiler.Result result = TranslationTestCompiler.processWithFiles(
         Map.of("App", app("Msgs"), "Msgs", bundle("test.q", "Msgs",
             "  @TranslationKey(defaultValue = \"Hi {$userName}\") String hi(String userName);\n")),
         Map.of("test/q/Msgs_ru.properties", "hi=Привет {$userName}\n"));
@@ -68,7 +68,7 @@ public class TranslationBundleGeneratorTest {
   /** A key that is no JavaScript identifier still gives a valid message variable. */
   @Test
   public void keyWithHyphen() {
-    TemplateTestCompiler.Result result = TemplateTestCompiler.processWithFiles(
+    TranslationTestCompiler.Result result = TranslationTestCompiler.processWithFiles(
         Map.of("App", app("Msgs"), "Msgs", bundle("test.q", "Msgs",
             "  @TranslationKey(defaultValue = \"Delete\", key = \"btn-delete\") String del();\n")),
         Map.of("test/q/Msgs_ru.properties", "btn-delete=Удалить\n"));
@@ -85,7 +85,7 @@ public class TranslationBundleGeneratorTest {
   /** Two keys of one bundle that would give one message variable are reported. */
   @Test
   public void keysGivingOneVariableAreReported() {
-    TemplateTestCompiler.Result result = TemplateTestCompiler.processWithFiles(
+    TranslationTestCompiler.Result result = TranslationTestCompiler.processWithFiles(
         Map.of("App", app("Msgs"), "Msgs", bundle("test.q", "Msgs",
             "  @TranslationKey(defaultValue = \"A\", key = \"btn-delete\") String a();\n"
                 + "  @TranslationKey(defaultValue = \"B\", key = \"btn_delete\") String b();\n")),
@@ -101,7 +101,7 @@ public class TranslationBundleGeneratorTest {
     Map<String, String> files = new HashMap<>();
     files.put("test/q/Msgs_ru.properties", "hi=Привет из q\n");
     files.put("test/r/Msgs_ru.properties", "hi=Привет из r\n");
-    TemplateTestCompiler.Result result = TemplateTestCompiler.processWithFiles(
+    TranslationTestCompiler.Result result = TranslationTestCompiler.processWithFiles(
         Map.of("App", app("Msgs", "test.r.Msgs"),
             "Msgs", bundle("test.q", "Msgs",
                 "  @TranslationKey(defaultValue = \"Hi\") String hi();\n"),
@@ -123,7 +123,7 @@ public class TranslationBundleGeneratorTest {
     Map<String, String> files = new HashMap<>();
     files.put("test/q/Messages_ru.properties", "hi=Привет\n");
     files.put("test/q/MessagesAdmin_ru.properties", "hi=Привет, админ\n");
-    TemplateTestCompiler.Result result = TemplateTestCompiler.processWithFiles(
+    TranslationTestCompiler.Result result = TranslationTestCompiler.processWithFiles(
         Map.of("App", app("Messages", "MessagesAdmin"),
             "Messages", bundle("test.q", "Messages",
                 "  @TranslationKey(defaultValue = \"Hi\") String hi();\n"),
