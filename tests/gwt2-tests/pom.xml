@@ -44,6 +44,12 @@
             <version>${crysknife.version}</version>
         </dependency>
         <dependency>
+            <!-- @TranslationBundle, @TranslationKey and their GWT module; no beans -->
+            <groupId>io.crysknife.ui</groupId>
+            <artifactId>crysknife-ui-translation-api</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.gwtproject</groupId>
             <artifactId>gwt-user</artifactId>
             <version>${gwt.version}</version>
@@ -98,6 +104,12 @@
                         <path>
                             <groupId>io.crysknife</groupId>
                             <artifactId>crysknife-core</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <!-- only the translation generator: the other UI generators are J2CL-only -->
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-translation-generator</artifactId>
                             <version>${crysknife.version}</version>
                         </path>
                     </annotationProcessorPaths>

@@ -4,6 +4,10 @@
 <module rename-to="gwt2tests">
   <inherits name="com.google.gwt.core.Core"/>
   <inherits name="io.crysknife.Crysknife"/>
+  <inherits name="io.crysknife.ui.translation.CrysknifeTranslation"/>
+
+  <!-- one permutation per language: the page picks one with ?locale=ru -->
+  <extend-property name="locale" values="ru"/>
   <source path="client"/>
   <entry-point class="io.crysknife.tests.gwt2.client.App"/>
 </module>

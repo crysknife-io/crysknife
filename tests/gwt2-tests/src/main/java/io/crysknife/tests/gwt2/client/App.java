@@ -56,6 +56,9 @@ public class App implements EntryPoint {
   @Inject
   ManagedInstance<Lifecycle> lifecycles;
 
+  @Inject
+  TestMessages messages;
+
   @Override
   public void onModuleLoad() {
     new AppBootstrap(this).initialize();
@@ -129,6 +132,12 @@ public class App implements EntryPoint {
       lifecycles.destroy(first);
       check(Lifecycle.preDestroys == destroys + 1, "@PreDestroy did not run on destroy");
     });
+    // the messages themselves: the test compares them per locale
+    report("greeting", messages.greeting("Bob", "5"));
+    report("reordered", messages.reordered("one", "two"));
+    report("escapedHtml", messages.escapedHtml("<em>Billy</em>"));
+    report("unescapedHtml", messages.unescapedHtml("&amp;"));
+    report("apostrophe", messages.apostrophe("x"));
     report("done", "PASS");
   }
 

@@ -19,12 +19,15 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
+import java.util.stream.Stream;
 
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.openqa.selenium.By;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
@@ -44,6 +47,7 @@ class Gwt2IntegrationTest {
 
   private static HttpServer server;
   private static ChromeDriver driver;
+  private static String loaded;
 
   @BeforeAll
   static void start() throws IOException {
@@ -70,9 +74,23 @@ class Gwt2IntegrationTest {
         "--disable-gpu");
     driver = new ChromeDriver(options);
     driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(30));
-    driver.get("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+  }
+
+  /** Loads the page for a locale ({@code ""} for the default) unless it is already loaded. */
+  private static void open(String locale) {
+    if (locale.equals(loaded)) {
+      return;
+    }
+    driver.get("http://127.0.0.1:" + server.getAddress().getPort() + "/"
+        + (locale.isEmpty() ? "" : "?locale=" + locale));
     new WebDriverWait(driver, Duration.ofSeconds(30))
         .until(ExpectedConditions.presenceOfElementLocated(By.id("done")));
+    loaded = locale;
+  }
+
+  /** The text of the element named after a scenario or a message, markup characters raw. */
+  private static String text(String id) {
+    return driver.findElement(By.id(id)).getAttribute("textContent");
   }
 
   /** The compiled module first, then the static page. */
@@ -96,13 +114,47 @@ class Gwt2IntegrationTest {
     return "application/octet-stream";
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"scopes", "constructorInjection", "lazyFieldInjection", "fieldCycle",
+  static Stream<Arguments> scenarios() {
+    return Stream.of("", "ru").flatMap(locale -> SCENARIOS.stream()
+        .map(scenario -> Arguments.of(locale, scenario)));
+  }
+
+  private static final List<String> SCENARIOS = List.of("scopes", "constructorInjection", "lazyFieldInjection", "fieldCycle",
       "privatePostConstructAndPreDestroy", "inheritedPrivatePostConstruct", "observers",
       "producersAndDisposes", "subclassInterception", "circularDependencyGenericDefault",
-      "unreadFieldDoesNotBreakStartup", "managedInstance", "done"})
-  void scenarioPasses(String scenario) {
-    assertEquals("PASS", driver.findElement(By.id(scenario)).getText(), scenario);
+      "unreadFieldDoesNotBreakStartup", "managedInstance", "done");
+
+  /** Every permutation, default and {@code ru}, runs the DI core alike. */
+  @ParameterizedTest(name = "[{0}] {1}")
+  @MethodSource("scenarios")
+  void scenarioPasses(String locale, String scenario) {
+    open(locale);
+    assertEquals("PASS", text(scenario), scenario);
+  }
+
+  /**
+   * The same messages and expectations as the J2CL translation tests; keys without a {@code ru}
+   * translation fall back to the default message.
+   */
+  static Stream<Arguments> messages() {
+    return Stream.of(
+        Arguments.of("", "greeting", "Hello Bob, you have 5 messages"),
+        Arguments.of("", "reordered", "two / one / two"),
+        Arguments.of("", "escapedHtml", "&lt;b><em>Billy</em>&lt;/b>"),
+        Arguments.of("", "unescapedHtml", "<b>&amp;</b> &"),
+        Arguments.of("", "apostrophe", "It's x {braces}"),
+        Arguments.of("ru", "greeting", "Привет Bob, у вас 5 сообщений"),
+        Arguments.of("ru", "reordered", "two / one / two"),
+        Arguments.of("ru", "escapedHtml", "&lt;b><em>Billy</em>&lt;/b>"),
+        Arguments.of("ru", "unescapedHtml", "<b>&amp;</b> &"),
+        Arguments.of("ru", "apostrophe", "Это x {скобки}"));
+  }
+
+  @ParameterizedTest(name = "[{0}] {1}")
+  @MethodSource("messages")
+  void messageIsTranslated(String locale, String message, String expected) {
+    open(locale);
+    assertEquals(expected, text(message), message);
   }
 
   @AfterAll
