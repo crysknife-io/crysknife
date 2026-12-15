@@ -57,8 +57,10 @@ abstract class TranslationBackend {
   /**
    * Writes the translations, once, after every bundle: locale ({@code ""} for a file without a
    * suffix) to qualified message key ({@code pkg.Bundle.key}) to the message as written.
+   * {@code origins} has the same keys and gives the file name each translation came from.
    */
-  abstract void after(Map<String, Map<String, String>> translations);
+  abstract void after(Map<String, Map<String, String>> translations,
+      Map<String, Map<String, String>> origins);
 
   static String implSimpleName(TypeElement bundle) {
     return io.crysknife.util.TypeUtils.getFlatName(bundle) + "Impl";
@@ -93,10 +95,14 @@ abstract class TranslationBackend {
    * one name in different packages do not share translations.
    */
   static String messageKey(TypeElement bundle, ExecutableElement method) {
+    return bundle.getQualifiedName() + "." + simpleKey(method);
+  }
+
+  /** The key as written in translation files: {@code key}, or the method name by default. */
+  static String simpleKey(ExecutableElement method) {
     TranslationKey annotation = method.getAnnotation(TranslationKey.class);
-    String key = annotation.key().equals("<auto>") ? method.getSimpleName().toString()
+    return annotation.key().equals("<auto>") ? method.getSimpleName().toString()
         : annotation.key();
-    return bundle.getQualifiedName() + "." + key;
   }
 
   /** The {@code MSG_} variable of a message: a JavaScript identifier, whatever the key holds. */

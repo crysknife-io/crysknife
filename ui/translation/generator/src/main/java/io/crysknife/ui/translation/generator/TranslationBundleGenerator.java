@@ -75,6 +75,8 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
 
   // Global across all bundles: locale -> (key -> translatedValue)
   private final Map<String, Map<String, String>> localeMapping = new LinkedHashMap<>();
+  // Global: locale -> qualified key -> the file the translation came from
+  private final Map<String, Map<String, String>> origins = new LinkedHashMap<>();
   private boolean afterExecuted = false;
 
   public TranslationBundleGenerator(TreeLogger treeLogger, IOCContext iocContext) {
@@ -109,7 +111,7 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
       return;
     }
     afterExecuted = true;
-    backend.after(localeMapping);
+    backend.after(localeMapping, origins);
   }
 
   /**
@@ -339,6 +341,8 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
     for (String key : props.stringPropertyNames()) {
       String qualifiedKey = bundleQualifiedName + "." + key;
       translations.put(qualifiedKey, props.getProperty(key));
+      origins.computeIfAbsent(locale, l -> new LinkedHashMap<>())
+          .put(qualifiedKey, file.getFileName().toString());
     }
   }
 
@@ -351,6 +355,8 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
     for (Map.Entry<String, JsonElement> entry : json.entrySet()) {
       String qualifiedKey = bundleQualifiedName + "." + entry.getKey();
       translations.put(qualifiedKey, entry.getValue().getAsString());
+      origins.computeIfAbsent(locale, l -> new LinkedHashMap<>())
+          .put(qualifiedKey, file.getFileName().toString());
     }
   }
 

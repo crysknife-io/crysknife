@@ -160,9 +160,30 @@ public class Gwt2TranslationTest {
     TranslationTestCompiler.Result result = compile("hi=Привет {$nobody}\n");
     assertFalse(result.toString(), result.success);
     String all = result.toString();
-    assertTrue(all, all.contains("Msgs_ru"));
+    assertTrue(all, all.contains("Msgs_ru.properties"));
     assertTrue(all, all.contains("hi"));
     assertTrue(all, all.contains("{$nobody}"));
+  }
+
+  /** When .properties and .json are merged, the error names the file the message came from. */
+  @Test
+  public void unknownPlaceholderNamesJsonFile() {
+    TranslationTestCompiler.Result result = TranslationTestCompiler.processWithOptions(
+        Map.of("App", APP, "Msgs", MSGS), Map.of("test/q/Msgs_ru.properties", "bye=Пока\n",
+            "test/q/Msgs_ru.json", "{\"hi\": \"Привет {$nobody}\"}"), GWT2);
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.toString().contains("Msgs_ru.json, key hi"));
+  }
+
+  /** GWT locale names use '_': pt-BR is written as pt_BR, or GWT never selects it. */
+  @Test
+  public void hyphenatedLocale() {
+    TranslationTestCompiler.Result result = TranslationTestCompiler.processWithOptions(
+        Map.of("App", APP, "Msgs", MSGS), Map.of("test/q/Msgs_pt-BR.properties", "bye=Tchau\n"),
+        GWT2);
+    assertTrue(result.toString(), result.success);
+    assertNotNull(result.generatedPaths().toString(),
+        result.generatedFile("test/q/Msgs_GwtMessages_pt_BR.properties"));
   }
 
   @Test

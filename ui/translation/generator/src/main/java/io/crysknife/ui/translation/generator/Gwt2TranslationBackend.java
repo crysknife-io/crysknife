@@ -24,7 +24,6 @@ import javax.tools.StandardLocation;
 
 import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.context.IOCContext;
-import io.crysknife.ui.translation.client.annotation.TranslationBundle;
 import io.crysknife.ui.translation.client.annotation.TranslationKey;
 import io.crysknife.util.TypeUtils;
 
@@ -93,7 +92,8 @@ final class Gwt2TranslationBackend extends TranslationBackend {
   }
 
   @Override
-  void after(Map<String, Map<String, String>> translations) {
+  void after(Map<String, Map<String, String>> translations,
+      Map<String, Map<String, String>> origins) {
     for (Map.Entry<String, Map<String, String>> locale : translations.entrySet()) {
       // a file without a locale suffix is not used, as on J2CL: the default is defaultValue
       if (locale.getKey().isEmpty()) {
@@ -110,7 +110,7 @@ final class Gwt2TranslationBackend extends TranslationBackend {
           pattern = message.toMessageFormat(translation.getValue());
         } catch (GenerationException e) {
           throw new GenerationException("@TranslationBundle " + message.bundle.getQualifiedName()
-              + ": " + bundleName(message.bundle) + "_" + locale.getKey() + ", key "
+              + ": " + origins.get(locale.getKey()).get(translation.getKey()) + ", key "
               + message.key + ": " + e.getMessage());
         }
         files.computeIfAbsent(message.bundle, b -> new StringBuilder())
@@ -121,16 +121,15 @@ final class Gwt2TranslationBackend extends TranslationBackend {
         TypeElement bundle = file.getKey();
         writeResource(StandardLocation.CLASS_OUTPUT,
             elements.getPackageOf(bundle).getQualifiedName().toString(),
-            TypeUtils.getFlatName(bundle) + MESSAGES_SUFFIX + "_" + locale.getKey()
+            TypeUtils.getFlatName(bundle) + MESSAGES_SUFFIX + "_" + gwtLocale(locale.getKey())
                 + ".properties", file.getValue().toString());
       }
     }
   }
 
-  /** The base name of the bundle's translation files, as {@code TranslationBundleGenerator} reads them. */
-  private static String bundleName(TypeElement bundle) {
-    String name = bundle.getAnnotation(TranslationBundle.class).value();
-    return name.equals("<auto>") || name.isEmpty() ? bundle.getSimpleName().toString() : name;
+  /** GWT locale names separate the region with '_' ({@code pt_BR}); files may use '-'. */
+  private static String gwtLocale(String locale) {
+    return locale.replace('-', '_');
   }
 
   private static String packageLine(String pkg) {
@@ -226,8 +225,7 @@ final class Gwt2TranslationBackend extends TranslationBackend {
       this.bundle = bundle;
       this.method = method;
       this.annotation = method.getAnnotation(TranslationKey.class);
-      this.key = annotation.key().equals("<auto>") ? method.getSimpleName().toString()
-          : annotation.key();
+      this.key = simpleKey(method);
     }
 
     private String toMessageFormat(String text) {

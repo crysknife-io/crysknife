@@ -57,7 +57,8 @@ final class J2clTranslationBackend extends TranslationBackend {
   }
 
   @Override
-  void after(Map<String, Map<String, String>> localeMapping) {
+  void after(Map<String, Map<String, String>> localeMapping,
+      Map<String, Map<String, String>> origins) {
     processMapping(localeMapping);
     for (Map.Entry<String, Map<String, String>> entry : localeMapping.entrySet()) {
       String locale = entry.getKey();
