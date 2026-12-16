@@ -96,18 +96,24 @@ public class GetStartedPage implements IsElement<HTMLDivElement> {
 
   private void downloadFile(String dataUri, String filename) {
     DomGlobal.fetch(dataUri)
-        .then(response -> response.blob())
-        .then(blob -> {
-          String url = URL.createObjectURL(blob);
-          HTMLAnchorElement a =
-              (HTMLAnchorElement) DomGlobal.document.createElement("a");
-          a.href = url;
-          a.download = filename;
-          DomGlobal.document.body.appendChild(a);
-          a.click();
-          a.remove();
-          URL.revokeObjectURL(url);
-          return null;
+        .then(response -> {
+          // a data URI cannot fail, a starter file served next to the page can (GWT 2)
+          if (!response.ok) {
+            DomGlobal.alert("Could not download " + filename + " (HTTP " + response.status + ")");
+            return null;
+          }
+          return response.blob().then(blob -> {
+            String url = URL.createObjectURL(blob);
+            HTMLAnchorElement a =
+                (HTMLAnchorElement) DomGlobal.document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            DomGlobal.document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            return null;
+          });
         });
   }
 }
