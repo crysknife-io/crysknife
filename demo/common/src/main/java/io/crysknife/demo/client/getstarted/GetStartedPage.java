@@ -13,6 +13,7 @@
  */
 package io.crysknife.demo.client.getstarted;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
@@ -20,9 +21,11 @@ import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLAnchorElement;
 import elemental2.dom.HTMLButtonElement;
 import elemental2.dom.HTMLDivElement;
+import elemental2.dom.HTMLParagraphElement;
 import elemental2.dom.MouseEvent;
 import elemental2.dom.URL;
 import io.crysknife.client.IsElement;
+import io.crysknife.demo.client.DemoPlatform;
 import io.crysknife.ui.navigation.client.annotation.Page;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.client.annotation.EventHandler;
@@ -34,8 +37,18 @@ import io.crysknife.ui.templates.client.annotation.Templated;
 @Templated("getstartedpage.html")
 public class GetStartedPage implements IsElement<HTMLDivElement> {
 
+  private static final String GWT2_README =
+      "https://github.com/treblereel/crysknife#133-gwt-2";
+
   @Inject
   StarterLinks starterLinks;
+
+  @Inject
+  DemoPlatform platform;
+
+  @Inject
+  @DataField
+  HTMLParagraphElement platformNote;
 
   @Inject
   @DataField
@@ -48,6 +61,21 @@ public class GetStartedPage implements IsElement<HTMLDivElement> {
   @Inject
   @DataField
   HTMLButtonElement downloadMulti;
+
+  @PostConstruct
+  void init() {
+    String note = platform.gettingStartedNote();
+    if (note.isEmpty()) {
+      return;
+    }
+    HTMLAnchorElement readme = (HTMLAnchorElement) DomGlobal.document.createElement("a");
+    readme.href = GWT2_README;
+    readme.textContent = "GWT 2 section of the README";
+    platformNote.textContent = note;
+    platformNote.appendChild(readme);
+    platformNote.appendChild(DomGlobal.document.createTextNode("."));
+    platformNote.removeAttribute("hidden");
+  }
 
   @Override
   public HTMLDivElement getElement() {

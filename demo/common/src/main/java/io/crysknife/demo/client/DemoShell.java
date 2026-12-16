@@ -21,7 +21,9 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
 import elemental2.dom.DomGlobal;
+import elemental2.dom.HTMLAnchorElement;
 import elemental2.dom.HTMLDivElement;
+import elemental2.dom.HTMLElement;
 import io.crysknife.demo.client.events.Address;
 import io.crysknife.demo.client.events.User;
 import io.crysknife.ui.navigation.client.Navigation;
@@ -60,6 +62,9 @@ public class DemoShell {
 
     @Inject
     private Navigation crysNavigation;
+
+    @Inject
+    private DemoPlatform platform;
 
     @PostConstruct
     public void init() {
@@ -103,11 +108,24 @@ public class DemoShell {
                     .addBrand(mastheadBrand()
                         .addLogo(mastheadLogo("#HomePage")
                             .add(title(1, lg).text("Crysknife")))))
-                .addContent(mastheadContent()))
+                .addContent(mastheadContent()
+                    .add(platformLabel())))
             .addSidebar(sidebar)
             .addMain(main));
 
         initToast();
+    }
+
+    /** "Running on J2CL · GWT 2 version", the second part a link to the other version. */
+    private HTMLElement platformLabel() {
+        HTMLAnchorElement other = (HTMLAnchorElement) DomGlobal.document.createElement("a");
+        other.href = platform.otherHref();
+        other.textContent = platform.otherName() + " version";
+        HTMLElement label = (HTMLElement) DomGlobal.document.createElement("span");
+        label.className = "ck-platform";
+        label.textContent = "Running on " + platform.name() + " · ";
+        label.appendChild(other);
+        return label;
     }
 
     private void initToast() {

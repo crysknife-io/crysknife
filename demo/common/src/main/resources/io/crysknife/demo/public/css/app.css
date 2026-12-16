@@ -539,3 +539,19 @@ pre[class*="language-"] {
   margin: 0 0 2rem;
   font-size: 1rem;
 }
+
+/* The masthead's "Running on ..." label, linking to the other version */
+.ck-platform {
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+
+.ck-platform a {
+  font-weight: 600;
+}
+
+.ck-platform-note {
+  padding: 0.75rem 1rem;
+  border-left: 3px solid #2b9af3;
+  background: #f0f7ff;
+}
