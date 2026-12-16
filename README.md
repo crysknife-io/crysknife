@@ -279,6 +279,8 @@ public class App implements EntryPoint {
 
 `tests/gwt2-tests` is a complete example: an `OBFUSCATED` build run in Chrome. `tests/gwt2-tests-navigation` is one for navigation, `tests/gwt2-tests-rest` for REST and `tests/gwt2-tests-websocket` for WebSocket (a GWT 2 client served by a Quarkus server).
 
+The PatternFly showcase in `demo/` builds for both platforms from the same pages (`demo/common`): `demo/j2cl` with J2CL and `demo/gwt2` with GWT 2. `cd demo && mvn clean install` writes both versions to `demo/target/site/`; each one links to the other.
+
 ### UI runtime on GWT 2
 
 To inject elemental2 elements, use `@OnAttach`/`@OnDetach` or write `@Templated` beans:
