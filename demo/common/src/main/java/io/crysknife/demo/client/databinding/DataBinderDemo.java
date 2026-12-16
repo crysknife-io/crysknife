@@ -436,24 +436,25 @@ public class DataBinderDemo implements IsElement<HTMLDivElement> {
   private void updateModelState() {
     Contact model = binder.getModel();
     Address addr = model.getAddress();
+    // String.valueOf: GWT 2 leaves unset object fields undefined, and "" + undefined is "undefined"
     modelState.textContent =
-        "Name: " + model.getName()
-            + " | Email: " + model.getEmail()
+        "Name: " + String.valueOf(model.getName())
+            + " | Email: " + String.valueOf(model.getEmail())
             + " | Active: " + model.isActive()
-            + " | Nickname: " + model.getNickname()
+            + " | Nickname: " + String.valueOf(model.getNickname())
             + " | Age: " + model.getAge()
-            + " | Birthday: " + model.getBirthday()
-            + " | Salary: " + model.getSalary()
+            + " | Birthday: " + String.valueOf(model.getBirthday())
+            + " | Salary: " + String.valueOf(model.getSalary())
             + " | Initial: " + model.getInitial()
-            + " | Level: " + model.getLevel()
-            + " | Main topic: " + model.getMainTopic()
-            + " | Topics: " + model.getTopics()
+            + " | Level: " + String.valueOf(model.getLevel())
+            + " | Main topic: " + String.valueOf(model.getMainTopic())
+            + " | Topics: " + String.valueOf(model.getTopics())
             + " | Rating: " + model.getRating()
-            + " | City: " + addr.getCity()
-            + ", " + addr.getZip()
-            + " | Tags: " + model.getTags()
-            + " | Friends: " + model.getFriends()
-            + " | Notes: " + model.getNotes();
+            + " | City: " + String.valueOf(addr.getCity())
+            + ", " + String.valueOf(addr.getZip())
+            + " | Tags: " + String.valueOf(model.getTags())
+            + " | Friends: " + String.valueOf(model.getFriends())
+            + " | Notes: " + String.valueOf(model.getNotes());
   }
 
   @Override

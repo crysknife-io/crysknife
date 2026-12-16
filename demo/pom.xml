@@ -14,6 +14,7 @@
     <modules>
         <module>common</module>
         <module>j2cl</module>
+        <module>gwt2</module>
     </modules>
 
     <properties>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The showcase on GWT 2. The pages come from demo/common (added to this module's sources and
+  classpath by build-helper); public/ holds the host page and the starter projects, and the
+  shared stylesheets from common's public/css.
+-->
+<!DOCTYPE module PUBLIC "-//Google Inc.//DTD Google Web Toolkit 2.10.0//EN"
+    "http://gwtproject.org/doctype/2.10.0/gwt-module.dtd">
+<module rename-to="demo">
+  <inherits name="com.google.gwt.core.Core"/>
+  <inherits name="io.crysknife.Crysknife"/>
+  <inherits name="io.crysknife.ui.CrysknifeUI"/>
+  <inherits name="io.crysknife.ui.databinding.CrysknifeDataBinding"/>
+  <inherits name="io.crysknife.ui.rest.CrysknifeRest"/>
+  <inherits name="io.crysknife.ui.websocket.CrysknifeWebSocket"/>
+  <inherits name="org.patternfly.Components"/>
+  <inherits name="org.patternfly.Icons"/>
+
+  <source path="client"/>
+  <public path="public"/>
+
+  <entry-point class="io.crysknife.demo.client.App"/>
+</module>

@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.crysknife.demo</groupId>
+        <artifactId>demo-parent</artifactId>
+        <version>9999-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>demo-gwt2</artifactId>
+    <name>Crysknife :: Demo :: GWT 2</name>
+    <description>The showcase built by GWT 2.13: the entry point, the starters as static files and the host page</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.gwtproject</groupId>
+            <artifactId>gwt-user</artifactId>
+            <version>${gwt.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.gwtproject</groupId>
+            <artifactId>gwt-dev</artifactId>
+            <version>${gwt.version}</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <!-- GWT compiles Java sources it finds on the classpath -->
+                        <id>add-common-sources-for-gwt</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>add-resource</goal>
+                        </goals>
+                        <configuration>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/../common/src/main/java</directory>
+                                    <includes>
+                                        <include>**/*.java</include>
+                                    </includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <compilerArgs>
+                        <!-- detection would find gwt-user anyway: the option documents the choice -->
+                        <arg>-Acrysknife.platform=gwt2</arg>
+                    </compilerArgs>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>io.crysknife</groupId>
+                            <artifactId>crysknife-processor</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife</groupId>
+                            <artifactId>crysknife-core</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-generator</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <!-- the processor finds the @IOCProviders of TransitionTo and friends here -->
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-core</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-rest-generator</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <!-- the processor finds the default RestConfig here -->
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-rest-api</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-websocket-generator</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-databinding-generator</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <!-- the processor finds the DataBinder and ComponentList providers here -->
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-databinding-api</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>net.ltgt.gwt.maven</groupId>
+                <artifactId>gwt-maven-plugin</artifactId>
+                <version>${gwt.maven.plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>gwt-compile</id>
+                        <phase>process-classes</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <moduleName>io.crysknife.demo.Demo</moduleName>
+                    <moduleShortName>demo</moduleShortName>
+                    <style>OBFUSCATED</style>
+                    <sourceLevel>17</sourceLevel>
+                    <failOnError>true</failOnError>
+                    <!-- next to the J2CL version, so the two link to each other -->
+                    <webappDirectory>${project.basedir}/../target/site/gwt2</webappDirectory>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
