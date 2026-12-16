@@ -52,6 +52,11 @@
       <artifactId>crysknife-ui-rest-api</artifactId>
     </dependency>
     <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.treblereel.gwt.jakarta.rest</groupId>
       <artifactId>api</artifactId>
     </dependency>

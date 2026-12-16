@@ -16,6 +16,7 @@ package io.crysknife.ui.rest.generator;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -58,6 +59,12 @@ import org.treblereel.gwt.rest.client.RestConfig;
 public class RestCallerGenerator extends IOCGenerator<BeanDefinition> {
 
     private final Set<String> generatedCallers = new HashSet<>();
+
+    /**
+     * The model types of every caller. Their JSON mappers are written once, in {@link #after()}:
+     * two interfaces that share a type would otherwise write its mapper twice.
+     */
+    private final Set<TypeElement> modelTypes = new LinkedHashSet<>();
 
     public RestCallerGenerator(TreeLogger treeLogger, IOCContext iocContext) {
         super(treeLogger, iocContext);
@@ -125,14 +132,26 @@ public class RestCallerGenerator extends IOCGenerator<BeanDefinition> {
                         iocContext.getGenerationContext().getProcessingEnvironment().getMessager());
         generator.generate(definition);
 
-        generateJsonMappers(definition);
+        collectModelTypes(definition);
 
         logger.log(TreeLogger.INFO, "Generated REST caller for " + qualifiedName);
     }
 
-    private void generateJsonMappers(RestInterfaceDefinition definition) {
-        Set<TypeElement> modelTypes = new HashSet<>();
+    @Override
+    public void after() {
+        if (modelTypes.isEmpty()) {
+            return;
+        }
+        GenerationContext jsonContext = new GenerationContext(
+                iocContext.getGenerationContext().getRoundEnvironment(),
+                iocContext.getGenerationContext().getProcessingEnvironment());
 
+        BeanProcessor beanProcessor = new BeanProcessor(jsonContext, new PrintWriterTreeLogger(), modelTypes);
+        beanProcessor.process();
+        modelTypes.clear();
+    }
+
+    private void collectModelTypes(RestInterfaceDefinition definition) {
         for (RestMethodDefinition method : definition.getMethods()) {
             collectModelType(method.getEffectiveReturnType(), modelTypes);
             for (RestParamDefinition param : method.getParams()) {
@@ -141,17 +160,6 @@ public class RestCallerGenerator extends IOCGenerator<BeanDefinition> {
                 }
             }
         }
-
-        if (modelTypes.isEmpty()) {
-            return;
-        }
-
-        GenerationContext jsonContext = new GenerationContext(
-                iocContext.getGenerationContext().getRoundEnvironment(),
-                iocContext.getGenerationContext().getProcessingEnvironment());
-
-        BeanProcessor beanProcessor = new BeanProcessor(jsonContext, new PrintWriterTreeLogger(), modelTypes);
-        beanProcessor.process();
     }
 
     private void collectModelType(TypeMirror type, Set<TypeElement> types) {
