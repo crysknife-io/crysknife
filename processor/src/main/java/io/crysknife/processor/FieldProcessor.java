@@ -14,6 +14,7 @@
 
 package io.crysknife.processor;
 
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -45,7 +46,9 @@ public class FieldProcessor extends InjectionPointProcessor {
                         MoreTypes.asTypeElement(bean.getType()))
                 .stream().filter(field -> field.getKind().isField())
                 .filter(elm -> elm.getAnnotation(Inject.class) != null)
-                .map(elm -> MoreElements.asVariable(elm)).collect(Collectors.toSet());
+                .map(elm -> MoreElements.asVariable(elm))
+                // in declaration order: the generated code injects and decorates them in this order
+                .collect(Collectors.toCollection(LinkedHashSet::new));
 
         process(bean, fields);
     }

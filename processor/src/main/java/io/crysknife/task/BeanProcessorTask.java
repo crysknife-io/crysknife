@@ -16,6 +16,7 @@ package io.crysknife.task;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -153,7 +154,7 @@ public class BeanProcessorTask implements Task {
                     .map(em -> (IOCGenerator<VariableDefinition>) em)
                     .collect(Collectors.toSet());
 
-            elements.forEach(field -> {
+            inDeclarationOrder(elements).forEach(field -> {
               TypeMirror erased = iocContext.getGenerationContext().getTypes()
                   .erasure(field.getEnclosingElement().asType());
               BeanDefinition bean = iocContext.getBeans().get(erased);
@@ -173,6 +174,19 @@ public class BeanProcessorTask implements Task {
             });
           });
         });
+  }
+
+  /**
+   * The fields by declaring type, then in the order they are declared, so that the generated code
+   * decorates them in that order on every build.
+   */
+  private static List<VariableElement> inDeclarationOrder(Set<VariableElement> fields) {
+    return fields.stream()
+        .sorted(Comparator
+            .comparing((VariableElement field) -> field.getEnclosingElement().toString())
+            .thenComparingInt(
+                field -> field.getEnclosingElement().getEnclosedElements().indexOf(field)))
+        .collect(Collectors.toList());
   }
 
   private void processTypeDecorators() {

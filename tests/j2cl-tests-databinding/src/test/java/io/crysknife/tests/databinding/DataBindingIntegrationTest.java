@@ -19,6 +19,7 @@ import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -262,6 +263,26 @@ public class DataBindingIntegrationTest {
     el("resume-from-ui-btn").click();
     assertEquals("Offline", state(NAME));
     assertEquals("Offline", value("name-input-2"));
+  }
+
+  /**
+   * Resuming from the UI copies the elements into the model in the order their fields are
+   * declared, whatever order the user filled them in.
+   */
+  @Test
+  void testResumeFromUiFollowsFieldOrder() {
+    el("pause-btn").click();
+    ((JavascriptExecutor) driver).executeScript(
+        "var i = document.getElementById('birthday-input'); i.value = '2026-03-07';");
+    el("city-input").sendKeys("Kyiv");
+    el("age-input").sendKeys("7");
+    el("name-input").sendKeys("Offline");
+
+    el("resume-from-ui-btn").click();
+    List<String> typed = List.of("name", "age", "address.city", "birthday");
+    List<String> fired = Arrays.stream(el("events").getText().split(","))
+        .filter(typed::contains).collect(Collectors.toList());
+    assertEquals(typed, fired, el("events").getText());
   }
 
   // ==================== ComponentList ====================
