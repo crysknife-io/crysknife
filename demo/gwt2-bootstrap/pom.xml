@@ -15,6 +15,10 @@
 
     <dependencies>
         <dependency>
+            <groupId>io.crysknife.demo</groupId>
+            <artifactId>demo-common</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.gwtproject</groupId>
             <artifactId>gwt-user</artifactId>
             <version>${gwt.version}</version>
@@ -31,30 +35,6 @@
     <build>
         <plugins>
             <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>build-helper-maven-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <!-- GWT compiles Java sources it finds on the classpath -->
-                        <id>add-common-sources-for-gwt</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>add-resource</goal>
-                        </goals>
-                        <configuration>
-                            <resources>
-                                <resource>
-                                    <directory>${project.basedir}/../common/src/main/java</directory>
-                                    <includes>
-                                        <include>**/*.java</include>
-                                    </includes>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
@@ -63,6 +43,12 @@
                         <arg>-Acrysknife.platform=gwt2</arg>
                     </compilerArgs>
                     <annotationProcessorPaths>
+                        <path>
+                            <!-- the processor finds the beans of the pages here -->
+                            <groupId>io.crysknife.demo</groupId>
+                            <artifactId>demo-common</artifactId>
+                            <version>${project.version}</version>
+                        </path>
                         <path>
                             <groupId>io.crysknife</groupId>
                             <artifactId>crysknife-processor</artifactId>

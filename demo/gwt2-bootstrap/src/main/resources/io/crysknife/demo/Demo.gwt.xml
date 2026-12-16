@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  The showcase on GWT 2. The pages come from demo/common (added to this module's sources and
-  classpath by build-helper); public/ holds the host page and the starter projects, and the
+  The showcase on GWT 2. The pages come from the demo-common jar, which carries their
+  sources; public/ holds the host page and the starter projects, and the
   shared stylesheets from common's public/css.
 -->
 <!DOCTYPE module PUBLIC "-//Google Inc.//DTD Google Web Toolkit 2.10.0//EN"

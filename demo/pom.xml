@@ -9,12 +9,12 @@
     <packaging>pom</packaging>
 
     <name>Crysknife :: Demo</name>
-    <description>The PatternFly showcase: shared pages in common, built by the j2cl and gwt2 launchers</description>
+    <description>The PatternFly showcase: the pages in common, built by j2cl-bootstrap and gwt2-bootstrap</description>
 
     <modules>
         <module>common</module>
-        <module>j2cl</module>
-        <module>gwt2</module>
+        <module>j2cl-bootstrap</module>
+        <module>gwt2-bootstrap</module>
     </modules>
 
     <properties>
@@ -34,11 +34,15 @@
         <patternfly.version>0.17.0</patternfly.version>
         <gwt.version>2.13.1</gwt.version>
         <gwt.maven.plugin.version>1.3.0</gwt.maven.plugin.version>
-        <build.helper.plugin.version>3.6.1</build.helper.plugin.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>io.crysknife.demo</groupId>
+                <artifactId>demo-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
             <dependency>
                 <groupId>io.crysknife</groupId>
                 <artifactId>bom</artifactId>
@@ -63,7 +67,7 @@
         </dependencies>
     </dependencyManagement>
 
-    <!-- shared by common and both launchers -->
+    <!-- shared by common and both bootstraps -->
     <dependencies>
         <dependency>
             <groupId>io.crysknife</groupId>
@@ -123,48 +127,6 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>${maven.compiler.version}</version>
-                </plugin>
-                <plugin>
-                    <groupId>org.codehaus.mojo</groupId>
-                    <artifactId>build-helper-maven-plugin</artifactId>
-                    <version>${build.helper.plugin.version}</version>
-                    <!-- a launcher compiles the shared sources itself, with its own crysknife processor -->
-                    <executions>
-                        <execution>
-                            <id>add-common-sources</id>
-                            <phase>generate-sources</phase>
-                            <goals>
-                                <goal>add-source</goal>
-                            </goals>
-                            <configuration>
-                                <sources>
-                                    <source>${project.basedir}/../common/src/main/java</source>
-                                </sources>
-                            </configuration>
-                        </execution>
-                        <execution>
-                            <id>add-common-resources</id>
-                            <phase>generate-resources</phase>
-                            <goals>
-                                <goal>add-resource</goal>
-                            </goals>
-                            <configuration>
-                                <resources>
-                                    <resource>
-                                        <directory>${project.basedir}/../common/src/main/resources</directory>
-                                    </resource>
-                                    <resource>
-                                        <!-- templates and stylesheets live next to their beans -->
-                                        <directory>${project.basedir}/../common/src/main/java</directory>
-                                        <includes>
-                                            <include>**/*.html</include>
-                                            <include>**/*.css</include>
-                                        </includes>
-                                    </resource>
-                                </resources>
-                            </configuration>
-                        </execution>
-                    </executions>
                 </plugin>
             </plugins>
         </pluginManagement>

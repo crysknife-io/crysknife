@@ -11,16 +11,18 @@
 
     <artifactId>demo-common</artifactId>
     <name>Crysknife :: Demo :: Common</name>
-    <description>The pages, templates and styles of the showcase. The launchers compile these sources
-        themselves; this module only checks that they compile without a launcher.</description>
+    <description>The pages, templates and styles of the showcase. The jar carries the sources too:
+        J2CL and GWT 2 compile them, and the crysknife processor of each bootstrap wires the beans.</description>
 
     <build>
         <resources>
             <resource>
                 <directory>src/main/java</directory>
+                <!-- the templates and stylesheets next to their beans, and the sources for J2CL and GWT 2 -->
                 <includes>
                     <include>**/*.html</include>
                     <include>**/*.css</include>
+                    <include>**/*.java</include>
                 </includes>
             </resource>
             <resource>
@@ -32,7 +34,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
-                    <!-- the crysknife processor runs in the launchers, once per platform -->
+                    <!-- the crysknife processor runs in the bootstraps, once per platform -->
                     <proc>none</proc>
                 </configuration>
             </plugin>
