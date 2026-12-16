@@ -73,7 +73,7 @@ public class HiddenPrivateMethodCheckTask implements Task {
     }
 
     List<String> errors = new ArrayList<>();
-    // the scan of the context has the public methods only; this one reads just these classes
+    // reads just the beans and their superclasses
     try (ScanResult scan = new ClassGraph().enableMethodInfo().enableAnnotationInfo()
         .ignoreMethodVisibility().acceptClasses(types.keySet().toArray(new String[0])).scan()) {
       for (Map.Entry<String, TypeElement> entry : types.entrySet()) {

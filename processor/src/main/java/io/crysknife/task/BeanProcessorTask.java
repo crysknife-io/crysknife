@@ -226,7 +226,12 @@ public class BeanProcessorTask implements Task {
                       .map(elm -> MoreElements.asExecutable(elm)).collect(Collectors.toSet());
 
               elements.forEach(e -> {
-                BeanDefinition bean = iocContext.getBean(e.getEnclosingElement().asType());
+                BeanDefinition bean = iocContext.getBeans()
+                    .get(types.erasure(e.getEnclosingElement().asType()));
+                // the class path scan also finds the methods of classes that are no beans
+                if (bean == null) {
+                  return;
+                }
                 methodDefinitionFactory.getOrCreate(bean, e).getDecorators()
                     .addAll(iocGeneratorMetaCollectionEntry.getValue().stream()
                         .map(em -> (IOCGenerator<MethodDefinition>) em)

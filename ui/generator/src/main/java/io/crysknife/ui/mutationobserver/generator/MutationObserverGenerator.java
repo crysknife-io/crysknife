@@ -99,8 +99,10 @@ public class MutationObserverGenerator extends IOCGenerator<MethodDefinition> {
         TypeMirror mutationRecord = iocContext.getGenerationContext().getElements()
                 .getTypeElement(MutationRecord.class.getCanonicalName()).asType();
 
-        if (!mutationObserver.getExecutableElement().getParameters().get(0).asType()
-                .equals(mutationRecord)) {
+        // compare as types: a method of a class read from a jar has its own TypeMirror instances
+        if (!iocContext.getGenerationContext().getTypes().isSameType(
+                mutationObserver.getExecutableElement().getParameters().get(0).asType(),
+                mutationRecord)) {
             throw new GenerationException(
                     "Method [" + mutationObserver.getExecutableElement().getSimpleName() + "] in "
                             + mutationObserver.getExecutableElement().getEnclosingElement()
