@@ -68,6 +68,10 @@ public class MethodParamDecoratorTask implements Task {
               TypeMirror erased = iocContext.getGenerationContext().getTypes()
                   .erasure(e.getEnclosingElement().asType());
               BeanDefinition bean = iocContext.getBeans().get(erased);
+              // the class path scan also finds the methods of classes that are no beans
+              if (bean == null) {
+                return;
+              }
               methodDefinitionFactory.getOrCreate(bean, e).getDecorators()
                   .addAll(iocGeneratorMetaCollectionEntry.getValue().stream()
                       .map(em -> (IOCGenerator<MethodDefinition>) em).collect(Collectors.toSet()));

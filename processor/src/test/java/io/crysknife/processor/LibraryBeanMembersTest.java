@@ -39,6 +39,12 @@ public class LibraryBeanMembersTest {
       + "  protected void onProtected(@Observes Long event) {}\n"
       + "}\n";
 
+  private static final String HELPER = "package test.lib;\n"
+      + "import jakarta.enterprise.event.Observes;\n"
+      + "public class Helper {\n"
+      + "  private void onEvent(@Observes String event) {}\n"
+      + "}\n";
+
   @Test
   public void nonPublicObserversOfLibraryBeanAreSubscribed() throws IOException {
     Result result = ProcessorTestCompiler.compileAllWithLibrary(Map.of("App", APP),
@@ -47,5 +53,18 @@ public class LibraryBeanMembersTest {
     assertTrue(factory, factory.contains("subscribe(java.lang.String.class"));
     assertTrue(factory, factory.contains("subscribe(java.lang.Integer.class"));
     assertTrue(factory, factory.contains("subscribe(java.lang.Long.class"));
+  }
+
+  /** A class of a jar that is no bean is left alone, even if it has a private observer. */
+  @Test
+  public void annotatedMethodsOfLibraryClassThatIsNoBeanAreSkipped() throws IOException {
+    Result result = ProcessorTestCompiler.compileAllWithLibrary(Map.of("App", APP),
+        Map.of("test/lib/Listener", LISTENER, "test/lib/Helper", HELPER));
+    assertTrue(result.failure, result.failure.isEmpty());
+    // the generated J2CL code does not resolve on this classpath (javaemul): only the source counts
+    assertTrue(result.errors.toString(),
+        result.errors.stream().allMatch(e -> e.contains("javaemul.internal")));
+    assertTrue(result.generated("test/lib/Listener_Factory.java"),
+        !result.generated("test/lib/Listener_Factory.java").contains("Helper"));
   }
 }
