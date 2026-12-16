@@ -14,8 +14,6 @@
 
 package io.crysknife.demo.client;
 
-import jakarta.annotation.PostConstruct;
-import jakarta.ejb.Startup;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -49,11 +47,10 @@ import static org.patternfly.component.title.Title.title;
 import static org.patternfly.style.Size.lg;
 
 /**
- * The page around the showcase: masthead, sidebar navigation and the toast. {@code @Startup}
- * creates it when the container starts (a {@code @Singleton} alone is created on first use), so
- * each launcher's {@code App} only bootstraps the container.
+ * The page around the showcase: masthead, sidebar navigation and the toast. Each launcher's
+ * {@code App} calls {@link #show()} from its {@code @PostConstruct}, the point where the old
+ * single-platform {@code App} built the page.
  */
-@Startup
 @Singleton
 public class DemoShell {
 
@@ -66,8 +63,7 @@ public class DemoShell {
     @Inject
     private DemoPlatform platform;
 
-    @PostConstruct
-    public void init() {
+    public void show() {
         PageMain main = pageMain("main-content");
         crysNavigation.setNavigationContainer(main.element());
 

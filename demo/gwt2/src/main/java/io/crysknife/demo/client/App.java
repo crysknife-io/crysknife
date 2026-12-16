@@ -14,6 +14,9 @@
 
 package io.crysknife.demo.client;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.inject.Inject;
+
 import com.google.gwt.core.client.EntryPoint;
 import io.crysknife.annotation.Application;
 
@@ -21,8 +24,16 @@ import io.crysknife.annotation.Application;
 @Application(packages = {"io.crysknife"})
 public class App implements EntryPoint {
 
+    @Inject
+    DemoShell shell;
+
     @Override
     public void onModuleLoad() {
         new AppBootstrap(this).initialize();
+    }
+
+    @PostConstruct
+    void init() {
+        shell.show();
     }
 }

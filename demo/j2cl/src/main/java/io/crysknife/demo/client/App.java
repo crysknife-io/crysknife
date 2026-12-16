@@ -14,6 +14,9 @@
 
 package io.crysknife.demo.client;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.inject.Inject;
+
 import io.crysknife.annotation.Application;
 import org.treblereel.j2cl.processors.annotations.GWT3EntryPoint;
 
@@ -21,8 +24,16 @@ import org.treblereel.j2cl.processors.annotations.GWT3EntryPoint;
 @Application(packages = {"io.crysknife"})
 public class App {
 
+    @Inject
+    DemoShell shell;
+
     @GWT3EntryPoint
     public void onModuleLoad() {
         new AppBootstrap(this).initialize();
+    }
+
+    @PostConstruct
+    void init() {
+        shell.show();
     }
 }
