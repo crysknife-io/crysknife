@@ -64,4 +64,17 @@ public class MutationObserverGeneratorTest {
     assertTrue(result.toString(), result.failure.contains("subtype of HTMLElement")
         || result.hasError("subtype of HTMLElement"));
   }
+
+  /** Protected @OnAttach/@OnDetach methods of a bean from a jar dependency are wired too. */
+  @Test
+  public void observersOfLibraryBeanAreWired() {
+    String watcher = watcher("elemental2.dom.HTMLElement")
+        .replace("@OnAttach(\"element\") public", "@OnAttach(\"element\") protected")
+        .replace("@OnDetach(\"element\") public", "@OnDetach(\"element\") protected");
+    TemplateTestCompiler.Result result = TemplateTestCompiler.compileWithLibrary(
+        Map.of("App", APP), Map.of("Watcher", watcher));
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.toString(), result.generatedSources().contains("addOnAttachListener"));
+    assertTrue(result.toString(), result.generatedSources().contains("addOnDetachListener"));
+  }
 }

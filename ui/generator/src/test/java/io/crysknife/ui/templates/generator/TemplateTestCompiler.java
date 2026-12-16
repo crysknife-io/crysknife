@@ -14,9 +14,12 @@
 
 package io.crysknife.ui.templates.generator;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -65,22 +68,32 @@ final class TemplateTestCompiler {
     return run(sources, true, files);
   }
 
+  /**
+   * Runs the processor and compiles everything, with the library sources compiled beforehand
+   * (without processors) to classes on the class path and the processor path, as a jar dependency
+   * of the application is.
+   */
+  static Result compileWithLibrary(Map<String, String> sources, Map<String, String> library) {
+    return run(sources, false, Map.of(), library);
+  }
+
   private static Result run(Map<String, String> sources, boolean procOnly) {
     return run(sources, procOnly, Map.of());
   }
 
   private static Result run(Map<String, String> sources, boolean procOnly,
       Map<String, String> files) {
+    return run(sources, procOnly, files, Map.of());
+  }
+
+  private static Result run(Map<String, String> sources, boolean procOnly,
+      Map<String, String> files, Map<String, String> library) {
     try {
       JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
       DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
       Path out = Files.createTempDirectory("crysknife-template-test");
 
-      List<JavaFileObject> units = sources.entrySet().stream()
-          // a key is a class of package test.q, or a path such as test/r/Msgs for another package
-          .map(e -> new Source((e.getKey().contains("/") ? "" : "test/q/") + e.getKey() + ".java",
-              e.getValue()))
-          .collect(Collectors.toList());
+      List<JavaFileObject> units = units(sources);
       // an empty source path keeps javac from compiling the .java files shipped in J2CL jars
       Path noSources = Files.createTempDirectory("crysknife-template-test-src");
       if (!files.isEmpty()) {
@@ -93,9 +106,21 @@ final class TemplateTestCompiler {
           write(noSources.resolve(file.getKey()), file.getValue());
         }
       }
+      String classpath = System.getProperty("java.class.path");
+      Path classes = null;
+      if (!library.isEmpty()) {
+        classes = Files.createTempDirectory("crysknife-template-test-lib");
+        List<String> libraryOptions = Arrays.asList("-proc:none", "-d", classes.toString(),
+            "-sourcepath", noSources.toString(), "-classpath", classpath);
+        if (!compiler.getTask(null, null, diagnostics, libraryOptions, null, units(library))
+            .call()) {
+          throw new IllegalStateException("library does not compile: "
+              + diagnostics.getDiagnostics());
+        }
+        classpath += File.pathSeparator + classes;
+      }
       List<String> options = new ArrayList<>(Arrays.asList("-s", out.toString(), "-d",
-          out.toString(), "-sourcepath", noSources.toString(), "-classpath",
-          System.getProperty("java.class.path")));
+          out.toString(), "-sourcepath", noSources.toString(), "-classpath", classpath));
       if (procOnly) {
         options.add("-proc:only");
       }
@@ -107,12 +132,21 @@ final class TemplateTestCompiler {
 
       boolean success;
       String failure = "";
-      try {
+      Thread thread = Thread.currentThread();
+      ClassLoader previous = thread.getContextClassLoader();
+      // the class path scan reads the processor's class loaders: the library is on the processor
+      // path
+      try (URLClassLoader processorPath =
+          new URLClassLoader(classes == null ? new URL[0] : new URL[] {classes.toUri().toURL()},
+              previous)) {
+        thread.setContextClassLoader(processorPath);
         success = task.call();
       } catch (RuntimeException e) {
         success = false;
         Throwable cause = e.getCause() != null ? e.getCause() : e;
         failure = cause.getClass().getName() + ": " + cause.getMessage();
+      } finally {
+        thread.setContextClassLoader(previous);
       }
       String dump = System.getProperty("templates.dump");
       if (dump != null) {
@@ -124,6 +158,14 @@ final class TemplateTestCompiler {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private static List<JavaFileObject> units(Map<String, String> sources) {
+    return sources.entrySet().stream()
+        // a key is a class of package test.q, or a path such as test/r/Msgs for another package
+        .map(e -> new Source((e.getKey().contains("/") ? "" : "test/q/") + e.getKey() + ".java",
+            e.getValue()))
+        .collect(Collectors.toList());
   }
 
   private static void write(Path path, String content) throws IOException {
