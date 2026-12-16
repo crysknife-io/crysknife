@@ -13,9 +13,12 @@
  */
 package io.crysknife.ui.databinding.generator;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -23,6 +26,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
@@ -44,49 +48,99 @@ final class DataBindingTestCompiler {
   private DataBindingTestCompiler() {}
 
   static Result process(Map<String, String> sources) {
+    return process(sources, Map.of());
+  }
+
+  /**
+   * Runs the processors over the sources, with the library sources compiled beforehand (without
+   * processors) to classes on the class path and the processor path, as a jar dependency of the
+   * application is.
+   */
+  static Result process(Map<String, String> sources, Map<String, String> library) {
     try {
       JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
       DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
       Path out = Files.createTempDirectory("crysknife-databinding-test");
       // an empty source path keeps javac from compiling the .java files shipped in J2CL jars
       Path noSources = Files.createTempDirectory("crysknife-databinding-test-src");
-      List<JavaFileObject> units = sources.entrySet().stream()
-          .map(e -> new Source("test/q/" + e.getKey() + ".java", e.getValue()))
-          .collect(Collectors.toList());
+      String classpath = System.getProperty("java.class.path");
+      Path classes = null;
+      if (!library.isEmpty()) {
+        classes = Files.createTempDirectory("crysknife-databinding-test-lib");
+        List<String> libraryOptions = Arrays.asList("-proc:none", "-d", classes.toString(),
+            "-sourcepath", noSources.toString(), "-classpath", classpath);
+        if (!compiler.getTask(null, null, diagnostics, libraryOptions, null, units(library))
+            .call()) {
+          throw new IllegalStateException("library does not compile: "
+              + diagnostics.getDiagnostics());
+        }
+        classpath += File.pathSeparator + classes;
+      }
       List<String> options = new ArrayList<>(Arrays.asList("-proc:only", "-s", out.toString(),
-          "-d", out.toString(), "-sourcepath", noSources.toString(), "-classpath",
-          System.getProperty("java.class.path")));
+          "-d", out.toString(), "-sourcepath", noSources.toString(), "-classpath", classpath));
       JavaCompiler.CompilationTask task =
-          compiler.getTask(null, null, diagnostics, options, null, units);
+          compiler.getTask(null, null, diagnostics, options, null, units(sources));
       task.setProcessors(List.of(new ApplicationProcessor(), new AfterBurnFactoryProcessor(),
           new BeanManagerGeneratorProcessor()));
       boolean success;
       String failure = "";
-      try {
+      Thread thread = Thread.currentThread();
+      ClassLoader previous = thread.getContextClassLoader();
+      // the class path scan reads the processor's class loaders: the library is on the processor
+      // path
+      try (URLClassLoader processorPath =
+          new URLClassLoader(classes == null ? new URL[0] : new URL[] {classes.toUri().toURL()},
+              previous)) {
+        thread.setContextClassLoader(processorPath);
         success = task.call();
       } catch (RuntimeException e) {
         success = false;
         Throwable cause = e.getCause() != null ? e.getCause() : e;
         failure = cause.getClass().getName() + ": " + cause.getMessage();
+      } finally {
+        thread.setContextClassLoader(previous);
       }
       List<String> errors = diagnostics.getDiagnostics().stream()
           .filter(d -> d.getKind() == Diagnostic.Kind.ERROR).map(d -> d.getMessage(null))
           .collect(Collectors.toList());
-      return new Result(success, errors, failure);
+      return new Result(success, errors, failure, out);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private static List<JavaFileObject> units(Map<String, String> sources) {
+    return sources.entrySet().stream()
+        .map(e -> new Source("test/q/" + e.getKey() + ".java", e.getValue()))
+        .collect(Collectors.toList());
   }
 
   static final class Result {
     final boolean success;
     final List<String> errors;
     final String failure;
+    private final Path out;
 
-    private Result(boolean success, List<String> errors, String failure) {
+    private Result(boolean success, List<String> errors, String failure, Path out) {
       this.success = success;
       this.errors = errors;
       this.failure = failure;
+      this.out = out;
+    }
+
+    /** All generated Java sources concatenated, for asserting on emitted code. */
+    String generatedSources() {
+      try (Stream<Path> files = Files.walk(out)) {
+        return files.filter(p -> p.toString().endsWith(".java")).map(p -> {
+          try {
+            return Files.readString(p);
+          } catch (IOException e) {
+            throw new UncheckedIOException(e);
+          }
+        }).collect(Collectors.joining("\n"));
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
     }
 
     boolean hasError(String fragment) {

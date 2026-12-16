@@ -156,4 +156,15 @@ public class BoundDecoratorTest {
             + "  @Inject @Bound HTMLInputElement name;\n"));
     assertTrue(result.toString(), result.success);
   }
+
+  /** A package-private @Bound field of a bean from a jar dependency is bound too. */
+  @Test
+  public void testBoundFieldOfLibraryBeanIsBound() {
+    DataBindingTestCompiler.Result result = DataBindingTestCompiler.process(Map.of("App", APP),
+        Map.of("Model", model(""), "Form", form(
+            "  @Inject DataBinder<Model> binder;\n"
+                + "  @Inject @Bound HTMLInputElement name;\n")));
+    assertTrue(result.toString(), result.success);
+    assertTrue(result.toString(), result.generatedSources().contains("bind(instance.name, \"name\")"));
+  }
 }

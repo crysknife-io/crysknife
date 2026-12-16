@@ -64,12 +64,10 @@ public class GenerationContext {
     if (applicationAnnotation.packages().length > 0) {
       List<String> packages = new ArrayList<>(Arrays.asList(applicationAnnotation.packages()));
       packages.addAll(Arrays.asList(enabled));
-      scanResult = new ClassGraph().acceptPackages(packages.toArray(new String[packages.size()]))
-          .rejectPackages(disabled).enableMethodInfo().enableFieldInfo().enableClassInfo()
-          .enableAnnotationInfo().scan();
+      scanResult = scan().acceptPackages(packages.toArray(new String[packages.size()]))
+          .rejectPackages(disabled).scan();
     } else {
-      scanResult = new ClassGraph().enableMethodInfo().enableFieldInfo().enableClassInfo()
-          .enableAnnotationInfo().rejectPackages(disabled).scan();
+      scanResult = scan().rejectPackages(disabled).scan();
     }
 
     logger.log(TreeLogger.Type.DEBUG,
@@ -92,6 +90,16 @@ public class GenerationContext {
 
   public ExecutionEnv getExecutionEnv() {
     return executionEnv;
+  }
+
+  /**
+   * The class path scan. Annotated members of any visibility count: a bean from a jar dependency
+   * has private observers, package-private bound fields and protected lifecycle methods, which the
+   * compiler's model of the round does not list.
+   */
+  private static ClassGraph scan() {
+    return new ClassGraph().enableClassInfo().enableMethodInfo().enableFieldInfo()
+        .ignoreMethodVisibility().ignoreFieldVisibility().enableAnnotationInfo();
   }
 
   public Elements getElements() {
