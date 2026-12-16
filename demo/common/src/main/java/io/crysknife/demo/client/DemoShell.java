@@ -15,18 +15,18 @@
 package io.crysknife.demo.client;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.ejb.Startup;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 
 import elemental2.dom.DomGlobal;
 import elemental2.dom.HTMLDivElement;
-import io.crysknife.annotation.Application;
 import io.crysknife.demo.client.events.Address;
 import io.crysknife.demo.client.events.User;
 import io.crysknife.ui.navigation.client.Navigation;
 import org.patternfly.component.page.PageMain;
 import org.patternfly.component.page.PageSidebar;
-import org.treblereel.j2cl.processors.annotations.GWT3EntryPoint;
 
 import static org.jboss.elemento.Elements.body;
 import static org.patternfly.component.navigation.ExpandableNavigationGroup.expandableNavigationGroup;
@@ -46,19 +46,20 @@ import static org.patternfly.component.page.PageSidebarBody.pageSidebarBody;
 import static org.patternfly.component.title.Title.title;
 import static org.patternfly.style.Size.lg;
 
-@Application(packages = {"io.crysknife"})
-public class App {
+/**
+ * The page around the showcase: masthead, sidebar navigation and the toast. {@code @Startup}
+ * creates it when the container starts (a {@code @Singleton} alone is created on first use), so
+ * each launcher's {@code App} only bootstraps the container.
+ */
+@Startup
+@Singleton
+public class DemoShell {
 
     @Inject
     private HTMLDivElement toast;
 
     @Inject
     private Navigation crysNavigation;
-
-    @GWT3EntryPoint
-    public void onModuleLoad() {
-        new AppBootstrap(this).initialize();
-    }
 
     @PostConstruct
     public void init() {

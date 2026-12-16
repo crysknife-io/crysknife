@@ -34,7 +34,8 @@ import io.crysknife.ui.templates.client.annotation.Templated;
 @Templated("getstartedpage.html")
 public class GetStartedPage implements IsElement<HTMLDivElement> {
 
-  private final StarterBundleImpl bundle = StarterBundleImpl.INSTANCE;
+  @Inject
+  StarterLinks starterLinks;
 
   @Inject
   @DataField
@@ -55,13 +56,13 @@ public class GetStartedPage implements IsElement<HTMLDivElement> {
 
   @EventHandler("downloadSingle")
   public void onDownloadSingle(@ForEvent("click") final MouseEvent e) {
-    downloadFile(bundle.singleModuleStarter().asString(),
+    downloadFile(starterLinks.singleModule(),
         "crysknife-single-module-starter.zip");
   }
 
   @EventHandler("downloadMulti")
   public void onDownloadMulti(@ForEvent("click") final MouseEvent e) {
-    downloadFile(bundle.multiModuleStarter().asString(),
+    downloadFile(starterLinks.multiModule(),
         "crysknife-multi-module-starter.zip");
   }
 
