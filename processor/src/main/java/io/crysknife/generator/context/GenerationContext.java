@@ -23,12 +23,13 @@ import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
-import javax.tools.Diagnostic;
 
 import io.crysknife.annotation.Application;
 import io.crysknife.generator.context.oracle.ResourceOracle;
 import io.crysknife.generator.context.oracle.ResourceOracleImpl;
 import io.crysknife.logger.TreeLogger;
+import io.crysknife.platform.Platform;
+import io.crysknife.platform.PlatformSelector;
 import io.github.classgraph.ClassGraph;
 import io.github.classgraph.ScanResult;
 
@@ -43,11 +44,12 @@ public class GenerationContext {
   private final ProcessingEnvironment processingEnvironment;
   private final ScanResult scanResult;
   private final ResourceOracle resourceOracle;
-  private ExecutionEnv executionEnv = ExecutionEnv.J2CL;
+  private final Platform platform;
 
   private final String[] disabled = {"io.crysknife.generator", "io.crysknife.validation",
       "io.crysknife.util", "io.crysknife.task", "io.crysknife.processor", "io.crysknife.logger",
-      "io.crysknife.definition", "io.crysknife.com.google", "io.crysknife.client.utils"};
+      "io.crysknife.definition", "io.crysknife.com.google", "io.crysknife.client.utils",
+      "io.crysknife.platform"};
 
   private final String[] enabled = {"io.crysknife"};
 
@@ -77,19 +79,19 @@ public class GenerationContext {
     logger.log(TreeLogger.Type.DEBUG,
         String.format("found interfaces: %s", scanResult.getAllInterfaces().size()));
 
-    // the mode follows the classpath of the application being compiled, not the classpath the
-    // processor was loaded from: the two differ once annotationProcessorPaths is used
-    if (processingEnvironment.getElementUtils()
-        .getTypeElement("org.aspectj.lang.ProceedingJoinPoint") != null) {
-      executionEnv = ExecutionEnv.JRE;
-      processingEnvironment.getMessager().printMessage(Diagnostic.Kind.WARNING,
-          "JRE generation mode.");
-    }
-    logger.log(TreeLogger.INFO, "Current generation mode: " + executionEnv);
+    platform = PlatformSelector.select(processingEnvironment);
+    logger.log(TreeLogger.INFO, "Current generation mode: " + platform.env());
   }
 
+  /** The target platform; ask it for the platform's backends instead of checking which it is. */
+  public Platform getPlatform() {
+    return platform;
+  }
+
+  /** @deprecated ask {@link #getPlatform()} for a backend instead of checking the platform. */
+  @Deprecated
   public ExecutionEnv getExecutionEnv() {
-    return executionEnv;
+    return platform.env();
   }
 
   /**

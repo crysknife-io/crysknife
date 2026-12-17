@@ -18,6 +18,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import javax.lang.model.element.TypeElement;
 
@@ -72,6 +73,14 @@ public class InitAndRegisterGeneratorsTask implements Task {
                 TypeElement typeElement =
                         context.getGenerationContext().getElements().getTypeElement(generator);
                 generatorValidator.validate(typeElement);
+                Optional<String> unsupported = context.getGenerationContext().getPlatform()
+                        .unsupportedGenerator(generatorType);
+                if (unsupported.isPresent()) {
+                    context.getGenerationContext().getProcessingEnvironment().getMessager()
+                            .printMessage(context.getGenerationContext().getPlatform()
+                                    .modeMessageKind(), unsupported.get());
+                    continue;
+                }
                 Constructor<?> c = generatorType.getConstructor(TreeLogger.class, IOCContext.class);
                 ((IOCGenerator<?>) c.newInstance(
                         logger.branch(TreeLogger.INFO, "register generator: " + generator),

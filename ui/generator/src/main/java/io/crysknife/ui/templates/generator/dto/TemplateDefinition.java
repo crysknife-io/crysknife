@@ -27,7 +27,6 @@ public class TemplateDefinition {
   private final List<String> i18n = new ArrayList<>();
   private final String bean;
   private String html;
-  private String rootElementPropertyName;
   private boolean initRootElement;
   private String css;
   private String rootTag = "div";
@@ -67,14 +66,6 @@ public class TemplateDefinition {
 
   public void setInitRootElement(boolean initRootElement) {
     this.initRootElement = initRootElement;
-  }
-
-  public String getRootElementPropertyName() {
-    return rootElementPropertyName;
-  }
-
-  public void setRootElementPropertyName(String rootElementPropertyName) {
-    this.rootElementPropertyName = rootElementPropertyName;
   }
 
   public String getCss() {

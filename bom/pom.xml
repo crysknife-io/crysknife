@@ -89,6 +89,16 @@
                 <artifactId>crysknife-ui-generator</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <dependency>
+                <groupId>io.crysknife.ui</groupId>
+                <artifactId>crysknife-ui-translation-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.crysknife.ui</groupId>
+                <artifactId>crysknife-ui-translation-generator</artifactId>
+                <version>${project.version}</version>
+            </dependency>
 
             <dependency>
                 <groupId>io.crysknife.ui</groupId>

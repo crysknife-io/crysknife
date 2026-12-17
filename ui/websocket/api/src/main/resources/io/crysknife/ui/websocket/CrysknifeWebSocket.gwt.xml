@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  WebSocket client endpoints for GWT 2 (@ClientEndpoint, WebSocketConnector<T>). Put
+  crysknife-ui-websocket-generator on the annotation processor path.
+-->
+<!DOCTYPE module PUBLIC "-//Google Inc.//DTD Google Web Toolkit 2.10.0//EN"
+    "http://gwtproject.org/doctype/2.10.0/gwt-module.dtd">
+<module>
+  <inherits name="io.crysknife.Crysknife"/>
+  <inherits name="org.treblereel.gwt.websocket.Common"/>
+  <inherits name="elemental2.dom.Dom"/>
+
+  <source path="client"/>
+</module>

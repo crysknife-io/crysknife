@@ -43,8 +43,9 @@ import io.crysknife.generator.context.GenerationContext;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.PrintWriterTreeLogger;
 import io.crysknife.logger.TreeLogger;
+import io.crysknife.platform.Platform;
+import io.crysknife.platform.PlatformSelector;
 import io.crysknife.task.AfterBurnFactoryStepTask;
-import io.crysknife.task.BeanInfoGenerator;
 import io.crysknife.task.BeanProcessorTask;
 import io.crysknife.task.CheckCyclesTask;
 import io.crysknife.task.DecoratorProcessorTask;
@@ -66,6 +67,11 @@ public class ApplicationProcessor extends AbstractProcessor {
     @Override
     public SourceVersion getSupportedSourceVersion() {
         return SourceVersion.latestSupported();
+    }
+
+    @Override
+    public Set<String> getSupportedOptions() {
+        return Set.of(PlatformSelector.OPTION);
     }
 
     @Override
@@ -127,7 +133,7 @@ public class ApplicationProcessor extends AbstractProcessor {
         taskGroup.addTask(new DecoratorProcessorTask(iocContext, logger));
         taskGroup.addTask(new MethodParamDecoratorTask(iocContext, logger));
         taskGroup.addTask(new FactoryGeneratorTask(iocContext, logger));
-        taskGroup.addTask(new BeanInfoGenerator(iocContext, logger));
+        context.getPlatform().extraTasks(iocContext, logger).forEach(taskGroup::addTask);
         taskGroup.addTask(new AfterBurnFactoryStepTask(iocContext, logger));
         taskGroup.execute();
 
@@ -196,8 +202,21 @@ public class ApplicationProcessor extends AbstractProcessor {
         }
         generatorTypes.stream().distinct().sorted(GeneratorOrder.TYPE_COMPARATOR)
                 .filter(type -> buildIn.stream().noneMatch(generator -> generator.getClass() == type))
+                .filter(type -> supportsPlatform(type, iocContext))
                 .map(type -> createGenerator(type, iocContext, logger)).forEach(buildIn::add);
         buildIn.stream().sorted(GeneratorOrder.COMPARATOR).forEach(IOCGenerator::register);
+    }
+
+    /**
+     * Reports a generator whose {@code @Generator(platforms)} leaves this platform out, as the
+     * platform reports its mode: a note where builds must stay free of warnings.
+     */
+    private boolean supportsPlatform(Class<?> type, IOCContext iocContext) {
+        Platform platform = iocContext.getGenerationContext().getPlatform();
+        Optional<String> unsupported = platform.unsupportedGenerator(type);
+        unsupported.ifPresent(message -> processingEnv.getMessager()
+                .printMessage(platform.modeMessageKind(), message));
+        return unsupported.isEmpty();
     }
 
     private IOCGenerator<?> createGenerator(Class<?> type, IOCContext iocContext, TreeLogger logger) {

@@ -48,7 +48,12 @@ final class DataBindingTestCompiler {
   private DataBindingTestCompiler() {}
 
   static Result process(Map<String, String> sources) {
-    return process(sources, Map.of());
+    return process(sources, Map.of(), List.of());
+  }
+
+  /** Runs the processors generating for the given platform ({@code -Acrysknife.platform}). */
+  static Result processForPlatform(Map<String, String> sources, String platform) {
+    return process(sources, Map.of(), List.of("-Acrysknife.platform=" + platform));
   }
 
   /**
@@ -57,6 +62,11 @@ final class DataBindingTestCompiler {
    * application is.
    */
   static Result process(Map<String, String> sources, Map<String, String> library) {
+    return process(sources, library, List.of());
+  }
+
+  private static Result process(Map<String, String> sources, Map<String, String> library,
+      List<String> extraOptions) {
     try {
       JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
       DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
@@ -78,6 +88,7 @@ final class DataBindingTestCompiler {
       }
       List<String> options = new ArrayList<>(Arrays.asList("-proc:only", "-s", out.toString(),
           "-d", out.toString(), "-sourcepath", noSources.toString(), "-classpath", classpath));
+      options.addAll(extraOptions);
       JavaCompiler.CompilationTask task =
           compiler.getTask(null, null, diagnostics, options, null, units(sources));
       task.setProcessors(List.of(new ApplicationProcessor(), new AfterBurnFactoryProcessor(),
@@ -103,7 +114,10 @@ final class DataBindingTestCompiler {
       List<String> errors = diagnostics.getDiagnostics().stream()
           .filter(d -> d.getKind() == Diagnostic.Kind.ERROR).map(d -> d.getMessage(null))
           .collect(Collectors.toList());
-      return new Result(success, errors, failure, out);
+      List<String> notes = diagnostics.getDiagnostics().stream()
+          .filter(d -> d.getKind() == Diagnostic.Kind.NOTE).map(d -> d.getMessage(null))
+          .collect(Collectors.toList());
+      return new Result(success, errors, notes, failure, out);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
@@ -118,14 +132,21 @@ final class DataBindingTestCompiler {
   static final class Result {
     final boolean success;
     final List<String> errors;
+    final List<String> notes;
     final String failure;
     private final Path out;
 
-    private Result(boolean success, List<String> errors, String failure, Path out) {
+    private Result(boolean success, List<String> errors, List<String> notes, String failure,
+        Path out) {
       this.success = success;
       this.errors = errors;
+      this.notes = notes;
       this.failure = failure;
       this.out = out;
+    }
+
+    boolean hasNote(String fragment) {
+      return notes.stream().anyMatch(n -> n.contains(fragment));
     }
 
     /** All generated Java sources concatenated, for asserting on emitted code. */

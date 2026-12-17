@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE module PUBLIC "-//Google Inc.//DTD Google Web Toolkit 2.10.0//EN"
+    "http://gwtproject.org/doctype/2.10.0/gwt-module.dtd">
+<module rename-to="gwt2rest">
+  <inherits name="com.google.gwt.core.Core"/>
+  <inherits name="io.crysknife.Crysknife"/>
+  <inherits name="io.crysknife.ui.CrysknifeUI"/>
+  <!-- the models and @Path interfaces; it inherits io.crysknife.ui.rest.CrysknifeRest -->
+  <inherits name="io.crysknife.tests.rest.shared.RestShared"/>
+
+  <source path="client"/>
+  <entry-point class="io.crysknife.tests.gwt2.rest.client.App"/>
+</module>

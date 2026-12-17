@@ -30,7 +30,7 @@ import io.crysknife.logger.TreeLogger;
 public class BeanManagerGeneratorStepTask implements Task {
 
   private final FreemarkerTemplateGenerator freemarkerTemplateGenerator =
-      new FreemarkerTemplateGenerator("beanmanagergeneratorsteptask.ftlh");
+      new FreemarkerTemplateGenerator("common/beanmanagergeneratorsteptask.ftlh");
 
   private final IOCContext iocContext;
 

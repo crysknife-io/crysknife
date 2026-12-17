@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.crysknife.tests</groupId>
+        <artifactId>gwt2-tests-rest-parent</artifactId>
+        <version>9999-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>gwt2-tests-rest-client</artifactId>
+    <name>Crysknife :: Tests :: GWT2 :: REST :: Client</name>
+
+    <properties>
+        <!-- GWT 2.13 reads Java 17 at most -->
+        <maven.compiler.release>17</maven.compiler.release>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.crysknife</groupId>
+            <artifactId>crysknife-core</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
+            <!-- the UI runtime and its GWT module, io.crysknife.ui.CrysknifeUI -->
+            <groupId>io.crysknife.ui</groupId>
+            <artifactId>crysknife-ui-core</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
+            <!-- Caller<T>, the default RestConfig and the GWT module io.crysknife.ui.rest.CrysknifeRest -->
+            <groupId>io.crysknife.ui</groupId>
+            <artifactId>crysknife-ui-rest-api</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
+            <!-- the models and @Path interfaces, with their sources and RestShared.gwt.xml -->
+            <groupId>io.crysknife.tests</groupId>
+            <artifactId>j2cl-tests-rest-shared</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.gwtproject</groupId>
+            <artifactId>gwt-user</artifactId>
+            <version>${gwt.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.gwtproject</groupId>
+            <artifactId>gwt-dev</artifactId>
+            <version>${gwt.version}</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${maven.compiler.plugin.version}</version>
+                <configuration>
+                    <release>${maven.compiler.release}</release>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>io.crysknife</groupId>
+                            <artifactId>crysknife-processor</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife</groupId>
+                            <artifactId>crysknife-core</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-generator</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <!-- the processor finds the @IOCProviders of TransitionTo, TransitionToRole and
+                                 TransitionAnchorFactory by scanning the processor path -->
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-core</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-rest-generator</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <!-- the processor finds the default RestConfig (DefaultRestConfig) by scanning
+                                 the processor path -->
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-rest-api</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+                <executions>
+                    <execution>
+                        <!-- main sources only: the tests have no @Application, no processor reads it -->
+                        <id>default-compile</id>
+                        <configuration>
+                            <compilerArgs>
+                                <!-- detection would find gwt-user anyway: the option documents the choice -->
+                                <arg>-Acrysknife.platform=gwt2</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <!-- compiled to JS before the tests run, which load it in Chrome -->
+                <groupId>net.ltgt.gwt.maven</groupId>
+                <artifactId>gwt-maven-plugin</artifactId>
+                <version>${gwt.maven.plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>gwt-compile</id>
+                        <phase>process-classes</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <moduleName>io.crysknife.tests.gwt2.rest.Gwt2Rest</moduleName>
+                    <moduleShortName>gwt2rest</moduleShortName>
+                    <style>OBFUSCATED</style>
+                    <sourceLevel>17</sourceLevel>
+                    <failOnError>true</failOnError>
+                    <!-- the server module serves this directory and src/main/webapp -->
+                    <webappDirectory>${project.build.directory}/gwt-out</webappDirectory>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

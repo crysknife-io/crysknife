@@ -14,37 +14,19 @@
 
 package io.crysknife.generator;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import jakarta.ejb.Startup;
-
-import com.github.javaparser.ast.expr.Expression;
 import io.crysknife.annotation.Application;
 import io.crysknife.definition.BeanDefinition;
-import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.api.ClassMetaInfo;
 import io.crysknife.generator.api.Generator;
 import io.crysknife.generator.api.WiringElementType;
-import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
-import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
 import io.crysknife.logger.TreeLogger;
-
-import static io.crysknife.util.TypeUtils.isDependent;
 
 /**
  * @author Dmitrii Tikhomirov Created by treblereel 4/5/19
  */
 @Generator(priority = 100000)
 public class BootstrapperGenerator extends ManagedBeanGenerator {
-
-  private final FreemarkerTemplateGenerator freemarkerTemplateGenerator =
-      new FreemarkerTemplateGenerator("bootstrap.ftlh");
 
   public BootstrapperGenerator(TreeLogger treeLogger, IOCContext iocContext) {
     super(treeLogger, iocContext);
@@ -57,59 +39,9 @@ public class BootstrapperGenerator extends ManagedBeanGenerator {
 
   @Override
   public void generate(ClassMetaInfo classMetaInfo, BeanDefinition beanDefinition) {
-    Map<String, Object> root = new HashMap<>();
-    List<Dep> fields = new ArrayList<>();
-
-    root.put("jre", iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.JRE));
-    root.put("package", beanDefinition.getPackageName());
-    root.put("bean", beanDefinition.getSimpleClassName());
-    root.put("imports", classMetaInfo.getImports());
-    root.put("deps", fields);
-
-
-    deps(beanDefinition, fields);
-    fieldDecorators(beanDefinition, classMetaInfo);
-    initInterceptors(beanDefinition, root);
-    methodDecorators(beanDefinition, classMetaInfo);
-    postConstruct(beanDefinition, root);
-    runOnStartup(root);
-
-
-    root.put("fields", classMetaInfo.getBodyStatements());
-    root.put("preDestroy", classMetaInfo.getOnDestroy());
-    root.put("doInitInstance", classMetaInfo.getDoInitInstance());
-
-    String source = freemarkerTemplateGenerator.toSource(root);
-    String BOOTSTRAP_EXTENSION = "Bootstrap";
-    String fileName = beanDefinition.getPackageName() + "." + beanDefinition.getSimpleClassName()
-        + BOOTSTRAP_EXTENSION;
-    writeJavaFile(fileName, source);
+    String source = iocContext.getGenerationContext().getPlatform().bootstrapWriter(iocContext)
+        .write(this, classMetaInfo, beanDefinition);
+    writeJavaFile(beanDefinition.getPackageName() + "." + beanDefinition.getSimpleClassName()
+        + "Bootstrap", source);
   }
-
-  private void initInterceptors(BeanDefinition beanDefinition, Map<String, Object> root) {
-    if (iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.J2CL)) {
-      if (iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.J2CL)) {
-        List<String> fieldInterceptors = new ArrayList<>();
-        root.put("fieldInterceptors", fieldInterceptors);
-        beanDefinition.getFields().forEach(fieldPoint -> {
-          Expression expr = generationUtils.getFieldAccessorExpression(fieldPoint, "field");
-          fieldInterceptors.add(expr.toString());
-        });
-      }
-    }
-  }
-
-  private void runOnStartup(Map<String, Object> root) {
-    Set<String> onStartup = iocContext.getTypeElementsByAnnotation(Startup.class.getCanonicalName())
-        .stream().map(type -> {
-          if (isDependent(iocContext.getBean(type.asType()))) {
-            throw new GenerationException(
-                "Bean, annotated with @Startup, must be @Singleton or @ApplicationScoped : "
-                    + type);
-          }
-          return type.asType().toString();
-        }).collect(Collectors.toSet());
-    root.put("onStartup", onStartup);
-  }
-
 }

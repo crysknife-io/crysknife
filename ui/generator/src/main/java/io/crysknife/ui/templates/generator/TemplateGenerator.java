@@ -30,7 +30,6 @@ import com.google.common.base.Supplier;
 import elemental2.dom.DomGlobal;
 import elemental2.dom.EventListener;
 import io.crysknife.client.IsElement;
-import io.crysknife.client.Reflect;
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.exception.GenerationException;
 import io.crysknife.exception.UnableToCompleteException;
@@ -39,6 +38,7 @@ import io.crysknife.generator.api.Generator;
 import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.api.WiringElementType;
 import io.crysknife.generator.context.IOCContext;
+import io.crysknife.generator.helpers.FieldAccessGenerator;
 import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
 import io.crysknife.logger.TreeLogger;
 import io.crysknife.ui.templates.client.EventHandlerHolder;
@@ -54,14 +54,12 @@ import org.jboss.gwt.elemento.processor.TypeSimplifier;
 import org.jboss.gwt.elemento.processor.context.DataElementInfo;
 import org.jboss.gwt.elemento.processor.context.EventHandlerInfo;
 import org.jboss.gwt.elemento.processor.context.TemplateContext;
-import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
 
-@Generator
+@Generator(platforms = {"j2cl", "jre", "gwt2"})
 public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
 
     private final TypeElement isElement;
-    private final J2CLUtils j2CLUtils;
     private final TemplateValidator templateValidator;
     private final TemplateParser templateParser;
     private final DataFieldGenerator dataFieldGenerator;
@@ -75,14 +73,13 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
 
     public TemplateGenerator(TreeLogger treeLogger, IOCContext iocContext) {
         super(treeLogger, iocContext);
-        this.j2CLUtils = new J2CLUtils(iocContext.getGenerationContext().getProcessingEnvironment());
         TemplatedGeneratorUtils templatedGeneratorUtils = new TemplatedGeneratorUtils(iocContext);
 
         this.templateValidator = new TemplateValidator(iocContext);
         TemplateMessages messages = new TemplateMessages(iocContext, treeLogger);
         this.messages = messages;
         this.templateParser = new TemplateParser(iocContext, messages);
-        this.dataFieldGenerator = new DataFieldGenerator(iocContext, j2CLUtils,
+        this.dataFieldGenerator = new DataFieldGenerator(iocContext, new FieldAccessGenerator(iocContext),
                 templatedGeneratorUtils, messages);
         this.dataFieldProcessor = new DataFieldProcessor(iocContext, treeLogger);
         this.stylesheetProcessor = new StylesheetProcessor(iocContext, templatedGeneratorUtils, messages);
@@ -127,9 +124,6 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
 
             if (executableElement.isPresent()) {
                 templateDefinition.setInitRootElement(true);
-                String mangledName =
-                        j2CLUtils.getMethodMangledName(executableElement.get());
-                templateDefinition.setRootElementPropertyName(mangledName);
             }
         }
     }
@@ -213,7 +207,6 @@ public class TemplateGenerator extends IOCGenerator<BeanDefinition> {
     private void addImports(ClassMetaInfo builder) {
         builder.addImport(DomGlobal.class);
         builder.addImport(Js.class);
-        builder.addImport(Reflect.class);
         builder.addImport(TemplateUtil.class);
         builder.addImport(EventListener.class);
         builder.addImport(EventHandlerHolder.class);

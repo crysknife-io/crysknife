@@ -48,6 +48,27 @@ final class ProcessorTestCompiler {
     return compile(sources, List.of(new ApplicationProcessor()));
   }
 
+  /** Runs {@link ApplicationProcessor} with extra javac options, e.g. {@code -Akey=value}. */
+  static Result compileWithOptions(Map<String, String> sources, List<String> javacOptions)
+      throws IOException {
+    return compile(sources, List.of(new ApplicationProcessor()),
+        System.getProperty("java.class.path"), null, javacOptions);
+  }
+
+  /** Runs only the given processor, e.g. one that hands the compiler's model to a test. */
+  static Result compileWithProcessor(Map<String, String> sources,
+      javax.annotation.processing.Processor processor) throws IOException {
+    return compile(sources, List.of(processor));
+  }
+
+  /** Runs every crysknife processor with extra javac options, e.g. {@code -Akey=value}. */
+  static Result compileAllWithOptions(Map<String, String> sources, List<String> javacOptions)
+      throws IOException {
+    return compile(sources, List.of(new ApplicationProcessor(),
+        new io.crysknife.AfterBurnFactoryProcessor(), new io.crysknife.BeanManagerGeneratorProcessor()),
+        System.getProperty("java.class.path"), null, javacOptions);
+  }
+
   /** Runs every crysknife processor, the bean manager's included. */
   static Result compileAll(Map<String, String> sources) throws IOException {
     return compile(sources, List.of(new ApplicationProcessor(),
@@ -71,7 +92,8 @@ final class ProcessorTestCompiler {
       throw new IllegalStateException("The headers do not compile: " + headers.keySet());
     }
     return compile(sources, List.of(new ApplicationProcessor()),
-        dir + java.io.File.pathSeparator + System.getProperty("java.class.path"), null);
+        dir + java.io.File.pathSeparator + System.getProperty("java.class.path"), null,
+        List.of());
   }
 
   /**
@@ -91,12 +113,13 @@ final class ProcessorTestCompiler {
     }
     return compile(sources, List.of(new ApplicationProcessor(),
         new io.crysknife.AfterBurnFactoryProcessor(), new io.crysknife.BeanManagerGeneratorProcessor()),
-        System.getProperty("java.class.path") + java.io.File.pathSeparator + classes, classes);
+        System.getProperty("java.class.path") + java.io.File.pathSeparator + classes, classes,
+        List.of());
   }
 
   private static Result compile(Map<String, String> sources,
       List<? extends javax.annotation.processing.Processor> processors) throws IOException {
-    return compile(sources, processors, System.getProperty("java.class.path"), null);
+    return compile(sources, processors, System.getProperty("java.class.path"), null, List.of());
   }
 
   private static List<JavaFileObject> units(Map<String, String> sources) {
@@ -109,14 +132,14 @@ final class ProcessorTestCompiler {
   /** {@code library}, if not null, is also on the processor path, where the class path scan looks. */
   private static Result compile(Map<String, String> sources,
       List<? extends javax.annotation.processing.Processor> processors, String classpath,
-      Path library)
-      throws IOException {
+      Path library, List<String> javacOptions) throws IOException {
     JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
     DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
     Path out = Files.createTempDirectory("crysknife-processor-test");
 
     List<String> options = new ArrayList<>(Arrays.asList("-proc:only", "-s", out.toString(), "-d",
         out.toString(), "-classpath", classpath));
+    options.addAll(javacOptions);
 
     JavaCompiler.CompilationTask task =
         compiler.getTask(null, null, diagnostics, options, null, units(sources));
@@ -151,21 +174,26 @@ final class ProcessorTestCompiler {
         .filter(d -> d.getKind() == Diagnostic.Kind.WARNING
             || d.getKind() == Diagnostic.Kind.MANDATORY_WARNING)
         .map(d -> d.getMessage(null)).collect(Collectors.toList());
-    return new Result(success, errors, warnings, failure, out);
+    List<String> notes = diagnostics.getDiagnostics().stream()
+        .filter(d -> d.getKind() == Diagnostic.Kind.NOTE).map(d -> d.getMessage(null))
+        .collect(Collectors.toList());
+    return new Result(success, errors, warnings, notes, failure, out);
   }
 
   static final class Result {
     final boolean success;
     final List<String> errors;
     final List<String> warnings;
+    final List<String> notes;
     final String failure;
     private final Path out;
 
-    private Result(boolean success, List<String> errors, List<String> warnings, String failure,
-        Path out) {
+    private Result(boolean success, List<String> errors, List<String> warnings,
+        List<String> notes, String failure, Path out) {
       this.success = success;
       this.errors = errors;
       this.warnings = warnings;
+      this.notes = notes;
       this.failure = failure;
       this.out = out;
     }
@@ -177,6 +205,15 @@ final class ProcessorTestCompiler {
 
     boolean hasWarning(String fragment) {
       return warnings.stream().anyMatch(w -> w.contains(fragment));
+    }
+
+    /** The source output directory. */
+    Path outDir() {
+      return out;
+    }
+
+    boolean hasNote(String fragment) {
+      return notes.stream().anyMatch(n -> n.contains(fragment));
     }
 
     boolean hasError(String fragment) {

@@ -55,19 +55,19 @@ import io.crysknife.util.TypeUtils;
 public class ObservesGenerator extends IOCGenerator<MethodDefinition> {
 
     private final FreemarkerTemplateGenerator freemarkerTemplateSubscribeGenerator =
-            new FreemarkerTemplateGenerator("observes/subscribe.ftlh");
+            new FreemarkerTemplateGenerator("common/observes/subscribe.ftlh");
 
     private final FreemarkerTemplateGenerator freemarkerTemplateConstructorSubscribeGenerator =
-            new FreemarkerTemplateGenerator("observes/constructorSubscribe.ftlh");
+            new FreemarkerTemplateGenerator("common/observes/constructorSubscribe.ftlh");
 
     private final FreemarkerTemplateGenerator freemarkerTemplateConsumereGenerator =
-            new FreemarkerTemplateGenerator("observes/consumer.ftlh");
+            new FreemarkerTemplateGenerator("common/observes/consumer.ftlh");
 
     private final FreemarkerTemplateGenerator freemarkerTemplateDependentObserverGenerator =
-            new FreemarkerTemplateGenerator("observes/dependentObserver.ftlh");
+            new FreemarkerTemplateGenerator("common/observes/dependentObserver.ftlh");
 
     private final FreemarkerTemplateGenerator freemarkerTemplateOnDestroyGenerator =
-            new FreemarkerTemplateGenerator("observes/onDestroy.ftlh");
+            new FreemarkerTemplateGenerator("common/observes/onDestroy.ftlh");
 
     private final MethodCallGenerator methodCallGenerator = new MethodCallGenerator(iocContext);
 

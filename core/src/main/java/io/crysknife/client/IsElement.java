@@ -18,12 +18,21 @@ package io.crysknife.client;
  * @author Dmitrii Tikhomirov Created by treblereel 8/4/21
  */
 import elemental2.dom.HTMLElement;
+import jsinterop.base.Js;
 
 /** Interface for custom components returning a single element. */
 public interface IsElement<E extends HTMLElement> {
 
-  /** @return the element of the custom component */
+  /**
+   * @return the element of the custom component: unless the component implements this method, the
+   *         root element the crysknife-ui template engine stored in its {@code __root_element__}
+   *         property
+   */
   default E getElement() {
-    throw new Error("Method must be implemented manually or by crysknife-ui template engine");
+    Object root = Js.asPropertyMap(this).get("__root_element__");
+    if (!Js.isTruthy(root)) {
+      throw new Error("Method must be implemented manually or by crysknife-ui template engine");
+    }
+    return Js.uncheckedCast(root);
   }
 }

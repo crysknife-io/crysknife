@@ -11,6 +11,10 @@
   <packaging>jar</packaging>
 
   <name>Crysknife :: Core</name>
+  <properties>
+    <!-- GWT 2.13 reads Java 17 at most: GWT2 applications compile these sources and classes -->
+    <maven.compiler.release>17</maven.compiler.release>
+  </properties>
   <description>Runtime library with BeanManager, factories, and event system</description>
   <url>https://github.com/treblereel</url>
 
@@ -43,6 +47,16 @@
     <dependency>
       <groupId>com.google.elemental2</groupId>
       <artifactId>elemental2-dom</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-core</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 

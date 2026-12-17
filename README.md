@@ -206,6 +206,8 @@ in case you want to have html templating engine and set of useful tools, add the
 
 tip: to speedup the build, you can reduce the scope of package scanning by specifying the packages attribute of the @Application annotation.
 
+tip: Crysknife generates code for J2CL, for GWT 2 when `gwt-user` is on the classpath (see [GWT 2](#133-gwt-2)), or for the JVM when AspectJ is on the classpath (used by the JRE tests). To choose explicitly, pass the processor option `-Acrysknife.platform=j2cl` (or `gwt2`, or `jre`) in the `compilerArgs` of `maven-compiler-plugin`.
+
 ```java
 package io.crysknife.demo.client;
 
@@ -236,6 +238,137 @@ public class App {
 ```
 
 How to compile and run your application and how to run development mode, please read in the J2CL Maven Plugin documentation.
+
+## 1.3.3. GWT 2
+
+Crysknife also generates code for GWT 2 (tested with 2.13.1):
+
+* the DI core: beans, scopes, injection, producers and disposers, events, lifecycle callbacks, interceptors and `@CircularDependency`;
+* translations (`@TranslationBundle`, see below);
+* from the UI runtime, injection of elemental2 elements (`@Inject HTMLDivElement`) and `@OnAttach`/`@OnDetach` (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2));
+* `@Templated` beans: data fields (private ones too), event handlers, `data-i18n-key`, stylesheets and `@IfRole`;
+* data binding: `DataBinder`, `@Bindable`, `@Bound`, converters, `ListComponent` and `ComponentList` (see [Data binding on GWT 2](#data-binding-on-gwt-2));
+* navigation: `@Page`, `Navigation`, `TransitionTo`, `@PageState`, lifecycle methods, filters and security redirects (see [UI runtime on GWT 2](#ui-runtime-on-gwt-2));
+* REST callers: `Caller<T>` over `@Path` interfaces with JSON-B models (see [REST on GWT 2](#rest-on-gwt-2));
+* WebSocket client endpoints: `@ClientEndpoint` and `WebSocketConnector<T>` (see [WebSocket on GWT 2](#websocket-on-gwt-2)).
+
+A generator that does not support GWT 2 is skipped, with a compiler note naming it (a note, not a warning, so builds that fail on warnings keep compiling).
+
+* Write the application code for Java 17, the newest level GWT 2.13 reads. Build it with JDK 21 or newer, which the processor needs.
+* Inherit the core in your module descriptor:
+
+```xml
+<inherits name="io.crysknife.Crysknife"/>
+```
+
+* Add `crysknife-processor` to the `annotationProcessorPaths` of `maven-compiler-plugin`. The processor picks GWT 2 when `gwt-user` is on the classpath; to say so explicitly, pass `-Acrysknife.platform=gwt2` in its `compilerArgs`.
+* Call the generated bootstrap from your entry point, as on J2CL:
+
+```java
+@Application
+public class App implements EntryPoint {
+
+    @Override
+    public void onModuleLoad() {
+        new AppBootstrap(this).initialize();
+    }
+}
+```
+
+* Compile with the GWT compiler, any style (`OBFUSCATED` included). Only production compiles are tested; SuperDevMode is not. Classic DevMode is not supported: the generated code uses JSNI accessors and JS proxies that only exist in compiled JavaScript.
+
+`tests/gwt2-tests` is a complete example: an `OBFUSCATED` build run in Chrome. `tests/gwt2-tests-navigation` is one for navigation, `tests/gwt2-tests-rest` for REST and `tests/gwt2-tests-websocket` for WebSocket (a GWT 2 client served by a Quarkus server).
+
+The PatternFly showcase in `demo/` builds for both platforms from the same pages (`demo/common`): `demo/j2cl` with J2CL and `demo/gwt2` with GWT 2. `cd demo && mvn clean install` writes both versions to `demo/target/site/`; each one links to the other.
+
+### UI runtime on GWT 2
+
+To inject elemental2 elements, use `@OnAttach`/`@OnDetach` or write `@Templated` beans:
+
+* depend on `io.crysknife.ui:crysknife-ui-core`, and inherit its module:
+
+```xml
+<inherits name="io.crysknife.ui.CrysknifeUI"/>
+```
+
+* add `io.crysknife.ui:crysknife-ui-generator` to the `annotationProcessorPaths`;
+* to inject `TransitionTo`, `TransitionToRole`, `TransitionAnchor` or `TransitionAnchorFactory`, add `crysknife-ui-core` to the `annotationProcessorPaths` too: the processor finds their providers there. Without it the build stops with `Unable to find Bean [io.crysknife.ui.navigation.client.TransitionTo]`.
+
+Templates and pages are written as on J2CL (see [Basic templated bean](#31-basic-templated-bean)); nothing else needs configuring.
+
+Data fields typed as elemento's `org.jboss.elemento.IsElement` work too; inherit `org.jboss.elemento.Core` (tested with elemento 2.6.0).
+
+On GWT 2 the Trusted Types settings `crysknife.trustedtype.policy.name` and `crysknife.trustedtype.script.url.allowlist` are configuration properties. Set them in your module descriptor:
+
+```xml
+<set-configuration-property name="crysknife.trustedtype.policy.name" value="myapp"/>
+```
+
+### Data binding on GWT 2
+
+Data binding is written as on J2CL (see [Data Binding](#36-data-binding)):
+
+* depend on `io.crysknife.ui:crysknife-ui-databinding-api`, and inherit its module:
+
+```xml
+<inherits name="io.crysknife.ui.databinding.CrysknifeDataBinding"/>
+```
+
+* add `io.crysknife.ui:crysknife-ui-databinding-generator` **and** `crysknife-ui-databinding-api` to the `annotationProcessorPaths`: the processor finds the `DataBinder` and `ComponentList` providers there. Without the api the build stops with `Unable to find Bean [io.crysknife.ui.databinding.api.DataBinder]`.
+* bound elements that are injected (`@Inject @Bound HTMLInputElement name`) or are data fields of a `@Templated` bean also need the [UI runtime on GWT 2](#ui-runtime-on-gwt-2) setup.
+
+### REST on GWT 2
+
+REST callers are written as on J2CL (see [REST Client](#37-rest-client)):
+
+* depend on `io.crysknife.ui:crysknife-ui-rest-api`, and inherit its module (it brings the REST client and the JSON mapper):
+
+```xml
+<inherits name="io.crysknife.ui.rest.CrysknifeRest"/>
+```
+
+* add `io.crysknife.ui:crysknife-ui-rest-generator` **and** `crysknife-ui-rest-api` to the `annotationProcessorPaths`: the processor finds the default `RestConfig` there. Without the api the build passes but the application fails at startup with `No beans matched org.treblereel.gwt.rest.client.RestConfig`.
+* the models and `@Path` interfaces are GWT sources: a shared module ships its `.java` files and a module descriptor with `<source path=""/>`.
+* JSON numbers are JavaScript numbers: a `long` above 2^53 loses precision, as on J2CL.
+
+### WebSocket on GWT 2
+
+Endpoints are written as on J2CL (see [WebSocket Client](#38-websocket-client)):
+
+* depend on `io.crysknife.ui:crysknife-ui-websocket-api`, and inherit its module:
+
+```xml
+<inherits name="io.crysknife.ui.websocket.CrysknifeWebSocket"/>
+```
+
+* add `io.crysknife.ui:crysknife-ui-websocket-generator` to the `annotationProcessorPaths`.
+
+### Translations on GWT 2
+
+`@TranslationBundle` interfaces and their `.properties`/`.json` files are written as on J2CL (see [Internationalization](#35-internationalization-i18n)), and the bundles return the same strings. On GWT 2 they are built on GWT's own i18n: each bundle gets a generated `com.google.gwt.i18n.client.Messages` interface, and GWT compiles one permutation per language.
+
+* Depend on `crysknife-ui-translation-api` (the annotations and their GWT module), or on `crysknife-ui-core`, which includes it:
+
+```xml
+<dependency>
+    <groupId>io.crysknife.ui</groupId>
+    <artifactId>crysknife-ui-translation-api</artifactId>
+</dependency>
+```
+
+* Add `crysknife-ui-translation-generator` to the `annotationProcessorPaths`, next to `crysknife-processor`; `crysknife-ui-generator` brings it too.
+* Inherit the translations and declare each language with its own `extend-property`:
+
+```xml
+<inherits name="io.crysknife.ui.translation.CrysknifeTranslation"/>
+<extend-property name="locale" values="ru"/>
+<extend-property name="locale" values="de"/>
+```
+
+A language that has a `Msgs_de.properties` file but no `extend-property` is never selected, and GWT reports no error: the page shows the default messages.
+
+* The language is picked when the page loads: `?locale=ru` in the URL, or `<meta name="gwt:property" content="locale=ru">` in the host page. `ru_RU` falls back to `ru`, then to the default messages.
+* A file without a language suffix (`Msgs.properties`) is not used, as on J2CL: the default messages are the `defaultValue`s of `@TranslationKey`.
 
 # 2. A Gentle Introduction to CDI
 

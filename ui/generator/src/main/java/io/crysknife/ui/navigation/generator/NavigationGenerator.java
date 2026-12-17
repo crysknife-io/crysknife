@@ -30,7 +30,7 @@ import io.crysknife.ui.navigation.client.internal.NavigationGraph;
 /**
  * @author Dmitrii Tikhomirov Created by treblereel 3/1/20
  */
-@Generator
+@Generator(platforms = {"j2cl", "jre", "gwt2"})
 public class NavigationGenerator extends ManagedBeanGenerator {
 
     public NavigationGenerator(TreeLogger treeLogger, IOCContext iocContext) {

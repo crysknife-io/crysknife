@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>io.crysknife.tests</groupId>
+    <artifactId>gwt2-tests-rest-parent</artifactId>
+    <version>9999-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>Crysknife :: Tests :: GWT2 :: REST</name>
+    <description>The REST tests of j2cl-tests-rest, with the client compiled by GWT 2</description>
+
+    <modules>
+        <module>client</module>
+        <module>server</module>
+    </modules>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <maven.compiler.plugin.version>3.15.0</maven.compiler.plugin.version>
+        <maven.deploy.plugin.version>3.0.0-M2</maven.deploy.plugin.version>
+        <crysknife.version>9999-SNAPSHOT</crysknife.version>
+        <gwt.version>2.13.1</gwt.version>
+        <gwt.maven.plugin.version>1.3.0</gwt.maven.plugin.version>
+        <quarkus.version>3.37.0</quarkus.version>
+        <selenium.version>4.48.0</selenium.version>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.crysknife</groupId>
+                <artifactId>bom</artifactId>
+                <version>${crysknife.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-deploy-plugin</artifactId>
+                <version>${maven.deploy.plugin.version}</version>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -48,7 +48,7 @@ import io.crysknife.ui.mutationobserver.client.OnDetach;
 /**
  * @author Dmitrii Tikhomirov Created by treblereel 4/7/19
  */
-@Generator(priority = 100002)
+@Generator(priority = 100002, platforms = {"j2cl", "jre", "gwt2"})
 public class MutationObserverGenerator extends IOCGenerator<MethodDefinition> {
 
     private TypeMirror htmlElement;

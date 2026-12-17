@@ -9,6 +9,10 @@
   </parent>
 
   <artifactId>crysknife-ui-security-api</artifactId>
+  <properties>
+    <!-- GWT 2.13 reads Java 17 at most: GWT2 applications compile these sources and classes -->
+    <maven.compiler.release>17</maven.compiler.release>
+  </properties>
   <packaging>jar</packaging>
 
   <name>Crysknife :: UI :: Security :: API</name>

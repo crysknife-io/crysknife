@@ -39,6 +39,7 @@ import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
 import com.google.common.base.Strings;
 import io.crysknife.generator.context.IOCContext;
+import io.crysknife.generator.helpers.FieldAccessGenerator;
 import io.crysknife.ui.security.IfRole;
 import io.crysknife.ui.templates.client.annotation.DataField;
 import io.crysknife.ui.templates.generator.dto.TemplateDefinition;
@@ -46,7 +47,6 @@ import org.jboss.gwt.elemento.processor.TemplateSelector;
 import org.jboss.gwt.elemento.processor.context.DataElementInfo;
 import org.jboss.gwt.elemento.processor.context.TemplateContext;
 import org.jsoup.select.Elements;
-import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
 import static java.util.stream.Collectors.joining;
 
@@ -55,15 +55,15 @@ public class DataFieldGenerator {
     private static final String QUOTE = "\"";
 
     private final IOCContext iocContext;
-    private final J2CLUtils j2CLUtils;
+    private final FieldAccessGenerator fieldAccess;
     private final ProcessingEnvironment processingEnvironment;
     private final TemplatedGeneratorUtils templatedGeneratorUtils;
     private final TemplateMessages messages;
 
-    DataFieldGenerator(IOCContext iocContext, J2CLUtils j2CLUtils,
+    DataFieldGenerator(IOCContext iocContext, FieldAccessGenerator fieldAccess,
                        TemplatedGeneratorUtils templatedGeneratorUtils, TemplateMessages messages) {
         this.iocContext = iocContext;
-        this.j2CLUtils = j2CLUtils;
+        this.fieldAccess = fieldAccess;
         this.processingEnvironment = iocContext.getGenerationContext().getProcessingEnvironment();
         this.templatedGeneratorUtils = templatedGeneratorUtils;
         this.messages = messages;
@@ -138,8 +138,12 @@ public class DataFieldGenerator {
 
     /** Describes the data fields for ui.ftlh, which writes their wiring into the factory. */
     void generateCode(TemplateContext templateContext, TemplateDefinition templateDefinition) {
-        for (DataElementInfo element : templateContext.getDataElements()) {
-            String mangleName = j2CLUtils.getVariableMangledName(element.getField());
+        List<DataElementInfo> elements = templateContext.getDataElements();
+        for (int index = 0; index < elements.size(); index++) {
+            DataElementInfo element = elements.get(index);
+            // ui.ftlh resolves the template elements into _targets, in this order
+            String getter = fieldAccess.get(element.getField(), "instance");
+            String setter = fieldAccess.set(element.getField(), "instance", "_targets[" + index + "]");
             boolean isElemento =
                     element.getKind() == DataElementInfo.Kind.ElementoIsElement;
             boolean isCrysknifeIsElement =
@@ -149,7 +153,7 @@ public class DataFieldGenerator {
             List<String> roles = getIfRoleValues(element.getField()).stream()
                     .map(TemplatedGeneratorUtils::escapeJavaString).collect(Collectors.toList());
             templateDefinition.getElements().add(new io.crysknife.ui.templates.generator.dto.Element(
-                    TemplatedGeneratorUtils.escapeJavaString(element.getSelector()), mangleName,
+                    TemplatedGeneratorUtils.escapeJavaString(element.getSelector()), getter, setter,
                     element.getType().toString(), isElemento, isCrysknifeIsElement, useBean, roles));
         }
     }

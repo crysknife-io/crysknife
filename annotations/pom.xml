@@ -11,6 +11,10 @@
     <packaging>jar</packaging>
 
     <name>Crysknife :: Annotations</name>
+    <properties>
+        <!-- GWT 2.13 reads Java 17 at most: GWT2 applications compile these sources and classes -->
+        <maven.compiler.release>17</maven.compiler.release>
+    </properties>
     <description>CDI and framework annotations</description>
     <url>https://github.com/treblereel</url>
 

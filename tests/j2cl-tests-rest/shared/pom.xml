@@ -25,4 +25,18 @@
         </dependency>
     </dependencies>
 
+    <build>
+        <resources>
+            <!-- the sources and RestShared.gwt.xml: a GWT 2 client compiles the models and services -->
+            <resource>
+                <directory>src/main/java</directory>
+                <includes>
+                    <include>**/*.java</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+        </resources>
+    </build>
 </project>

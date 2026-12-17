@@ -1,0 +1,100 @@
+<!--
+  #%L
+  connected
+  %%
+  Copyright (C) 2017 Vertispan
+  %%
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+  #L%
+  -->
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <title>Crysknife — Jakarta CDI for J2CL and GWT 2</title>
+        <meta charset="UTF-8">
+        <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
+        <meta name="description" content="Crysknife is a compile-time Jakarta CDI dependency injection framework for J2CL and GWT 2. Build type-safe web apps in pure Java with HTML templates, navigation, events, and more.">
+
+        <link rel="stylesheet" href="https://unpkg.com/@patternfly/patternfly@6.5.2/patternfly.min.css">
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/themes/prism-tomorrow.min.css"
+              integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A" crossorigin="anonymous">
+        <link rel="stylesheet" href="css/app.css">
+
+        <script>window.Prism = window.Prism || {}; Prism.manual = true;</script>
+        <script src='demo.nocache.js'></script>
+        <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/prism.min.js" defer
+                integrity="sha384-Cn/s7dpCMIb2rgIjtCYcpcv3LPJjUciybJ5G/sGMK025lFiqdJ4pRgUEgIcolGuJ" crossorigin="anonymous"></script>
+        <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-java.min.js" defer
+                integrity="sha384-DioAMZB4yk91W6LuFit5wJDh8c5Ov09f/MBvja94y0PodMqTpTZeBeejqpRUru7D" crossorigin="anonymous"></script>
+        <script>
+            document.addEventListener('DOMContentLoaded', function() {
+                // Prism writes its output with innerHTML. Instead of a pass-through 'default' policy,
+                // a 'prism' policy, reachable only from this hook, accepts Prism's token markup alone:
+                // <span class="..."> around escaped text. Anything else is rejected and the block
+                // stays plain text. The CSP lists 'prism' but not 'default', so neither can be replaced.
+                if (window.trustedTypes && trustedTypes.createPolicy) {
+                    (function() {
+                        var SPAN_OPEN = /<span class="[\w\- ]+">/g;
+                        var policy = trustedTypes.createPolicy('prism', {
+                            createHTML: function(s) {
+                                if (s.replace(SPAN_OPEN, '').replace(/<\/span>/g, '').indexOf('<') !== -1) {
+                                    throw new TypeError('prism policy: not Prism token markup');
+                                }
+                                return s;
+                            }
+                        });
+                        Prism.hooks.add('before-insert', function(env) {
+                            env.highlightedCode = policy.createHTML(env.highlightedCode);
+                        });
+                    })();
+                }
+                function processBlock(pre, lang) {
+                    pre.setAttribute('data-highlighted', 'yes');
+                    var text = pre.textContent.replace(/\\n/g, '');
+                    var lines = text.split('\n');
+                    while (lines.length && !lines[0].trim()) lines.shift();
+                    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+                    var min = lines.reduce(function(m, l) {
+                        return l.trim() ? Math.min(m, l.match(/^ */)[0].length) : m;
+                    }, Infinity);
+                    if (min === Infinity) min = 0;
+                    text = lines.map(function(l) { return l.substring(min); }).join('\n');
+                    var code = document.createElement('code');
+                    code.className = 'language-' + lang;
+                    code.textContent = text;
+                    pre.textContent = '';
+                    pre.className = 'language-' + lang;
+                    pre.appendChild(code);
+                    try { Prism.highlightElement(code); }
+                    catch (e) { console.warn('Code block left unhighlighted:', e.message); }
+                }
+                function highlightCode() {
+                    document.querySelectorAll('pre.prettyprint:not([data-highlighted])').forEach(function(pre) {
+                        var lang = 'java';
+                        pre.classList.forEach(function(c) { if (c.startsWith('lang-')) lang = c.substring(5); });
+                        processBlock(pre, lang);
+                    });
+                    document.querySelectorAll('.ck-code-block > pre:not([data-highlighted])').forEach(function(pre) {
+                        var lang = 'java';
+                        var tab = pre.parentElement.querySelector('.ck-code-block__tab');
+                        if (tab && tab.textContent.match(/\.html$/i)) lang = 'markup';
+                        processBlock(pre, lang);
+                    });
+                }
+                new MutationObserver(highlightCode).observe(document.body, { childList: true, subtree: true });
+                highlightCode();
+            });
+        </script>
+    </head>
+    <body></body>
+</html>

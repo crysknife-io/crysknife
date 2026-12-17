@@ -57,7 +57,7 @@ import io.crysknife.ui.databinding.internal.BindableProxyRegistry;
  *
  * @author Dmitrii Tikhomirov
  */
-@Generator
+@Generator(platforms = {"j2cl", "jre", "gwt2"})
 public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
 
   private final FreemarkerTemplateGenerator templateGenerator =

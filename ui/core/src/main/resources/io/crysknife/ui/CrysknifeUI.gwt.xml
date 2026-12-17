@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The crysknife UI runtime for GWT 2 (inherit io.crysknife.ui.CrysknifeUI), with
+  crysknife-ui-generator on the processor path. Generators that do not support GWT 2 yet are
+  skipped with a warning.
+-->
+<!DOCTYPE module PUBLIC "-//Google Inc.//DTD Google Web Toolkit 2.10.0//EN"
+    "http://gwtproject.org/doctype/2.10.0/gwt-module.dtd">
+<module>
+  <inherits name="io.crysknife.Crysknife"/>
+  <inherits name="io.crysknife.ui.translation.CrysknifeTranslation"/>
+  <inherits name="io.crysknife.ui.security.CrysknifeSecurity"/>
+
+  <!--
+    SafeHtmlUtils reads these with System.getProperty; J2CL takes them from goog.define in
+    SafeHtmlUtils.native.js. Override with set-configuration-property in the application module.
+  -->
+  <define-configuration-property name="crysknife.trustedtype.policy.name" is-multi-valued="false"/>
+  <set-configuration-property name="crysknife.trustedtype.policy.name" value="crysknife"/>
+  <define-configuration-property name="crysknife.trustedtype.script.url.allowlist"
+      is-multi-valued="false"/>
+  <set-configuration-property name="crysknife.trustedtype.script.url.allowlist" value=""/>
+
+  <source path="common/client"/>
+  <source path="mutationobserver/client"/>
+  <source path="navigation/client"/>
+  <source path="templates/client"/>
+  <source path="translation/client"/>
+</module>

@@ -15,71 +15,41 @@
 package io.crysknife.generator;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 import javax.lang.model.element.AnnotationMirror;
-import javax.lang.model.element.Modifier;
-import javax.lang.model.util.ElementFilter;
 
-import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
-import com.github.javaparser.ast.type.ClassOrInterfaceType;
-import com.google.auto.common.MoreTypes;
-import elemental2.core.Function;
-import io.crysknife.client.InstanceFactory;
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.InjectableVariableDefinition;
-import io.crysknife.exception.GenerationException;
 import io.crysknife.generator.api.ClassMetaInfo;
 import io.crysknife.generator.api.Generator;
-import io.crysknife.generator.api.GeneratorOrder;
 import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.api.WiringElementType;
-import io.crysknife.generator.context.ExecutionEnv;
 import io.crysknife.generator.context.IOCContext;
-import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
-import io.crysknife.generator.helpers.PostConstructAnnotationGenerator;
-import io.crysknife.generator.helpers.PreDestroyAnnotationGenerator;
 import io.crysknife.logger.TreeLogger;
-import io.crysknife.util.GenerationUtils;
 import io.crysknife.util.TypeUtils;
-import jsinterop.annotations.JsProperty;
-import jsinterop.annotations.JsType;
-import org.treblereel.j2cl.processors.utils.J2CLUtils;
 
 
 /**
+ * Generates the factory of every managed bean. What the factory looks like is up to the target
+ * platform: this generator hands the bean to the platform's
+ * {@link io.crysknife.platform.AbstractBeanFactoryWriter}.
+ *
  * @author Dmitrii Tikhomirov Created by treblereel 3/2/19
  */
 @Generator(priority = 1)
 public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
 
-    private final FreemarkerTemplateGenerator freemarkerTemplateGenerator =
-            new FreemarkerTemplateGenerator("managedbean.ftlh");
-    private final J2CLUtils j2CLUtils;
-    private final InterceptedSubclassGenerator interceptedSubclassGenerator;
-    private PreDestroyAnnotationGenerator preDestroyAnnotation =
-            new PreDestroyAnnotationGenerator(iocContext);
-    private PostConstructAnnotationGenerator postConstructAnnotation =
-            new PostConstructAnnotationGenerator(iocContext);
-
     public ManagedBeanGenerator(TreeLogger treeLogger, IOCContext iocContext) {
         super(treeLogger, iocContext);
-        this.j2CLUtils = new J2CLUtils(iocContext.getGenerationContext().getProcessingEnvironment());
-        this.interceptedSubclassGenerator = new InterceptedSubclassGenerator(iocContext);
     }
 
     @Override
@@ -92,40 +62,9 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
 
     @Override
     public void generate(ClassMetaInfo classMetaInfo, BeanDefinition beanDefinition) {
-        Map<String, Object> beanDTO = new HashMap<>();
-        List<Dep> fields = new ArrayList<>();
-
-        beanDTO.put("jre",
-                iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.JRE));
-        beanDTO.put("package", beanDefinition.getPackageName());
-        beanDTO.put("clazz", beanDefinition.getSimpleClassName().replaceAll("\\.", "_"));
-        beanDTO.put("bean", beanDefinition.getSimpleClassName());
-        beanDTO.put("isDependent", TypeUtils.isDependent(beanDefinition));
-        beanDTO.put("imports", classMetaInfo.getImports());
-        beanDTO.put("deps", fields);
-        beanDTO.put("isProxy", beanDefinition.isProxy());
-
-        constructor(beanDefinition, beanDTO, fields);
-        newInstance(beanDefinition, classMetaInfo, beanDTO);
-        deps(beanDefinition, fields);
-
-        privateMethods(beanDefinition, classMetaInfo, beanDTO);
-        fieldDecorators(beanDefinition, classMetaInfo);
-        interceptorFieldDecorators(beanDefinition, beanDTO);
-        methodDecorators(beanDefinition, classMetaInfo);
-        classDecorators(beanDefinition, classMetaInfo);
-        postConstruct(beanDefinition, beanDTO);
-        preDestroy(classMetaInfo, beanDefinition);
-
-        beanDTO.put("fields", classMetaInfo.getBodyStatements());
-        beanDTO.put("preDestroy", classMetaInfo.getOnDestroy());
-        beanDTO.put("doInitInstance", classMetaInfo.getDoInitInstance());
-        beanDTO.put("doCreateInstance", classMetaInfo.getDoCreateInstance());
-        beanDTO.put("factoryConstructor", classMetaInfo.getFactoryConstructor());
-
-        String source = freemarkerTemplateGenerator.toSource(beanDTO);
-        String fileName = TypeUtils.getQualifiedFactoryName(beanDefinition.getType());
-        writeJavaFile(fileName, source);
+        String source = iocContext.getGenerationContext().getPlatform()
+                .beanFactoryWriter(iocContext).write(this, classMetaInfo, beanDefinition);
+        writeJavaFile(TypeUtils.getQualifiedFactoryName(beanDefinition.getType()), source);
     }
 
     public String generateBeanLookupCall(InjectableVariableDefinition fieldPoint) {
@@ -149,153 +88,6 @@ public class ManagedBeanGenerator extends IOCGenerator<BeanDefinition> {
             }
         }
         return call.toString();
-    }
-
-    private void privateMethods(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo,
-                                Map<String, Object> root) {
-        if (iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.J2CL)) {
-            Set<String> methods = ElementFilter
-                    .methodsIn(MoreTypes.asTypeElement(beanDefinition.getType()).getEnclosedElements())
-                    .stream().filter(method -> method.getModifiers().contains(Modifier.PRIVATE))
-                    .filter(method -> !method.getModifiers().contains(Modifier.NATIVE))
-                    .map(j2CLUtils::getMethodMangledName)
-                    .collect(Collectors.toSet());
-            if (!methods.isEmpty()) {
-                classMetaInfo.addImport(JsType.class);
-                classMetaInfo.addImport(JsProperty.class);
-                classMetaInfo.addImport(Function.class);
-                root.put("privateMethods", methods);
-            }
-        }
-    }
-
-    private void interceptorFieldDecorators(BeanDefinition beanDefinition, Map<String, Object> root) {
-
-        if (iocContext.getGenerationContext().getExecutionEnv().equals(ExecutionEnv.J2CL)) {
-            List<String> fieldInterceptors = new ArrayList<>();
-            root.put("fieldInterceptors", fieldInterceptors);
-            beanDefinition.getFields().forEach(fieldPoint -> {
-                Expression expr = generationUtils.getFieldAccessorExpression(fieldPoint, "field");
-                fieldInterceptors.add(expr.toString());
-            });
-        }
-    }
-
-    private void preDestroy(ClassMetaInfo classMetaInfo, BeanDefinition beanDefinition) {
-        Optional<String> preDestroy = preDestroyAnnotation.generate(beanDefinition);
-        preDestroy.ifPresent(preDestroyCall -> classMetaInfo.addToOnDestroy(() -> preDestroyCall));
-    }
-
-    protected void postConstruct(BeanDefinition beanDefinition, Map<String, Object> root) {
-        List<String> postConstruct = new ArrayList<>();
-        postConstructAnnotation.execute(postConstruct, beanDefinition);
-        root.put("postConstruct", postConstruct);
-    }
-
-    protected void classDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
-        beanDefinition.getDecorators().stream()
-                .sorted(GeneratorOrder.COMPARATOR)
-                .forEach(g -> g.generate(classMetaInfo, beanDefinition));
-    }
-
-    protected void methodDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
-        beanDefinition.getMethods()
-                .forEach(method -> method.getDecorators().stream()
-                        .sorted(GeneratorOrder.COMPARATOR)
-                        .forEach(decorator -> decorator.generate(classMetaInfo, method)));
-    }
-
-    protected void fieldDecorators(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo) {
-        beanDefinition.getFields()
-                .forEach(field -> field.getDecorators().stream().sorted(GeneratorOrder.COMPARATOR)
-                        .forEach(g -> g.generate(classMetaInfo, field)));
-        beanDefinition.getDecoratedFields()
-                .forEach(field -> field.getDecorators().stream().sorted(GeneratorOrder.COMPARATOR)
-                        .forEach(g -> g.generate(classMetaInfo, field)));
-    }
-
-    protected void deps(BeanDefinition beanDefinition, List<Dep> fields) {
-        beanDefinition.getFields().stream().map(field -> processField(field, "field"))
-                .forEach(fields::add);
-    }
-
-    protected void constructor(BeanDefinition beanDefinition, Map<String, Object> root,
-                               List<Dep> fields) {
-        String params = null;
-        if (!beanDefinition.getConstructorParams().isEmpty()) {
-            params = beanDefinition.getConstructorParams().stream()
-                    .map(p -> "_constructor_" + p.getVariableElement().getSimpleName().toString())
-                    .map(f -> "addDependencyConstructor(this." + f + ".get(), deps)")
-                    .collect(Collectors.joining(","));
-
-            beanDefinition.getConstructorParams().stream()
-                    .map(field -> processField(field, "constructor")).forEach(fields::add);
-
-        }
-        root.put("constructorParams", params);
-    }
-
-    protected Dep processField(InjectableVariableDefinition fieldPoint, String kind) {
-        Dep dependency = new Dep();
-        String varName = GenerationUtils.factoryFieldName(fieldPoint, kind);
-        dependency.fieldName = varName;
-        String typeQualifiedName = generationUtils.getActualQualifiedBeanName(fieldPoint);
-
-        String expression = generateFactoryFieldDeclaration(fieldPoint);
-        dependency.call = expression;
-        dependency.fqdn = typeQualifiedName;
-        return dependency;
-    }
-
-    protected String generateFactoryFieldDeclaration(InjectableVariableDefinition fieldPoint) {
-        String typeQualifiedName = generationUtils.getActualQualifiedBeanName(fieldPoint);
-        ClassOrInterfaceType supplier =
-                new ClassOrInterfaceType().setName(Supplier.class.getSimpleName());
-
-        ClassOrInterfaceType type = new ClassOrInterfaceType();
-        type.setName(InstanceFactory.class.getSimpleName());
-        type.setTypeArguments(new ClassOrInterfaceType().setName(typeQualifiedName));
-        supplier.setTypeArguments(type);
-
-        String beanCall;
-        if (fieldPoint.getImplementation().isPresent()
-                && fieldPoint.getImplementation().get().getIocGenerator().isPresent()) {
-            beanCall = fieldPoint.getImplementation().get().getIocGenerator().get()
-                    .generateBeanLookupCall(fieldPoint);
-        } else if (fieldPoint.getGenerator().isPresent()) {
-            beanCall = fieldPoint.getGenerator().get().generateBeanLookupCall(fieldPoint);
-        } else {
-            beanCall = generateBeanLookupCall(fieldPoint);
-        }
-        if (beanCall == null) {
-            throw new GenerationException("No bean call for " + fieldPoint.getVariableElement().asType());
-        }
-
-        return String.format("() -> %s", beanCall);
-    }
-
-    /**
-     * The expression that creates the bean instance. A bean with intercepted methods is created
-     * as its generated subclass, with the interceptor instances of the instance first: they are
-     * {@code @Dependent} objects of the instance, created with it, destroyed with it.
-     */
-    private void newInstance(BeanDefinition beanDefinition, ClassMetaInfo classMetaInfo,
-        Map<String, Object> root) {
-        String constructorParams = (String) root.get("constructorParams");
-        List<String> arguments = new ArrayList<>();
-        String type = beanDefinition.getSimpleClassName();
-        if (!beanDefinition.getInterceptedMethods().isEmpty()) {
-            InterceptedSubclassGenerator.Subclass subclass = interceptedSubclassGenerator
-                .generate(beanDefinition, (String) root.get("clazz"));
-            classMetaInfo.addToBody(subclass::getSource);
-            subclass.getInterceptors().forEach(fqdn -> arguments.add(String.format(
-                "addDependencyConstructor(beanManager.lookupBean(%s.class), deps)", fqdn)));
-            type = subclass.getName();
-        }
-        if (constructorParams != null) {
-            arguments.add(constructorParams);
-        }
-        root.put("newInstance", "new " + type + "(" + String.join(", ", arguments) + ")");
     }
 
     public static class Dep {

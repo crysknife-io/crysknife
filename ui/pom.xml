@@ -24,6 +24,7 @@
 
   <modules>
     <module>core</module>
+    <module>translation</module>
     <module>generator</module>
     <module>databinding</module>
     <module>rest</module>

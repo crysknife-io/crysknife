@@ -20,7 +20,8 @@ import java.util.List;
 public class Element {
 
   private final String name;
-  private final String mangledName;
+  private final String getter;
+  private final String setter;
   private final String element;
 
   private final boolean elementoIsElement;
@@ -28,10 +29,15 @@ public class Element {
   private final boolean useBean;
   private final List<String> roles;
 
-  public Element(String name, String mangledName, String element, boolean elementoIsElement,
-      boolean isElement, boolean useBean, List<String> roles) {
+  /**
+   * @param getter the source reading the field on {@code instance}
+   * @param setter the source writing its template element into the field on {@code instance}
+   */
+  public Element(String name, String getter, String setter, String element,
+      boolean elementoIsElement, boolean isElement, boolean useBean, List<String> roles) {
     this.name = name;
-    this.mangledName = mangledName;
+    this.getter = getter;
+    this.setter = setter;
     this.element = element;
     this.elementoIsElement = elementoIsElement;
     this.isElement = isElement;
@@ -43,8 +49,12 @@ public class Element {
     return name;
   }
 
-  public String getMangledName() {
-    return mangledName;
+  public String getGetter() {
+    return getter;
+  }
+
+  public String getSetter() {
+    return setter;
   }
 
   public String getElement() {

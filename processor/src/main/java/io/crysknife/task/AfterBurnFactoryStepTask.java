@@ -30,7 +30,7 @@ import io.crysknife.logger.TreeLogger;
 public class AfterBurnFactoryStepTask implements Task {
 
   private final FreemarkerTemplateGenerator freemarkerTemplateGenerator =
-      new FreemarkerTemplateGenerator("afterburnfactorysteptask.ftlh");
+      new FreemarkerTemplateGenerator("common/afterburnfactorysteptask.ftlh");
 
   private final IOCContext iocContext;
 

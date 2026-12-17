@@ -9,6 +9,10 @@
   </parent>
 
   <artifactId>crysknife-ui-core</artifactId>
+  <properties>
+    <!-- GWT 2.13 reads Java 17 at most: GWT2 applications compile these sources and classes -->
+    <maven.compiler.release>17</maven.compiler.release>
+  </properties>
   <packaging>jar</packaging>
 
   <name>Crysknife :: UI :: Core</name>
@@ -36,6 +40,12 @@
   </organization>
 
   <dependencies>
+    <dependency>
+      <!-- @TranslationBundle and @TranslationKey, in their own artifact so that GWT 2 apps can use them without this one -->
+      <groupId>io.crysknife.ui</groupId>
+      <artifactId>crysknife-ui-translation-api</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <dependency>
       <groupId>io.crysknife</groupId>
       <artifactId>crysknife-core</artifactId>

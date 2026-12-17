@@ -1,11 +1,5 @@
 <#ftl auto_esc=false>
 <#-- Values are printed into Java source, not HTML: no HTML escaping. Strings are Java-escaped by the generator; css and html are whole Java expressions. -->
-<#if initRootElement>
-@jsinterop.annotations.JsFunction
-    private interface HTMLElementAccessor {
-        elemental2.dom.HTMLElement getElement();
-    }
-</#if>
     private final EventHandlerRegistration eventHandlerRegistration = new EventHandlerRegistration();
 
     private static boolean isInjected = false;
@@ -23,18 +17,8 @@
         }
 </#if>
 <#if initRootElement>
+        // IsElement.getElement() of a bean that does not implement it returns this property
         elemental2.core.Reflect.set(instance, "__root_element__", elemental2.dom.DomGlobal.document.createElement("${rootTag}"));
-        interceptor.addGetMethodInterceptor(Reflect.objectProperty("${rootElementPropertyName}", instance), new java.util.function.BiFunction<Object, String, Object>() {
-                @Override
-                public Object apply(Object o, String s) {
-                    return new HTMLElementAccessor() {
-                    @Override
-                    public elemental2.dom.HTMLElement getElement() {
-                        return (elemental2.dom.HTMLElement) elemental2.core.Reflect.get(instance, "__root_element__");
-                        }
-                    };
-                }
-        });
 </#if>
 <#list attributes as attribute>
        instance.getElement().setAttribute("${attribute.name}", "${attribute.value}");
@@ -56,15 +40,15 @@
        elemental2.dom.Element[] _targets = TemplateUtil.resolveAll(instance.getElement()<#list elements as element>, "${element.name}"</#list>);
 </#if>
 <#list elements as element>
-       if (Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance)) == null) {
-           Js.asPropertyMap(instance).set(Reflect.objectProperty("${element.mangledName}", instance), _targets[${element?index}]);
+       if (${element.getter} == null) {
+           ${element.setter};
        } else {
 <#if element.elementoIsElement>
-           elemental2.dom.Element _new = (elemental2.dom.Element) ((${element.element}) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))).element();
+           elemental2.dom.Element _new = (elemental2.dom.Element) ((${element.element}) ${element.getter}).element();
 <#elseif element.isElement>
-           elemental2.dom.Element _new = ((io.crysknife.client.IsElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance))).getElement();
+           elemental2.dom.Element _new = ((io.crysknife.client.IsElement) ${element.getter}).getElement();
 <#else>
-           elemental2.dom.Element _new = (${element.element}) Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance));
+           elemental2.dom.Element _new = (${element.element}) ${element.getter};
 </#if>
 <#if element.useBean>
            TemplateUtil.replaceElementUseBean(_targets[${element?index}], _new);
@@ -75,7 +59,7 @@
 <#if element.roles?has_content>
        {
            io.crysknife.ui.security.SecurityContext _secCtx = (io.crysknife.ui.security.SecurityContext) beanManager.lookupBean(io.crysknife.ui.security.SecurityContext.class).getInstance();
-           Object _field = Js.asPropertyMap(instance).get(Reflect.objectProperty("${element.mangledName}", instance));
+           Object _field = ${element.getter};
 <#if element.elementoIsElement>
            elemental2.dom.Element _el = _field == null ? null : Js.uncheckedCast(((${element.element}) _field).element());
 <#elseif element.isElement>
@@ -120,11 +104,11 @@
     <#if event.rootBound>
        eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", instance.getElement(), (e) -> {
     <#elseif event.elementoIsElement>
-       eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", (elemental2.dom.Element) ((org.jboss.elemento.IsElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${event.mangleName}", instance))).element(), (e) -> {
+       eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", (elemental2.dom.Element) ((org.jboss.elemento.IsElement) ${event.getter}).element(), (e) -> {
     <#elseif event.isElement>
-       eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", ((io.crysknife.client.IsElement) Js.asPropertyMap(instance).get(Reflect.objectProperty("${event.mangleName}", instance))).getElement(), (e) -> {
+       eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", ((io.crysknife.client.IsElement) ${event.getter}).getElement(), (e) -> {
     <#else>
-       eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", ((elemental2.dom.Element) Js.asPropertyMap(instance).get(Reflect.objectProperty("${event.mangleName}", instance))), (e) -> {
+       eventHandlerRegistration.add(instance, new EventHandlerHolder("${type}", ((elemental2.dom.Element) ${event.getter}), (e) -> {
     </#if>
            ${event.call}
        }));
