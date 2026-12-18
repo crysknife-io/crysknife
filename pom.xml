@@ -96,7 +96,7 @@
         <module>annotations</module>
         <module>processor</module>
         <module>core</module>
-        <module>ui</module>
+        <module>extensions</module>
         <module>tests</module>
     </modules>
 

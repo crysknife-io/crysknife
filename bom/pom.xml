@@ -90,13 +90,13 @@
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>io.crysknife.ui</groupId>
-                <artifactId>crysknife-ui-translation-api</artifactId>
+                <groupId>io.crysknife.extensions</groupId>
+                <artifactId>crysknife-translation-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>io.crysknife.ui</groupId>
-                <artifactId>crysknife-ui-translation-generator</artifactId>
+                <groupId>io.crysknife.extensions</groupId>
+                <artifactId>crysknife-translation-generator</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
@@ -113,32 +113,32 @@
             </dependency>
 
             <dependency>
-                <groupId>io.crysknife.ui</groupId>
-                <artifactId>crysknife-ui-rest-api</artifactId>
+                <groupId>io.crysknife.extensions</groupId>
+                <artifactId>crysknife-rest-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
             <dependency>
-                <groupId>io.crysknife.ui</groupId>
-                <artifactId>crysknife-ui-rest-generator</artifactId>
+                <groupId>io.crysknife.extensions</groupId>
+                <artifactId>crysknife-rest-generator</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
             <dependency>
-                <groupId>io.crysknife.ui</groupId>
-                <artifactId>crysknife-ui-websocket-api</artifactId>
+                <groupId>io.crysknife.extensions</groupId>
+                <artifactId>crysknife-websocket-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
             <dependency>
-                <groupId>io.crysknife.ui</groupId>
-                <artifactId>crysknife-ui-websocket-generator</artifactId>
+                <groupId>io.crysknife.extensions</groupId>
+                <artifactId>crysknife-websocket-generator</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
             <dependency>
-                <groupId>io.crysknife.ui</groupId>
-                <artifactId>crysknife-ui-security-api</artifactId>
+                <groupId>io.crysknife.extensions</groupId>
+                <artifactId>crysknife-security-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

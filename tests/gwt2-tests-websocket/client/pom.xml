@@ -32,8 +32,8 @@
         </dependency>
         <dependency>
             <!-- WebSocketConnector<T> and the GWT module io.crysknife.ui.websocket.CrysknifeWebSocket -->
-            <groupId>io.crysknife.ui</groupId>
-            <artifactId>crysknife-ui-websocket-api</artifactId>
+            <groupId>io.crysknife.extensions</groupId>
+            <artifactId>crysknife-websocket-api</artifactId>
             <version>${crysknife.version}</version>
         </dependency>
         <dependency>
@@ -82,8 +82,8 @@
                             <version>${crysknife.version}</version>
                         </path>
                         <path>
-                            <groupId>io.crysknife.ui</groupId>
-                            <artifactId>crysknife-ui-websocket-generator</artifactId>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-websocket-generator</artifactId>
                             <version>${crysknife.version}</version>
                         </path>
                     </annotationProcessorPaths>
