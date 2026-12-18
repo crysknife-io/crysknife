@@ -13,7 +13,7 @@
  */
 package io.crysknife.task;
 
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,6 +25,7 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.ElementFilter;
 import javax.tools.Diagnostic;
 
 import com.google.auto.common.MoreTypes;
@@ -58,6 +59,12 @@ public class InvocationHookTask implements Task {
     }
     for (Map.Entry<TypeMirror, BeanDefinition> entry : iocContext.getBeans().entrySet()) {
       TypeElement type = MoreTypes.asTypeElement(entry.getKey());
+      // the factory of a produced bean does not create it: there is no subclass to run hooks;
+      // checked before the kind, as a produced bean is often of an interface or abstract type
+      if (entry.getValue() instanceof ProducesBeanDefinition) {
+        warnProduced(type, hooks);
+        continue;
+      }
       if (type.getKind() != ElementKind.CLASS || type.getAnnotation(Interceptor.class) != null
           || type.getModifiers().contains(Modifier.ABSTRACT)) {
         continue;
@@ -67,16 +74,10 @@ public class InvocationHookTask implements Task {
   }
 
   private void resolve(TypeElement type, BeanDefinition bean, List<InvocationHook> hooks) {
-    Set<InvocationHook> notApplied = new HashSet<>();
     for (ExecutableElement method : businessMethods.of(type)) {
       List<InvocationHook> applying = hooks.stream()
           .filter(hook -> hook.appliesTo(type, method)).collect(Collectors.toList());
       if (applying.isEmpty()) {
-        continue;
-      }
-      // the factory of a produced bean does not create it: there is no subclass to run hooks
-      if (bean instanceof ProducesBeanDefinition) {
-        notApplied.addAll(applying);
         continue;
       }
       if (!businessMethods.isInterceptable(method, type)) {
@@ -85,16 +86,29 @@ public class InvocationHookTask implements Task {
       }
       bean.getInvocationHooks().put(method, applying);
     }
+    if (!bean.getInvocationHooks().isEmpty()) {
+      businessMethods.checkSubclassable(type);
+      logger.log(TreeLogger.INFO, "hooked methods of " + type.getQualifiedName() + ": "
+          + bean.getInvocationHooks().size());
+    }
+  }
+
+  /** Reports each hook that applies to a method of a produced bean, where it never runs. */
+  private void warnProduced(TypeElement type, List<InvocationHook> hooks) {
+    Set<InvocationHook> notApplied = new LinkedHashSet<>();
+    for (ExecutableElement method : ElementFilter.methodsIn(
+        iocContext.getGenerationContext().getElements().getAllMembers(type))) {
+      if (method.getModifiers().contains(Modifier.STATIC) || ((TypeElement) method
+          .getEnclosingElement()).getQualifiedName().contentEquals("java.lang.Object")) {
+        continue;
+      }
+      hooks.stream().filter(hook -> hook.appliesTo(type, method)).forEach(notApplied::add);
+    }
     for (InvocationHook hook : notApplied) {
       iocContext.getGenerationContext().getProcessingEnvironment().getMessager().printMessage(
           Diagnostic.Kind.WARNING, hook.name() + " is not applied to produced bean "
               + type.getQualifiedName() + ": a produced bean is not subclassed",
           type);
-    }
-    if (!bean.getInvocationHooks().isEmpty()) {
-      businessMethods.checkSubclassable(type);
-      logger.log(TreeLogger.INFO, "hooked methods of " + type.getQualifiedName() + ": "
-          + bean.getInvocationHooks().size());
     }
   }
 

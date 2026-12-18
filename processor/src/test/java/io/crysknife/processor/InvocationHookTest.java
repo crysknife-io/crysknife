@@ -130,6 +130,25 @@ public class InvocationHookTest {
   }
 
   @Test
+  public void aProducedInterfaceWithHookedMethodsIsAWarning() throws IOException {
+    Result result = compile(Map.of("test/h/Bean", "package test.h;\n"
+        + "@jakarta.enterprise.context.Dependent public class Bean {\n"
+        + "  @jakarta.inject.Inject public Api api;\n"
+        + "}\n", "test/h/Api", "package test.h;\n"
+        + "public interface Api {\n"
+        + "  @test.hook.Hooked String call(String a);\n"
+        + "}\n", "test/h/Maker", "package test.h;\n"
+        + "@jakarta.enterprise.context.ApplicationScoped public class Maker {\n"
+        + "  @jakarta.enterprise.inject.Produces @jakarta.enterprise.context.Dependent\n"
+        + "  public Api make() { return a -> a; }\n"
+        + "}\n"));
+
+    assertGenerated(result);
+    assertTrue(result.warnings.toString(),
+        result.hasWarning("marker hook is not applied to produced bean test.h.Api"));
+  }
+
+  @Test
   public void noHooksNoSubclass() throws IOException {
     Result result = compile(Map.of("test/h/Bean", "package test.h;\n"
         + "@jakarta.enterprise.context.Dependent public class Bean {\n"
