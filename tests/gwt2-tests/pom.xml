@@ -68,6 +68,11 @@
             <version>${crysknife.version}</version>
         </dependency>
         <dependency>
+            <groupId>org.treblereel.gwt.jakarta.validation</groupId>
+            <artifactId>validation-common</artifactId>
+            <version>0.5-SNAPSHOT</version>
+        </dependency>
+        <dependency>
             <groupId>org.gwtproject</groupId>
             <artifactId>gwt-user</artifactId>
             <version>${gwt.version}</version>
@@ -156,6 +161,11 @@
                         <path>
                             <groupId>io.crysknife.extensions</groupId>
                             <artifactId>crysknife-translation-generator</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-validation-generator</artifactId>
                             <version>${crysknife.version}</version>
                         </path>
                     </annotationProcessorPaths>

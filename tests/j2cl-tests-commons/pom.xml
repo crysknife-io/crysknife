@@ -63,6 +63,12 @@
             <version>${org.treblereel.j2cl.processors.version}</version>
         </dependency>
 
+        <dependency>
+            <groupId>org.treblereel.gwt.jakarta.validation</groupId>
+            <artifactId>validation-common</artifactId>
+            <version>0.5-SNAPSHOT</version>
+        </dependency>
+
         <!-- test dependencies -->
         <dependency>
             <groupId>org.treblereel.j2cl</groupId>
@@ -117,6 +123,11 @@
                         <path>
                             <groupId>io.crysknife.ui</groupId>
                             <artifactId>crysknife-ui-generator</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-validation-generator</artifactId>
                             <version>${crysknife.version}</version>
                         </path>
                         <path>

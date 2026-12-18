@@ -127,7 +127,7 @@ class Gwt2IntegrationTest {
 
   private static final List<String> SCENARIOS = List.of("scopes", "constructorInjection", "lazyFieldInjection", "fieldCycle",
       "privatePostConstructAndPreDestroy", "inheritedPrivatePostConstruct", "observers",
-      "producersAndDisposes", "subclassInterception", "circularDependencyGenericDefault",
+      "producersAndDisposes", "subclassInterception", "methodValidation", "circularDependencyGenericDefault",
       "unreadFieldDoesNotBreakStartup", "managedInstance", "safeHtmlScriptSrc", "injectedElements", "mutationObserverOnAttach", "isElementRoot",
       "isElementRootThroughProxy", "isElementWithoutRootThrows", "templateFileTemplate",
       "templatePrivateDataField", "templateUnreferencedDataField", "templateInjectedDataField",

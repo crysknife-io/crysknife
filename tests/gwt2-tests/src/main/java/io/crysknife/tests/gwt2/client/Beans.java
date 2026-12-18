@@ -226,4 +226,31 @@ public class Beans {
       return "ok";
     }
   }
+
+  public static class ValidatedOrder {
+    @jakarta.validation.constraints.NotBlank
+    private final String name;
+
+    public ValidatedOrder(String name) {
+      this.name = name;
+    }
+
+    public String getName() {
+      return name;
+    }
+  }
+
+  /** Parameters and return values validated on each call. */
+  @Dependent
+  public static class ValidatedOrders {
+    public String save(@jakarta.validation.Valid ValidatedOrder order,
+        @jakarta.validation.constraints.NotBlank String comment) {
+      return "saved " + order.getName();
+    }
+
+    @jakarta.validation.constraints.NotNull
+    public String find(@jakarta.validation.constraints.Min(1) int id) {
+      return id == 2 ? null : "order " + id;
+    }
+  }
 }
