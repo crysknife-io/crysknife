@@ -30,6 +30,10 @@ import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
 import jakarta.interceptor.InterceptorBinding;
 import jakarta.interceptor.InvocationContext;
+import jakarta.validation.Constraint;
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.Payload;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -76,6 +80,49 @@ public class MethodValidationBeans {
     @NotNull
     public String find(@Min(1) int id) {
       return id == 2 ? null : "order " + id;
+    }
+
+    public String tag(@MaxWords(max = 2) String label) {
+      return label;
+    }
+
+    /** {@code words} words. */
+    @MaxWords(max = 2)
+    public String describe(int words) {
+      StringBuilder text = new StringBuilder("w");
+      for (int i = 1; i < words; i++) {
+        text.append(" w");
+      }
+      return text.toString();
+    }
+  }
+
+  /** A user constraint with its own validator, which gets the attribute through initialize. */
+  @Constraint(validatedBy = MaxWordsValidator.class)
+  @Target({ElementType.FIELD, ElementType.METHOD, ElementType.PARAMETER})
+  @Retention(RetentionPolicy.RUNTIME)
+  public @interface MaxWords {
+
+    int max();
+
+    String message() default "must have at most {max} words";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
+  }
+
+  public static class MaxWordsValidator implements ConstraintValidator<MaxWords, String> {
+
+    private int max;
+
+    public void initialize(int max) {
+      this.max = max;
+    }
+
+    @Override
+    public boolean isValid(String value, ConstraintValidatorContext context) {
+      return value == null || value.trim().split(" +").length <= max;
     }
   }
 

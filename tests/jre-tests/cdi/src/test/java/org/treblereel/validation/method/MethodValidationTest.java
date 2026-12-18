@@ -84,6 +84,23 @@ public class MethodValidationTest extends AbstractTest {
   }
 
   @Test
+  public void customConstraintOnParameter() {
+    assertEquals("a b", orders.tag("a b"));
+    ConstraintViolation<?> violation = only(() -> orders.tag("a b c"));
+    assertEquals("tag.label", violation.getPropertyPath().toString());
+    assertEquals("must have at most 2 words", violation.getMessage());
+    assertEquals("a b c", violation.getInvalidValue());
+  }
+
+  @Test
+  public void customConstraintOnReturnValue() {
+    assertEquals("w w", orders.describe(2));
+    ConstraintViolation<?> violation = only(() -> orders.describe(3));
+    assertEquals("describe.<return value>", violation.getPropertyPath().toString());
+    assertEquals("must have at most 2 words", violation.getMessage());
+  }
+
+  @Test
   public void interfaceDeclaredConstraintsAreEnforced() {
     assertEquals("place.order.name", onlyPath(() -> orders.place(new Order(""))));
   }

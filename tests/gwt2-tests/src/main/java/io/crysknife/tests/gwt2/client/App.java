@@ -146,6 +146,10 @@ public class App implements EntryPoint {
           "cascaded argument: " + violationPath(() -> orders.save(new ValidatedOrder(""), "ok")));
       check("find.<return value>".equals(violationPath(() -> orders.find(2))),
           "return value: " + violationPath(() -> orders.find(2)));
+      check("tag.label".equals(violationPath(() -> orders.tag("a b c"))),
+          "custom constraint: " + violationPath(() -> orders.tag("a b c")));
+      check("must have at most 2 words".equals(violationMessage(() -> orders.tag("a b c"))),
+          "custom message: " + violationMessage(() -> orders.tag("a b c")));
     });
     scenario("circularDependencyGenericDefault", () -> {
       HasDefault<String> bean = lookup(CircularBean.class);
@@ -349,6 +353,16 @@ public class App implements EntryPoint {
         return e.getConstraintViolations().size() + " violations";
       }
       return e.getConstraintViolations().iterator().next().getPropertyPath().toString();
+    }
+  }
+
+  /** The message of the first violation the call throws, or what happened instead. */
+  private static String violationMessage(Runnable call) {
+    try {
+      call.run();
+      return "no violation";
+    } catch (jakarta.validation.ConstraintViolationException e) {
+      return e.getConstraintViolations().iterator().next().getMessage();
     }
   }
 

@@ -64,6 +64,21 @@ public class MethodValidationTest {
   }
 
   @Test
+  public void customConstraintOnParameter() {
+    assertEquals("a b", orders.tag("a b"));
+    ConstraintViolation<?> violation = only(() -> orders.tag("a b c"));
+    assertEquals("tag.label", violation.getPropertyPath().toString());
+    assertEquals("must have at most 2 words", violation.getMessage());
+  }
+
+  @Test
+  public void customConstraintOnReturnValue() {
+    ConstraintViolation<?> violation = only(() -> orders.describe(3));
+    assertEquals("describe.<return value>", violation.getPropertyPath().toString());
+    assertEquals("must have at most 2 words", violation.getMessage());
+  }
+
+  @Test
   public void interfaceDeclaredConstraintsAreEnforced() {
     ConstraintViolation<?> violation = only(() -> orders.place(new Order("")));
     assertEquals("place.order.name", violation.getPropertyPath().toString());

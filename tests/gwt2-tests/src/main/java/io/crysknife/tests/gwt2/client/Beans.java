@@ -252,5 +252,37 @@ public class Beans {
     public String find(@jakarta.validation.constraints.Min(1) int id) {
       return id == 2 ? null : "order " + id;
     }
+
+    public String tag(@MaxWords(max = 2) String label) {
+      return label;
+    }
+  }
+
+  /** A user constraint with its own validator, which gets the attribute through initialize. */
+  @jakarta.validation.Constraint(validatedBy = MaxWordsValidator.class)
+  @Target({ElementType.FIELD, ElementType.METHOD, ElementType.PARAMETER})
+  @Retention(RetentionPolicy.RUNTIME)
+  public @interface MaxWords {
+    int max();
+
+    String message() default "must have at most {max} words";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends jakarta.validation.Payload>[] payload() default {};
+  }
+
+  public static class MaxWordsValidator
+      implements jakarta.validation.ConstraintValidator<MaxWords, String> {
+    private int max;
+
+    public void initialize(int max) {
+      this.max = max;
+    }
+
+    @Override
+    public boolean isValid(String value, jakarta.validation.ConstraintValidatorContext context) {
+      return value == null || value.trim().split(" +").length <= max;
+    }
   }
 }
