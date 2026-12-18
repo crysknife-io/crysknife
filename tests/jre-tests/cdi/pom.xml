@@ -74,6 +74,16 @@
             <version>${project.version}</version>
         </dependency>
         <dependency>
+            <groupId>io.crysknife.extensions</groupId>
+            <artifactId>crysknife-validation-generator</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.treblereel.gwt.jakarta.validation</groupId>
+            <artifactId>validation-common</artifactId>
+            <version>0.5-SNAPSHOT</version>
+        </dependency>
+        <dependency>
             <groupId>org.treblereel.gwt.jakarta.websocket</groupId>
             <artifactId>common</artifactId>
         </dependency>
