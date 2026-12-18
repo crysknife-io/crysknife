@@ -47,6 +47,7 @@ import io.crysknife.exception.GenerationException;
 import io.crysknife.exception.UnableToCompleteException;
 import io.crysknife.generator.api.GeneratorOrder;
 import io.crysknife.generator.api.IOCGenerator;
+import io.crysknife.generator.api.InvocationHook;
 import io.crysknife.generator.api.WiringElementType;
 import io.github.classgraph.ClassInfo;
 import io.github.classgraph.ClassInfoList;
@@ -87,6 +88,8 @@ public class IOCContext {
     private final BeanDefinitionFactory beanDefinitionFactory;
 
     private final Set<Runnable> tasks = new LinkedHashSet<>();
+
+    private final List<InvocationHook> invocationHooks = new ArrayList<>();
 
     public IOCContext(GenerationContext generationContext) {
         this.generationContext = generationContext;
@@ -178,6 +181,16 @@ public class IOCContext {
 
     public Set<TypeMirror> getOrderedBeans() {
         return orderedBeans;
+    }
+
+    /** Adds code that runs around the business methods the hook applies to. */
+    public void addInvocationHook(InvocationHook hook) {
+        invocationHooks.add(hook);
+    }
+
+    /** The hooks generators added, in the order they added them. */
+    public List<InvocationHook> getInvocationHooks() {
+        return Collections.unmodifiableList(invocationHooks);
     }
 
     public List<String> getBuildIn() {

@@ -54,6 +54,7 @@ import io.crysknife.task.FireBeforeTask;
 import io.crysknife.task.HiddenPrivateMethodCheckTask;
 import io.crysknife.task.IOCProviderTask;
 import io.crysknife.task.InterceptorBindingProcessorTask;
+import io.crysknife.task.InvocationHookTask;
 import io.crysknife.task.MethodParamDecoratorTask;
 import io.crysknife.task.ProcessGraphTask;
 import io.crysknife.task.ProcessSubClassesTask;
@@ -130,6 +131,7 @@ public class ApplicationProcessor extends AbstractProcessor {
         taskGroup.addTask(new ProcessGraphTask(iocContext, logger, application));
         taskGroup.addTask(new HiddenPrivateMethodCheckTask(iocContext, logger));
         taskGroup.addTask(new InterceptorBindingProcessorTask(iocContext, logger));
+        taskGroup.addTask(new InvocationHookTask(iocContext, logger));
         taskGroup.addTask(new DecoratorProcessorTask(iocContext, logger));
         taskGroup.addTask(new MethodParamDecoratorTask(iocContext, logger));
         taskGroup.addTask(new FactoryGeneratorTask(iocContext, logger));

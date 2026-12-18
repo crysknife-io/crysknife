@@ -71,7 +71,7 @@ public abstract class AbstractBeanFactoryWriter extends AbstractFactoryWriter {
       Map<String, Object> root);
 
   /**
-   * The expression that creates the bean instance. A bean with intercepted methods is created
+   * The expression that creates the bean instance. A bean with intercepted or hooked methods is created
    * as its generated subclass, with the interceptor instances of the instance first: they are
    * {@code @Dependent} objects of the instance, created with it, destroyed with it.
    */
@@ -80,7 +80,8 @@ public abstract class AbstractBeanFactoryWriter extends AbstractFactoryWriter {
     String constructorParams = (String) root.get("constructorParams");
     List<String> arguments = new ArrayList<>();
     String type = beanDefinition.getSimpleClassName();
-    if (!beanDefinition.getInterceptedMethods().isEmpty()) {
+    if (!beanDefinition.getInterceptedMethods().isEmpty()
+        || !beanDefinition.getInvocationHooks().isEmpty()) {
       AbstractInterceptedSubclassWriter.Subclass subclass = iocContext.getGenerationContext()
           .getPlatform().interceptedSubclassWriter(iocContext)
           .write(beanDefinition, (String) root.get("clazz"));
