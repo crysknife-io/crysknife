@@ -84,6 +84,7 @@
         <jakarta4g.websocket.version>0.1</jakarta4g.websocket.version>
         <mapper.json.version>0.12</mapper.json.version>
         <gson.version>2.15.0</gson.version>
+        <validation.impl.version>0.5-SNAPSHOT</validation.impl.version>
     </properties>
 
     <dependencyManagement>
@@ -101,6 +102,16 @@
                 <version>${j2cl.platform.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.treblereel.gwt.jakarta.validation</groupId>
+                <artifactId>validation-common</artifactId>
+                <version>${validation.impl.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.treblereel.gwt.jakarta.validation</groupId>
+                <artifactId>validation-processor</artifactId>
+                <version>${validation.impl.version}</version>
             </dependency>
 
 
