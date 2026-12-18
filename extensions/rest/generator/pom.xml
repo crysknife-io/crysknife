@@ -3,13 +3,13 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-rest-parent</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-rest-parent</artifactId>
     <version>9999-SNAPSHOT</version>
   </parent>
 
-  <artifactId>crysknife-ui-rest-generator</artifactId>
-  <name>Crysknife :: UI :: REST :: Generator</name>
+  <artifactId>crysknife-rest-generator</artifactId>
+  <name>Crysknife :: REST :: Generator</name>
   <description>Compile-time generator for @Inject Caller&lt;T&gt; REST client injection</description>
   <packaging>jar</packaging>
 
@@ -48,8 +48,8 @@
       <artifactId>crysknife-processor</artifactId>
     </dependency>
     <dependency>
-      <groupId>io.crysknife.ui</groupId>
-      <artifactId>crysknife-ui-rest-api</artifactId>
+      <groupId>io.crysknife.extensions</groupId>
+      <artifactId>crysknife-rest-api</artifactId>
     </dependency>
     <dependency>
       <groupId>junit</groupId>

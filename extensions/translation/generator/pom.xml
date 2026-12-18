@@ -3,13 +3,13 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-translation-parent</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-translation-parent</artifactId>
     <version>9999-SNAPSHOT</version>
   </parent>
 
-  <artifactId>crysknife-ui-translation-generator</artifactId>
-  <name>Crysknife :: UI :: Translation :: Generator</name>
+  <artifactId>crysknife-translation-generator</artifactId>
+  <name>Crysknife :: Translation :: Generator</name>
   <description>Generates @TranslationBundle implementations: goog.getMsg and XTB on J2CL, GWT Messages on GWT 2</description>
   <packaging>jar</packaging>
 
@@ -60,8 +60,8 @@
       <artifactId>closure-compiler</artifactId>
     </dependency>
     <dependency>
-      <groupId>io.crysknife.ui</groupId>
-      <artifactId>crysknife-ui-translation-api</artifactId>
+      <groupId>io.crysknife.extensions</groupId>
+      <artifactId>crysknife-translation-api</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>

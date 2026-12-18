@@ -14,6 +14,7 @@
            - [1.3.1.3 J2CL Maven Plugin](#1313-j2cl-maven-plugin)
            - [1.3.1.4 Jakarta CDI](#1314-jakarta-cdi)
         - [1.3.2. Creating your first project](#132-creating-your-first-project)
+    - [1.4. Artifacts](#14-artifacts)
 - [2. A Gentle Introduction to CDI](#2-a-gentle-introduction-to-cdi)
     - [2.1. What is CDI?](#21-what-is-cdi)
     - [2.2. What is a Bean?](#22-what-is-a-bean)
@@ -321,13 +322,13 @@ Data binding is written as on J2CL (see [Data Binding](#36-data-binding)):
 
 REST callers are written as on J2CL (see [REST Client](#37-rest-client)):
 
-* depend on `io.crysknife.ui:crysknife-ui-rest-api`, and inherit its module (it brings the REST client and the JSON mapper):
+* depend on `io.crysknife.extensions:crysknife-rest-api`, and inherit its module (it brings the REST client and the JSON mapper):
 
 ```xml
 <inherits name="io.crysknife.ui.rest.CrysknifeRest"/>
 ```
 
-* add `io.crysknife.ui:crysknife-ui-rest-generator` **and** `crysknife-ui-rest-api` to the `annotationProcessorPaths`: the processor finds the default `RestConfig` there. Without the api the build passes but the application fails at startup with `No beans matched org.treblereel.gwt.rest.client.RestConfig`.
+* add `io.crysknife.extensions:crysknife-rest-generator` **and** `crysknife-rest-api` to the `annotationProcessorPaths`: the processor finds the default `RestConfig` there. Without the api the build passes but the application fails at startup with `No beans matched org.treblereel.gwt.rest.client.RestConfig`.
 * the models and `@Path` interfaces are GWT sources: a shared module ships its `.java` files and a module descriptor with `<source path=""/>`.
 * JSON numbers are JavaScript numbers: a `long` above 2^53 loses precision, as on J2CL.
 
@@ -335,28 +336,28 @@ REST callers are written as on J2CL (see [REST Client](#37-rest-client)):
 
 Endpoints are written as on J2CL (see [WebSocket Client](#38-websocket-client)):
 
-* depend on `io.crysknife.ui:crysknife-ui-websocket-api`, and inherit its module:
+* depend on `io.crysknife.extensions:crysknife-websocket-api`, and inherit its module:
 
 ```xml
 <inherits name="io.crysknife.ui.websocket.CrysknifeWebSocket"/>
 ```
 
-* add `io.crysknife.ui:crysknife-ui-websocket-generator` to the `annotationProcessorPaths`.
+* add `io.crysknife.extensions:crysknife-websocket-generator` to the `annotationProcessorPaths`.
 
 ### Translations on GWT 2
 
 `@TranslationBundle` interfaces and their `.properties`/`.json` files are written as on J2CL (see [Internationalization](#35-internationalization-i18n)), and the bundles return the same strings. On GWT 2 they are built on GWT's own i18n: each bundle gets a generated `com.google.gwt.i18n.client.Messages` interface, and GWT compiles one permutation per language.
 
-* Depend on `crysknife-ui-translation-api` (the annotations and their GWT module), or on `crysknife-ui-core`, which includes it:
+* Depend on `crysknife-translation-api` (the annotations and their GWT module), or on `crysknife-ui-core`, which includes it:
 
 ```xml
 <dependency>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-translation-api</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-translation-api</artifactId>
 </dependency>
 ```
 
-* Add `crysknife-ui-translation-generator` to the `annotationProcessorPaths`, next to `crysknife-processor`; `crysknife-ui-generator` brings it too.
+* Add `crysknife-translation-generator` to the `annotationProcessorPaths`, next to `crysknife-processor`; `crysknife-ui-generator` brings it too.
 * Inherit the translations and declare each language with its own `extend-property`:
 
 ```xml
@@ -369,6 +370,20 @@ A language that has a `Msgs_de.properties` file but no `extend-property` is neve
 
 * The language is picked when the page loads: `?locale=ru` in the URL, or `<meta name="gwt:property" content="locale=ru">` in the host page. `ru_RU` falls back to `ru`, then to the default messages.
 * A file without a language suffix (`Msgs.properties`) is not used, as on J2CL: the default messages are the `defaultValue`s of `@TranslationKey`.
+
+## 1.4. Artifacts
+
+Each extension of the DI core is an API for the application and a generator for the `annotationProcessorPaths`:
+
+| Group | Artifacts |
+|---|---|
+| `io.crysknife` | `crysknife-annotations`, `crysknife-core`, `crysknife-processor` |
+| `io.crysknife.ui` | `crysknife-ui-core`, `crysknife-ui-generator`, `crysknife-ui-databinding-api`, `crysknife-ui-databinding-generator` |
+| `io.crysknife.extensions` | `crysknife-translation-api`, `crysknife-translation-generator`, `crysknife-rest-api`, `crysknife-rest-generator`, `crysknife-websocket-api`, `crysknife-websocket-generator`, `crysknife-security-api` |
+
+The `bom` (`io.crysknife:bom`) manages the versions of all of them.
+
+Translations, REST, WebSocket and security used to be published as `io.crysknife.ui:crysknife-ui-*`: switch to the new coordinates when you upgrade. Only the coordinates changed; the packages and the GWT module names (`io.crysknife.ui.rest.CrysknifeRest`, ...) are the same.
 
 # 2. A Gentle Introduction to CDI
 
@@ -1931,8 +1946,8 @@ Add the security dependency:
 
 ```xml
 <dependency>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-security-api</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-security-api</artifactId>
     <version>${crysknife.version}</version>
 </dependency>
 ```
@@ -2635,8 +2650,8 @@ Add the following dependencies to your `pom.xml`:
 ```xml
 <!-- REST client runtime (transitively includes jakarta4g-rest API and JSON Mapper) -->
 <dependency>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-rest-api</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-rest-api</artifactId>
     <version>${crysknife.version}</version>
 </dependency>
 
@@ -2654,8 +2669,8 @@ Add the generator to your annotation processor paths in `maven-compiler-plugin`.
 <annotationProcessorPaths>
     <!-- ... other crysknife processors ... -->
     <path>
-        <groupId>io.crysknife.ui</groupId>
-        <artifactId>crysknife-ui-rest-generator</artifactId>
+        <groupId>io.crysknife.extensions</groupId>
+        <artifactId>crysknife-rest-generator</artifactId>
         <version>${crysknife.version}</version>
     </path>
 </annotationProcessorPaths>
@@ -2801,8 +2816,8 @@ Add the following dependencies to your `pom.xml`:
 ```xml
 <!-- WebSocket CDI API (WebSocketConnector) -->
 <dependency>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-websocket-api</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-websocket-api</artifactId>
     <version>${crysknife.version}</version>
 </dependency>
 
@@ -2815,8 +2830,8 @@ Add the following dependencies to your `pom.xml`:
 
 <!-- WebSocket code generator (compile-time only) -->
 <dependency>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-websocket-generator</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-websocket-generator</artifactId>
     <version>${crysknife.version}</version>
     <scope>provided</scope>
 </dependency>

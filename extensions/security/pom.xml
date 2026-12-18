@@ -8,9 +8,8 @@
     <version>9999-SNAPSHOT</version>
   </parent>
 
-  <groupId>io.crysknife.ui</groupId>
-  <artifactId>crysknife-ui-security-parent</artifactId>
-  <name>Crysknife :: UI :: Security</name>
+  <artifactId>crysknife-security-parent</artifactId>
+  <name>Crysknife :: Security</name>
   <description>Security module for crysknife</description>
   <packaging>pom</packaging>
 

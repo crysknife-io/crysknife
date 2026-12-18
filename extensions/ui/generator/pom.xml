@@ -73,13 +73,13 @@
     </dependency>
     <dependency>
       <!-- TemplateGenerator names the generated bundle implementations -->
-      <groupId>io.crysknife.ui</groupId>
-      <artifactId>crysknife-ui-translation-generator</artifactId>
+      <groupId>io.crysknife.extensions</groupId>
+      <artifactId>crysknife-translation-generator</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>
-      <groupId>io.crysknife.ui</groupId>
-      <artifactId>crysknife-ui-security-api</artifactId>
+      <groupId>io.crysknife.extensions</groupId>
+      <artifactId>crysknife-security-api</artifactId>
     </dependency>
     <dependency>
       <groupId>com.google.code.gson</groupId>
@@ -120,7 +120,7 @@
                 <excludes>
                   <exclude>io.crysknife:crysknife-processor</exclude>
                   <!-- its own artifact: a second copy would register the generator twice -->
-                  <exclude>io.crysknife.ui:crysknife-ui-translation-generator</exclude>
+                  <exclude>io.crysknife.extensions:crysknife-translation-generator</exclude>
                   <exclude>org.freemarker:freemarker</exclude>
                   <exclude>io.github.classgraph:classgraph</exclude>
                   <exclude>com.github.javaparser:javaparser-core</exclude>

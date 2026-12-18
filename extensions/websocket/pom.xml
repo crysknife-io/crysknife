@@ -10,9 +10,8 @@
     <version>9999-SNAPSHOT</version>
   </parent>
 
-  <groupId>io.crysknife.ui</groupId>
-  <artifactId>crysknife-ui-websocket-parent</artifactId>
-  <name>Crysknife :: UI :: WebSocket</name>
+  <artifactId>crysknife-websocket-parent</artifactId>
+  <name>Crysknife :: WebSocket</name>
   <description>Jakarta WebSocket client integration for crysknife DI</description>
   <packaging>pom</packaging>
 

@@ -3,19 +3,19 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-websocket-parent</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-websocket-parent</artifactId>
     <version>9999-SNAPSHOT</version>
   </parent>
 
-  <artifactId>crysknife-ui-websocket-api</artifactId>
+  <artifactId>crysknife-websocket-api</artifactId>
   <properties>
     <!-- GWT 2.13 reads Java 17 at most: GWT2 applications compile these sources and classes -->
     <maven.compiler.release>17</maven.compiler.release>
   </properties>
   <packaging>jar</packaging>
 
-  <name>Crysknife :: UI :: WebSocket :: API</name>
+  <name>Crysknife :: WebSocket :: API</name>
   <description>Runtime API for jakarta4g-websocket integration with crysknife DI</description>
 
   <developers>

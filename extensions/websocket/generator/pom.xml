@@ -5,13 +5,13 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-websocket-parent</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-websocket-parent</artifactId>
     <version>9999-SNAPSHOT</version>
   </parent>
 
-  <artifactId>crysknife-ui-websocket-generator</artifactId>
-  <name>Crysknife :: UI :: WebSocket :: Generator</name>
+  <artifactId>crysknife-websocket-generator</artifactId>
+  <name>Crysknife :: WebSocket :: Generator</name>
   <description>Compile-time generator for @ClientEndpoint CDI beans and WebSocketConnector injection</description>
   <packaging>jar</packaging>
 
@@ -50,8 +50,8 @@
       <artifactId>crysknife-processor</artifactId>
     </dependency>
     <dependency>
-      <groupId>io.crysknife.ui</groupId>
-      <artifactId>crysknife-ui-websocket-api</artifactId>
+      <groupId>io.crysknife.extensions</groupId>
+      <artifactId>crysknife-websocket-api</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>

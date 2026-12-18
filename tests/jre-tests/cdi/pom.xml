@@ -69,8 +69,8 @@
             <artifactId>crysknife-ui-databinding-generator</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.crysknife.ui</groupId>
-            <artifactId>crysknife-ui-websocket-generator</artifactId>
+            <groupId>io.crysknife.extensions</groupId>
+            <artifactId>crysknife-websocket-generator</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

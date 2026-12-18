@@ -8,9 +8,8 @@
     <version>9999-SNAPSHOT</version>
   </parent>
 
-  <groupId>io.crysknife.ui</groupId>
-  <artifactId>crysknife-ui-rest-parent</artifactId>
-  <name>Crysknife :: UI :: REST</name>
+  <artifactId>crysknife-rest-parent</artifactId>
+  <name>Crysknife :: REST</name>
   <description>Jakarta REST client integration for crysknife DI</description>
   <packaging>pom</packaging>
 

@@ -3,19 +3,19 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-rest-parent</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-rest-parent</artifactId>
     <version>9999-SNAPSHOT</version>
   </parent>
 
-  <artifactId>crysknife-ui-rest-api</artifactId>
+  <artifactId>crysknife-rest-api</artifactId>
   <properties>
     <!-- GWT 2.13 reads Java 17 at most: GWT2 applications compile these sources and classes -->
     <maven.compiler.release>17</maven.compiler.release>
   </properties>
   <packaging>jar</packaging>
 
-  <name>Crysknife :: UI :: REST :: API</name>
+  <name>Crysknife :: REST :: API</name>
   <description>Runtime API for jakarta4g-rest integration with crysknife DI</description>
 
   <developers>

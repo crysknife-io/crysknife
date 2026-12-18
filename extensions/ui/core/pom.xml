@@ -42,8 +42,8 @@
   <dependencies>
     <dependency>
       <!-- @TranslationBundle and @TranslationKey, in their own artifact so that GWT 2 apps can use them without this one -->
-      <groupId>io.crysknife.ui</groupId>
-      <artifactId>crysknife-ui-translation-api</artifactId>
+      <groupId>io.crysknife.extensions</groupId>
+      <artifactId>crysknife-translation-api</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>
@@ -51,8 +51,8 @@
       <artifactId>crysknife-core</artifactId>
     </dependency>
     <dependency>
-      <groupId>io.crysknife.ui</groupId>
-      <artifactId>crysknife-ui-security-api</artifactId>
+      <groupId>io.crysknife.extensions</groupId>
+      <artifactId>crysknife-security-api</artifactId>
     </dependency>
     <dependency>
       <groupId>com.google.elemental2</groupId>

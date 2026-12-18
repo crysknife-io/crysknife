@@ -8,9 +8,8 @@
     <version>9999-SNAPSHOT</version>
   </parent>
 
-  <groupId>io.crysknife.ui</groupId>
-  <artifactId>crysknife-ui-translation-parent</artifactId>
-  <name>Crysknife :: UI :: Translation</name>
+  <artifactId>crysknife-translation-parent</artifactId>
+  <name>Crysknife :: Translation</name>
   <description>Translation bundles (@TranslationBundle) for J2CL and GWT 2</description>
   <packaging>pom</packaging>
 

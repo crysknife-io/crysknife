@@ -80,8 +80,8 @@
         </dependency>
 
         <dependency>
-            <groupId>io.crysknife.ui</groupId>
-            <artifactId>crysknife-ui-rest-api</artifactId>
+            <groupId>io.crysknife.extensions</groupId>
+            <artifactId>crysknife-rest-api</artifactId>
         </dependency>
         <dependency>
             <groupId>org.treblereel.gwt.jakarta</groupId>
@@ -100,8 +100,8 @@
         </dependency>
 
         <dependency>
-            <groupId>io.crysknife.ui</groupId>
-            <artifactId>crysknife-ui-websocket-api</artifactId>
+            <groupId>io.crysknife.extensions</groupId>
+            <artifactId>crysknife-websocket-api</artifactId>
         </dependency>
 
         <dependency>
