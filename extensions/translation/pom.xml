@@ -3,11 +3,12 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>parent</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-extensions-parent</artifactId>
     <version>9999-SNAPSHOT</version>
   </parent>
 
+  <groupId>io.crysknife.ui</groupId>
   <artifactId>crysknife-ui-translation-parent</artifactId>
   <name>Crysknife :: UI :: Translation</name>
   <description>Translation bundles (@TranslationBundle) for J2CL and GWT 2</description>

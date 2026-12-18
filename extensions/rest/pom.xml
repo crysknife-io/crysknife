@@ -3,14 +3,15 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>parent</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-extensions-parent</artifactId>
     <version>9999-SNAPSHOT</version>
   </parent>
 
-  <artifactId>crysknife-ui-databinding-parent</artifactId>
-  <name>Crysknife :: UI :: DataBinding</name>
-  <description>Two-way data binding between Java models and UI elements</description>
+  <groupId>io.crysknife.ui</groupId>
+  <artifactId>crysknife-ui-rest-parent</artifactId>
+  <name>Crysknife :: UI :: REST</name>
+  <description>Jakarta REST client integration for crysknife DI</description>
   <packaging>pom</packaging>
 
   <developers>

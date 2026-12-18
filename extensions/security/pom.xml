@@ -3,15 +3,15 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>io.crysknife</groupId>
-    <artifactId>crysknife-parent</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-extensions-parent</artifactId>
     <version>9999-SNAPSHOT</version>
   </parent>
 
   <groupId>io.crysknife.ui</groupId>
-  <artifactId>parent</artifactId>
-  <name>Crysknife :: UI</name>
-  <description>UI modules parent</description>
+  <artifactId>crysknife-ui-security-parent</artifactId>
+  <name>Crysknife :: UI :: Security</name>
+  <description>Security module for crysknife</description>
   <packaging>pom</packaging>
 
   <developers>
@@ -21,16 +21,6 @@
       <email>chani.liet@gmail.com</email>
     </developer>
   </developers>
-
-  <modules>
-    <module>core</module>
-    <module>translation</module>
-    <module>generator</module>
-    <module>databinding</module>
-    <module>rest</module>
-    <module>security</module>
-    <module>websocket</module>
-  </modules>
 
   <licenses>
     <license>
@@ -44,5 +34,9 @@
     <name>Treblereel</name>
     <url>https://github.com/treblereel</url>
   </organization>
+
+  <modules>
+    <module>api</module>
+  </modules>
 
 </project>

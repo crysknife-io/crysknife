@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>parent</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-extensions-parent</artifactId>
     <version>9999-SNAPSHOT</version>
   </parent>
 
-  <artifactId>crysknife-ui-rest-parent</artifactId>
-  <name>Crysknife :: UI :: REST</name>
-  <description>Jakarta REST client integration for crysknife DI</description>
+  <groupId>io.crysknife.ui</groupId>
+  <artifactId>crysknife-ui-websocket-parent</artifactId>
+  <name>Crysknife :: UI :: WebSocket</name>
+  <description>Jakarta WebSocket client integration for crysknife DI</description>
   <packaging>pom</packaging>
 
   <developers>
@@ -38,5 +41,4 @@
     <module>api</module>
     <module>generator</module>
   </modules>
-
 </project>
