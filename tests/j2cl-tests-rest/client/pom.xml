@@ -34,8 +34,8 @@
             <version>${crysknife.version}</version>
         </dependency>
         <dependency>
-            <groupId>io.crysknife.ui</groupId>
-            <artifactId>crysknife-ui-rest-api</artifactId>
+            <groupId>io.crysknife.extensions</groupId>
+            <artifactId>crysknife-rest-api</artifactId>
             <version>${crysknife.version}</version>
         </dependency>
         <dependency>
@@ -71,8 +71,8 @@
                             <version>${crysknife.version}</version>
                         </path>
                         <path>
-                            <groupId>io.crysknife.ui</groupId>
-                            <artifactId>crysknife-ui-rest-generator</artifactId>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-rest-generator</artifactId>
                             <version>${crysknife.version}</version>
                         </path>
                         <path>
