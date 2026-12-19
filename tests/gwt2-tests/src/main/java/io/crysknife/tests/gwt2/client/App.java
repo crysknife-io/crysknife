@@ -20,6 +20,7 @@ import jakarta.inject.Inject;
 import com.google.gwt.core.client.EntryPoint;
 import elemental2.core.Function;
 import elemental2.dom.DomGlobal;
+import elemental2.dom.Element;
 import elemental2.dom.HTMLButtonElement;
 import elemental2.dom.HTMLDivElement;
 import elemental2.dom.HTMLElement;
@@ -219,6 +220,22 @@ public class App implements EntryPoint {
           .getAsAny("color").asString();
       root.remove();
       check("rgb(1, 2, 3)".equals(color), "stylesheet not applied, color " + color);
+    });
+    scenario("templatePageCssOverridesComponent", () -> {
+      // template CSS is in a cascade layer: a page rule of the same specificity wins
+      FromFile bean = lookup(FromFile.class);
+      HTMLElement root = bean.getElement();
+      DomGlobal.document.body.appendChild(root);
+      Element style = DomGlobal.document.createElement("style");
+      style.textContent = ".gwt2-file-template p { color: rgb(4, 5, 6); }";
+      DomGlobal.document.head.appendChild(style);
+      Function computedStyle =
+          Js.uncheckedCast(Js.asPropertyMap(DomGlobal.window).get("getComputedStyle"));
+      String color = Js.asPropertyMap(computedStyle.call(DomGlobal.window, bean.text))
+          .getAsAny("color").asString();
+      style.remove();
+      root.remove();
+      check("rgb(4, 5, 6)".equals(color), "component rule won over the page, color " + color);
     });
     scenario("templatePrivateDataField", () -> {
       PrivateFields bean = lookup(PrivateFields.class);

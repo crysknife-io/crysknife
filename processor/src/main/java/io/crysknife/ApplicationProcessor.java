@@ -64,6 +64,12 @@ import io.github.classgraph.ScanResult;
 
 public class ApplicationProcessor extends AbstractProcessor {
 
+    /**
+     * The cascade layer that {@code @Templated} stylesheets are wrapped in; {@code none} installs
+     * them unlayered. Read by the template generator, declared here so javac accepts it.
+     */
+    public static final String CSS_LAYER_OPTION = "crysknife.cssLayer";
+
     @Override
     public SourceVersion getSupportedSourceVersion() {
         return SourceVersion.latestSupported();
@@ -71,7 +77,7 @@ public class ApplicationProcessor extends AbstractProcessor {
 
     @Override
     public Set<String> getSupportedOptions() {
-        return Set.of(PlatformSelector.OPTION);
+        return Set.of(PlatformSelector.OPTION, CSS_LAYER_OPTION);
     }
 
     @Override

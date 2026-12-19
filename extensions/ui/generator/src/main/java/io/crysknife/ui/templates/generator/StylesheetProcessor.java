@@ -20,6 +20,7 @@ import javax.lang.model.element.TypeElement;
 
 import com.google.auto.common.MoreElements;
 import com.google.common.base.Strings;
+import io.crysknife.ApplicationProcessor;
 import io.crysknife.generator.api.ClassMetaInfo;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.generator.context.oracle.Resource;
@@ -51,6 +52,19 @@ public class StylesheetProcessor {
     private static final String IMPORT_UNSUPPORTED = "@import is not supported in template "
             + "stylesheets (found in %s): template CSS is installed as an adopted stylesheet, where "
             + "browsers ignore @import; inline the imported CSS or load it with a <link> element";
+
+    /** The layer template CSS goes into unless {@code -Acrysknife.cssLayer} names another. */
+    static final String DEFAULT_LAYER = "crysknife.components";
+
+    private static final String NO_LAYER = "none";
+
+    /** A CSS layer name: identifiers joined by dots. */
+    private static final java.util.regex.Pattern LAYER_NAME = java.util.regex.Pattern.compile(
+            "-?[_a-zA-Z][_a-zA-Z0-9-]*(\\.-?[_a-zA-Z][_a-zA-Z0-9-]*)*");
+
+    private static final String INVALID_LAYER = "Invalid -A" + ApplicationProcessor.CSS_LAYER_OPTION
+            + " '%s': expected a CSS layer name (identifiers joined by dots, e.g. "
+            + DEFAULT_LAYER + ") or '" + NO_LAYER + "'";
 
     private final IOCContext iocContext;
     private final TemplatedGeneratorUtils templatedGeneratorUtils;
@@ -116,6 +130,30 @@ public class StylesheetProcessor {
                     templateContext.getStylesheet().getStyle());
         }
 
+        String layer = layer(type);
+        if (layer != null) {
+            content = "@layer " + layer + " {\n" + content + "\n}\n";
+        }
         templateDefinition.setCss(TemplatedGeneratorUtils.javaStringExpression(content));
+    }
+
+    /**
+     * The cascade layer for template CSS, or {@code null} for none: page styles outside layers
+     * then override component styles whatever their specificity.
+     */
+    private String layer(TypeElement type) {
+        String option = iocContext.getGenerationContext().getProcessingEnvironment().getOptions()
+                .get(ApplicationProcessor.CSS_LAYER_OPTION);
+        if (option == null) {
+            return DEFAULT_LAYER;
+        }
+        String layer = option.trim();
+        if (NO_LAYER.equals(layer)) {
+            return null;
+        }
+        if (!LAYER_NAME.matcher(layer).matches()) {
+            throw messages.abort(type, INVALID_LAYER, option);
+        }
+        return layer;
     }
 }
