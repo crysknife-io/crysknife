@@ -555,3 +555,55 @@ pre[class*="language-"] {
   border-left: 3px solid #2b9af3;
   background: #f0f7ff;
 }
+
+/*
+ * Layout utilities for the demo templates, which keep no style attributes:
+ * a strict style-src CSP blocks or reports those. They stand in for style
+ * attributes, which win over any normal rule (PatternFly's
+ * :is(.pf-v6-c-content ul) included), so they are !important. ck-m-0 comes
+ * first so the margin-* utilities after it win.
+ */
+.ck-m-0 { margin: 0 !important; }
+.ck-bold { font-weight: bold !important; }
+.ck-cols-1 { grid-template-columns: 1fr !important; }
+.ck-flex { display: flex !important; }
+.ck-gap-12 { gap: 12px !important; }
+.ck-gap-16 { gap: 16px !important; }
+.ck-gap-1rem { gap: 1rem !important; }
+.ck-gap-24 { gap: 24px !important; }
+.ck-gap-8 { gap: 8px !important; }
+.ck-grid { display: grid !important; }
+.ck-inline { display: inline !important; }
+.ck-inline-block { display: inline-block !important; }
+.ck-items-center { align-items: center !important; }
+.ck-list-none { list-style: none !important; }
+.ck-max-w-600 { max-width: 600px !important; }
+.ck-mb-4 { margin-bottom: 4px !important; }
+.ck-min-h-24 { min-height: 24px !important; }
+.ck-min-h-48 { min-height: 48px !important; }
+.ck-min-w-320 { min-width: 320px !important; }
+.ck-ml-8 { margin-left: 8px !important; }
+.ck-mono { font-family: monospace !important; }
+.ck-mt-12 { margin-top: 12px !important; }
+.ck-mt-4 { margin-top: 4px !important; }
+.ck-mt-8 { margin-top: 8px !important; }
+.ck-pl-0 { padding-left: 0 !important; }
+.ck-pl-20 { padding-left: 20px !important; }
+.ck-pl-28 { padding-left: 28px !important; }
+.ck-pre-line { white-space: pre-line !important; }
+.ck-text-085rem { font-size: 0.85rem !important; }
+.ck-text-12 { font-size: 12px !important; }
+.ck-text-13 { font-size: 13px !important; }
+.ck-w-100 { width: 100px !important; }
+.ck-w-140 { width: 140px !important; }
+.ck-w-160 { width: 160px !important; }
+.ck-w-170 { width: 170px !important; }
+.ck-w-180 { width: 180px !important; }
+.ck-w-200 { width: 200px !important; }
+.ck-w-220 { width: 220px !important; }
+.ck-w-300 { width: 300px !important; }
+.ck-w-400 { width: 400px !important; }
+.ck-w-60 { width: 60px !important; }
+.ck-w-700 { width: 700px !important; }
+.ck-w-80 { width: 80px !important; }
+.ck-wrap { flex-wrap: wrap !important; }

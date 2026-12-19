@@ -92,7 +92,7 @@ import jakarta.inject.Singleton;
             <p>Buttons</p>
         
             <div class="form-group" data-field="form">
-                <button id="button" class="input-inline" style="width: 200px;" data-field="button" placeholder="name">HTMLButtonElement</button>
+                <button id="button" class="input-inline ck-w-200" data-field="button" placeholder="name">HTMLButtonElement</button>
             </div>
         </div>
         </body>
