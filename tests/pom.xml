@@ -29,6 +29,7 @@
     <module>j2cl-tests-commons</module>
     <module>j2cl-tests-custom-policy</module>
     <module>j2cl-tests-rest</module>
+    <module>j2cl-tests-library</module>
     <module>j2cl-tests-navigation</module>
     <module>j2cl-tests-templates</module>
     <module>j2cl-tests-databinding</module>

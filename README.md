@@ -2805,6 +2805,42 @@ public RestConfig externalApiConfig() {
 Caller<PostService> externalPostCaller;
 ```
 
+### REST callers in a library module
+
+A library module has no `@Application`, so nothing is generated when it is compiled: `PostService_RestCaller`
+and the JSON mappers are written by the application's pass, like the factories of the library's beans. The
+library therefore does not refer to generated classes. Its beans inject `Caller<T>`, and a producer gives them
+the library's own `RestConfig`:
+
+```java
+@ApplicationScoped
+public class LibraryRest {
+
+    @Produces
+    @Named("library")
+    public RestConfig config() {
+        return RestConfig.builder().header("X-Requested-With", "my-app").build();
+    }
+}
+
+@ApplicationScoped
+public class PostStore {
+
+    @Inject
+    @Named("library")
+    Caller<PostService> posts;
+}
+```
+
+* the application wires the library's beans, `@Page` and `@Templated` classes and their `Caller<T>` points
+  when its `@Application(packages = ...)` covers their package;
+* a caller and a mapper are written once, also when the application injects `Caller<PostService>` itself;
+* the processor finds the library's classes with its class path scan, which covers the processor path: put the
+  library on the application's `annotationProcessorPaths`, next to `crysknife-processor`.
+
+`tests/j2cl-tests-library` is such a project: a library with a bean, a `@Page` and an injected caller, an
+application module with `@Application` only, and browser tests.
+
 ## 3.8. WebSocket Client
 
 Crysknife provides a CDI-managed WebSocket client built on top of Jakarta WebSocket annotations. You define a `@ClientEndpoint` bean with `@OnOpen`, `@OnMessage`, `@OnClose`, and `@OnError` lifecycle methods, and Crysknife generates the WebSocket proxy at compile time. Connection is managed via a type-safe `WebSocketConnector<T>` injectable.
