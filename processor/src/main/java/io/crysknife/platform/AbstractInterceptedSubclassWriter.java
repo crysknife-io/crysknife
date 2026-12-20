@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +43,7 @@ import com.google.auto.common.MoreTypes;
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.InjectionParameterDefinition;
 import io.crysknife.definition.InterceptorInfo;
+import io.crysknife.generator.api.InvocationHook;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
 
@@ -114,10 +116,17 @@ public abstract class AbstractInterceptedSubclassWriter {
         .map(info -> qualifiedName(info.getInterceptorType()))
         .forEach(fqdn -> interceptors.putIfAbsent(fqdn, "aroundInvoke" + interceptors.size()));
 
+    Set<ExecutableElement> overridden = new LinkedHashSet<>(
+        beanDefinition.getInterceptedMethods().keySet());
+    overridden.addAll(beanDefinition.getInvocationHooks().keySet());
     List<Method> methods = new ArrayList<>();
-    for (Map.Entry<ExecutableElement, List<InterceptorInfo>> entry : beanDefinition
-        .getInterceptedMethods().entrySet()) {
-      methods.add(method(beanType, entry.getKey(), entry.getValue(), interceptors, methods.size()));
+    for (ExecutableElement element : overridden) {
+      Method method = method(beanType, element,
+          beanDefinition.getInterceptedMethods().getOrDefault(element, List.of()), interceptors,
+          methods.size());
+      hooks(beanElement, element,
+          beanDefinition.getInvocationHooks().getOrDefault(element, List.of()), method);
+      methods.add(method);
     }
 
     List<? extends TypeParameterElement> typeParameters = beanElement.getTypeParameters();
@@ -166,7 +175,9 @@ public abstract class AbstractInterceptedSubclassWriter {
         .map(thrown -> "throw (" + thrown + ") e;")
         .orElse("throw new RuntimeException(e);");
 
-    method.firstInterceptor = interceptors.get(qualifiedName(chain.get(0).getInterceptorType()));
+    method.intercepted = !chain.isEmpty();
+    method.firstInterceptor = chain.isEmpty() ? null
+        : interceptors.get(qualifiedName(chain.get(0).getInterceptorType()));
     method.chain = chain.stream()
         .map(info -> String.format("ctx -> %s.%s(ctx)",
             interceptors.get(qualifiedName(info.getInterceptorType())),
@@ -175,6 +186,28 @@ public abstract class AbstractInterceptedSubclassWriter {
 
     platformData(element, method);
     return method;
+  }
+
+  /**
+   * The code of the invocation hooks of the method: they run in a helper method around the call
+   * of the bean's method, which the override calls, or the last step of the interceptor chain.
+   */
+  private void hooks(TypeElement bean, ExecutableElement element, List<InvocationHook> hooks,
+      Method method) {
+    method.target = "super." + method.name;
+    if (hooks.isEmpty()) {
+      return;
+    }
+    List<String> arguments = IntStream.range(0, element.getParameters().size())
+        .mapToObj(i -> "p" + i).collect(Collectors.toList());
+    String result = method.isVoid ? null : "result";
+    method.hooked = true;
+    method.invokeName = method.name + "$invoke" + method.index;
+    method.target = method.invokeName;
+    method.before = hooks.stream().map(hook -> hook.before(bean, element, arguments))
+        .filter(code -> !code.isEmpty()).collect(Collectors.joining("\n            "));
+    method.after = hooks.stream().map(hook -> hook.after(bean, element, arguments, result))
+        .filter(code -> !code.isEmpty()).collect(Collectors.joining("\n            "));
   }
 
   /** Adds to {@code method} what only this platform's template needs. */
@@ -274,6 +307,12 @@ public abstract class AbstractInterceptedSubclassWriter {
     private String thrownTypes;
     private List<String> rethrown;
     private String firstInterceptor;
+    private boolean intercepted;
+    private boolean hooked;
+    private String invokeName;
+    private String target;
+    private String before = "";
+    private String after = "";
     private String chain;
     private String reflectiveLookup;
 
@@ -332,6 +371,34 @@ public abstract class AbstractInterceptedSubclassWriter {
 
     public String getFirstInterceptor() {
       return firstInterceptor;
+    }
+
+    /** Whether interceptors run around the method. */
+    public boolean isIntercepted() {
+      return intercepted;
+    }
+
+    /** Whether invocation hooks run around the method, in the method {@link #getInvokeName()}. */
+    public boolean isHooked() {
+      return hooked;
+    }
+
+    /** The helper that runs the hooks around the call of the bean's method. */
+    public String getInvokeName() {
+      return invokeName;
+    }
+
+    /** What the override calls with the arguments: the helper, or the bean's method. */
+    public String getTarget() {
+      return target;
+    }
+
+    public String getBefore() {
+      return before;
+    }
+
+    public String getAfter() {
+      return after;
     }
 
     public String getChain() {

@@ -43,6 +43,8 @@ import io.crysknife.tests.gwt2.client.Beans.SingletonBean;
 import io.crysknife.tests.gwt2.client.Beans.Trace;
 import io.crysknife.tests.gwt2.client.Beans.TracedBean;
 import io.crysknife.tests.gwt2.client.Beans.UnreadField;
+import io.crysknife.tests.gwt2.client.Beans.ValidatedOrder;
+import io.crysknife.tests.gwt2.client.Beans.ValidatedOrders;
 import io.crysknife.tests.gwt2.client.BindingBeans.Smoke;
 import io.crysknife.tests.gwt2.client.TemplateBeans.FromFile;
 import io.crysknife.tests.gwt2.client.binding.BindingScenarios;
@@ -136,6 +138,18 @@ public class App implements EntryPoint {
       String result = lookup(TracedBean.class).hello("gwt");
       check("[hello gwt]".equals(result), "returned " + result);
       check("gwt".equals(lookup(Trace.class).seen), "interceptor saw " + lookup(Trace.class).seen);
+    });
+    scenario("methodValidation", () -> {
+      ValidatedOrders orders = lookup(ValidatedOrders.class);
+      check("saved a".equals(orders.save(new ValidatedOrder("a"), "ok")), "valid call failed");
+      check("save.order.name".equals(violationPath(() -> orders.save(new ValidatedOrder(""), "ok"))),
+          "cascaded argument: " + violationPath(() -> orders.save(new ValidatedOrder(""), "ok")));
+      check("find.<return value>".equals(violationPath(() -> orders.find(2))),
+          "return value: " + violationPath(() -> orders.find(2)));
+      check("tag.label".equals(violationPath(() -> orders.tag("a b c"))),
+          "custom constraint: " + violationPath(() -> orders.tag("a b c")));
+      check("must have at most 2 words".equals(violationMessage(() -> orders.tag("a b c"))),
+          "custom message: " + violationMessage(() -> orders.tag("a b c")));
     });
     scenario("circularDependencyGenericDefault", () -> {
       HasDefault<String> bean = lookup(CircularBean.class);
@@ -326,6 +340,29 @@ public class App implements EntryPoint {
   private static void check(boolean condition, String message) {
     if (!condition) {
       throw new IllegalStateException(message);
+    }
+  }
+
+  /** The path of the only violation the call throws, or what happened instead. */
+  private static String violationPath(Runnable call) {
+    try {
+      call.run();
+      return "no violation";
+    } catch (jakarta.validation.ConstraintViolationException e) {
+      if (e.getConstraintViolations().size() != 1) {
+        return e.getConstraintViolations().size() + " violations";
+      }
+      return e.getConstraintViolations().iterator().next().getPropertyPath().toString();
+    }
+  }
+
+  /** The message of the first violation the call throws, or what happened instead. */
+  private static String violationMessage(Runnable call) {
+    try {
+      call.run();
+      return "no violation";
+    } catch (jakarta.validation.ConstraintViolationException e) {
+      return e.getConstraintViolations().iterator().next().getMessage();
     }
   }
 

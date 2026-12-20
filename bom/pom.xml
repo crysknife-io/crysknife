@@ -141,6 +141,12 @@
                 <artifactId>crysknife-security-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
+
+            <dependency>
+                <groupId>io.crysknife.extensions</groupId>
+                <artifactId>crysknife-validation-generator</artifactId>
+                <version>${project.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 

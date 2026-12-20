@@ -30,6 +30,7 @@
     <module>rest</module>
     <module>security</module>
     <module>websocket</module>
+    <module>validation</module>
   </modules>
 
   <licenses>
