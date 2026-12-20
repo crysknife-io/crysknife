@@ -18,7 +18,9 @@
  */
 package org.treblereel.validation.method;
 
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -26,6 +28,9 @@ import org.junit.Before;
 import org.junit.Test;
 import org.treblereel.AbstractTest;
 import org.treblereel.validation.method.MethodValidationBeans.CachedOrders;
+import org.treblereel.validation.method.MethodValidationBeans.CountedNotes;
+import org.treblereel.validation.method.MethodValidationBeans.CountingInterceptor;
+import org.treblereel.validation.method.MethodValidationBeans.NoteService;
 import org.treblereel.validation.method.MethodValidationBeans.Order;
 import org.treblereel.validation.method.MethodValidationBeans.OrderService;
 import org.treblereel.validation.method.MethodValidationBeans.StackedOrders;
@@ -124,27 +129,64 @@ public class MethodValidationTest extends AbstractTest {
   public void stackedConstraintsOnParametersAndReturnValue() {
     StackedOrders stacked = app.beanManager.lookupBean(StackedOrders.class).getInstance();
     assertEquals("ab", stacked.rename("ab", 1));
-    assertEquals("rename.name", onlyPath(() -> stacked.rename(null, 1)));
-    assertEquals("rename.name", onlyPath(() -> stacked.rename("", 1)));
-    assertEquals("rename.count", onlyPath(() -> stacked.rename("ab", 6)));
-    assertEquals("rename.<return value>", onlyPath(() -> stacked.rename("ab", 5)));
+    assertEquals(List.of("rename.name NotNull"), constraints(() -> stacked.rename(null, 1)));
+    assertEquals(List.of("rename.name Size"), constraints(() -> stacked.rename("", 1)));
+    assertEquals(List.of("rename.count Min"), constraints(() -> stacked.rename("ab", 0)));
+    assertEquals(List.of("rename.count Max"), constraints(() -> stacked.rename("ab", 6)));
+    assertEquals(List.of("rename.<return value> Size"),
+        constraints(() -> stacked.rename("ab", 5)));
+  }
+
+  @Test
+  public void everyConstraintOfOneArgumentIsChecked() {
+    StackedOrders stacked = app.beanManager.lookupBean(StackedOrders.class).getInstance();
+    assertEquals("abc", stacked.code("abc"));
+    assertEquals(List.of("code.code NotBlank", "code.code Size"),
+        constraints(() -> stacked.code("")));
+    assertEquals(List.of("code.code Size"), constraints(() -> stacked.code("ab")));
+    assertEquals(List.of("code.code NotBlank"), constraints(() -> stacked.code("   ")));
   }
 
   @Test
   public void validAndNotNullOnAnInterceptedMethod() {
     StackedOrders stacked = app.beanManager.lookupBean(StackedOrders.class).getInstance();
     assertNotNull(stacked.submit(new Order("a"), "ok"));
-    assertEquals("submit.order", onlyPath(() -> stacked.submit(null, "ok")));
+    assertEquals(List.of("submit.order NotNull"), constraints(() -> stacked.submit(null, "ok")));
     assertEquals("submit.order.name", onlyPath(() -> stacked.submit(new Order(""), "ok")));
-    assertEquals("submit.comment", onlyPath(() -> stacked.submit(new Order("a"), "   ")));
+    assertEquals(List.of("submit.comment Size"),
+        constraints(() -> stacked.submit(new Order("a"), "   ")));
   }
 
   @Test
   public void stackedConstraintsOnANormalScopedBean() {
     CachedOrders cached = app.beanManager.lookupBean(CachedOrders.class).getInstance();
     assertEquals("ab", cached.label("ab"));
-    assertEquals("label.name", onlyPath(() -> cached.label("")));
-    assertEquals("label.<return value>", onlyPath(() -> cached.label("a")));
+    assertEquals(List.of("label.name NotNull"), constraints(() -> cached.label(null)));
+    assertEquals(List.of("label.name Size"), constraints(() -> cached.label("")));
+    assertEquals(List.of("label.<return value> Size"), constraints(() -> cached.label("a")));
+  }
+
+  @Test
+  public void inheritedDefaultMethodIsValidated() {
+    NoteService notes = app.beanManager.lookupBean(NoteService.class).getInstance();
+    assertEquals("a", notes.note("a"));
+    assertEquals("note.text", onlyPath(() -> notes.note("")));
+  }
+
+  @Test
+  public void mostSpecificDefaultMethodIsCalledAndValidated() {
+    NoteService notes = app.beanManager.lookupBean(NoteService.class).getInstance();
+    assertEquals("AB", notes.label("ab"));
+    assertEquals("label.text", onlyPath(() -> notes.label("")));
+  }
+
+  @Test
+  public void inheritedDefaultMethodIsIntercepted() {
+    CountedNotes notes = app.beanManager.lookupBean(CountedNotes.class).getInstance();
+    int before = CountingInterceptor.calls;
+    assertEquals("a", notes.note("a"));
+    assertEquals(before + 1, CountingInterceptor.calls);
+    assertEquals("note.text", onlyPath(() -> notes.note("")));
   }
 
   private static Set<ConstraintViolation<?>> violations(Runnable call) {
@@ -161,6 +203,22 @@ public class MethodValidationTest extends AbstractTest {
     Set<ConstraintViolation<?>> violations = violations(call);
     assertEquals(violations.toString(), 1, violations.size());
     return violations.iterator().next();
+  }
+
+  /**
+   * Each violation as its path and the simple name of its constraint, sorted. The name is read
+   * from the message template, {@code {jakarta.validation.constraints.NotNull.message}}: the
+   * violations carry no constraint descriptor.
+   */
+  private static List<String> constraints(Runnable call) {
+    return violations(call).stream()
+        .map(v -> v.getPropertyPath() + " " + constraintName(v.getMessageTemplate()))
+        .sorted().collect(Collectors.toList());
+  }
+
+  private static String constraintName(String template) {
+    String name = template.substring(0, template.lastIndexOf(".message}"));
+    return name.substring(name.lastIndexOf('.') + 1);
   }
 
   private static String onlyPath(Runnable call) {

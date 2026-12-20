@@ -229,7 +229,10 @@ public class InterceptorBindingProcessorTask implements Task {
           continue;
         }
 
-        Set<String> methodBindings = getBindingAnnotations(method, bindingAnnotations);
+        // the bindings of an interface are not inherited, those of its default methods neither:
+        // an inherited default method is intercepted by the bindings of the class
+        Set<String> methodBindings = method.getEnclosingElement().getKind().isInterface()
+            ? new HashSet<>() : getBindingAnnotations(method, bindingAnnotations);
         methodBindings.addAll(classLevelBindings);
 
         if (methodBindings.isEmpty()) {

@@ -102,6 +102,12 @@
   - [3.8.5. Dual @OnMessage — Text and Binary](#385-dual-onmessage--text-and-binary)
   - [3.8.6. Lifecycle Callbacks](#386-lifecycle-callbacks)
   - [3.8.7. Limitations](#387-limitations)
+- [3.9. Bean Validation](#39-bean-validation)
+  - [3.9.1. Dependencies](#391-dependencies)
+  - [3.9.2. Constraints on Bean Methods](#392-constraints-on-bean-methods)
+  - [3.9.3. Handling Violations](#393-handling-violations)
+  - [3.9.4. Which Methods Are Validated](#394-which-methods-are-validated)
+  - [3.9.5. Limitations](#395-limitations)
 - [4. Contributing to Crysknife](#4-contributing-to-crysknife)
 - [5. Crysknife License](#5-crysknife-license)
 
@@ -379,7 +385,7 @@ Each extension of the DI core is an API for the application and a generator for 
 |---|---|
 | `io.crysknife` | `crysknife-annotations`, `crysknife-core`, `crysknife-processor` |
 | `io.crysknife.ui` | `crysknife-ui-core`, `crysknife-ui-generator`, `crysknife-ui-databinding-api`, `crysknife-ui-databinding-generator` |
-| `io.crysknife.extensions` | `crysknife-translation-api`, `crysknife-translation-generator`, `crysknife-rest-api`, `crysknife-rest-generator`, `crysknife-websocket-api`, `crysknife-websocket-generator`, `crysknife-security-api` |
+| `io.crysknife.extensions` | `crysknife-translation-api`, `crysknife-translation-generator`, `crysknife-rest-api`, `crysknife-rest-generator`, `crysknife-websocket-api`, `crysknife-websocket-generator`, `crysknife-security-api`, `crysknife-validation-generator` |
 
 The `bom` (`io.crysknife:bom`) manages the versions of all of them.
 
@@ -3033,6 +3039,123 @@ public void onError(Throwable error) { }       // error only — valid
 * At most one text `@OnMessage` and one binary `@OnMessage` per endpoint
 * `@OnOpen`, `@OnMessage`, `@OnClose` and `@OnError` methods must not be private, also when they are declared in a superclass of the endpoint: a private one fails the build
 * `@ClientEndpoint` subprotocols attribute is not processed (use `WebSocketConnector.subprotocol()` instead)
+
+## 3.9. Bean Validation
+
+Crysknife validates the parameters and return values of bean methods with [Jakarta Validation](https://jakarta.ee/specifications/bean-validation/) constraints, as CDI method validation does on the server. The constraints are checked by generated code, without reflection, on J2CL, GWT 2 and the JRE: the validators come from [validation-impl](https://github.com/treblereel/validation-impl), and Crysknife calls them around the bean's methods.
+
+### 3.9.1. Dependencies
+
+Put the generator on the `annotationProcessorPaths` next to the processor, and the validation runtime on the classpath:
+
+```xml
+<!-- Jakarta Validation runtime (J2CL and GWT 2 compatible); the version comes from io.crysknife:bom -->
+<dependency>
+    <groupId>org.treblereel.gwt.jakarta.validation</groupId>
+    <artifactId>validation-common</artifactId>
+</dependency>
+```
+
+```xml
+<annotationProcessorPaths>
+    <path>
+        <groupId>io.crysknife</groupId>
+        <artifactId>crysknife-processor</artifactId>
+        <version>${crysknife.version}</version>
+    </path>
+    <!-- method validation (compile-time only) -->
+    <path>
+        <groupId>io.crysknife.extensions</groupId>
+        <artifactId>crysknife-validation-generator</artifactId>
+        <version>${crysknife.version}</version>
+    </path>
+</annotationProcessorPaths>
+```
+
+The generator brings validation-impl's own processor with it: it writes the validators of the classes that `@Valid` cascades into, so these need nothing else. On GWT 2, the application's module inherits the validation module:
+
+```xml
+<inherits name="org.treblereel.gwt.jakarta.validation.Validation"/>
+```
+
+### 3.9.2. Constraints on Bean Methods
+
+Annotate the parameters and the return value with constraints, and with `@Valid` to validate the constraints of the object itself:
+
+```java
+public class Order {
+
+    @NotBlank
+    private final String name;
+
+    // ...
+}
+
+@Dependent
+public class OrderService {
+
+    @NotNull
+    public Receipt save(@Valid @NotNull Order order, @NotNull @Size(min = 1) String comment) {
+        return new Receipt();
+    }
+
+    public String find(@Min(1) @Max(1000) int id) {
+        return "order " + id;
+    }
+}
+```
+
+Every constraint of a parameter is checked, also when there are several on one: `comment` above must be neither `null` nor empty, and an argument that breaks both is reported twice. Custom constraints, with their own `ConstraintValidator`, work as well.
+
+Constraints declared on an interface method apply to its implementations:
+
+```java
+public interface OrderApi {
+
+    Receipt place(@Valid Order order);
+}
+
+@Dependent
+public class OrderService implements OrderApi {
+
+    @Override
+    public Receipt place(Order order) {  // order is validated
+        return new Receipt();
+    }
+}
+```
+
+### 3.9.3. Handling Violations
+
+An invalid call throws `jakarta.validation.ConstraintViolationException`: the parameters are checked before the method runs, which then does not run, and the return value after it returns. All the violations of the call are in the exception:
+
+```java
+try {
+    orderService.save(new Order(""), "");
+} catch (ConstraintViolationException e) {
+    for (ConstraintViolation<?> violation : e.getConstraintViolations()) {
+        // "save.order.name: must not be blank", "save.comment: must not be blank"
+        DomGlobal.console.log(violation.getPropertyPath() + ": " + violation.getMessage());
+    }
+}
+```
+
+### 3.9.4. Which Methods Are Validated
+
+The bean is created as a generated subclass, the one interceptors use (see [2.9 Interceptors](#29-interceptors)), which overrides each validated method. So the call is validated wherever it comes from: another bean, the bean itself, or a client proxy of a normal-scoped bean.
+
+* A method is validated if it, or the method it overrides or implements, has a constraint or `@Valid` on a parameter or on its result.
+* The methods a bean inherits are validated too: those of its superclasses and the default methods of its interfaces.
+* Interceptors run first: the parameters are validated as the last interceptor passes them on, and the return value before the interceptors see it.
+* Constraints are validated in the `Default` group.
+
+### 3.9.5. Limitations
+
+* Only beans Crysknife creates are validated. A produced bean (from a `@Produces` method) is not subclassed: its methods are not validated, and the build warns about it.
+* A validated method must not be `private`, `static` or `final`, and a bean with validated methods must not be `final` and needs a non-private constructor: the build fails otherwise.
+* Only the `Default` group is validated: a constraint that names other groups is not checked on method calls.
+* Parameter constraints are declared on the method that is overridden, not added by the overriding one, as Jakarta Validation requires: the build fails on a constraint added there.
+* Cross-parameter constraints, constraints on constructor parameters and `@ValidateOnExecution` are not supported: the build fails on them.
 
 # 4. Contributing to Crysknife
 
