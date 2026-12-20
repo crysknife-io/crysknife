@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.crysknife.tests</groupId>
+        <artifactId>j2cl-tests-library-parent</artifactId>
+        <version>9999-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>j2cl-tests-library-lib</artifactId>
+    <name>Crysknife :: Tests :: J2CL :: Library :: Lib</name>
+    <description>A library without @Application: a bean, a page, a RestConfig producer and an
+        injected REST caller. The processors have nothing to do here; the application's pass
+        generates for these classes</description>
+
+    <properties>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>j2cl-tests-library-shared</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.crysknife</groupId>
+            <artifactId>crysknife-core</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.crysknife.ui</groupId>
+            <artifactId>crysknife-ui-core</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.crysknife.extensions</groupId>
+            <artifactId>crysknife-rest-api</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.treblereel.j2cl.processors</groupId>
+            <artifactId>annotations</artifactId>
+            <version>${org.treblereel.j2cl.processors.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <resources>
+            <!-- the sources, for the J2CL build of the application -->
+            <resource>
+                <directory>src/main/java</directory>
+                <includes>
+                    <include>**/*.java</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${maven.compiler.plugin.version}</version>
+                <!-- no processor path: nothing is generated in a module without @Application -->
+                <configuration>
+                    <source>${maven.compiler.source}</source>
+                    <target>${maven.compiler.target}</target>
+                    <proc>none</proc>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.1.0</version>
+                <configuration>
+                    <skipTests>true</skipTests>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

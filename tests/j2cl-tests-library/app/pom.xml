@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.crysknife.tests</groupId>
+        <artifactId>j2cl-tests-library-parent</artifactId>
+        <version>9999-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>j2cl-tests-library-app</artifactId>
+    <name>Crysknife :: Tests :: J2CL :: Library :: App</name>
+
+    <properties>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>j2cl-tests-library-lib</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.crysknife</groupId>
+            <artifactId>crysknife-core</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.crysknife.ui</groupId>
+            <artifactId>crysknife-ui-core</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.crysknife.extensions</groupId>
+            <artifactId>crysknife-rest-api</artifactId>
+            <version>${crysknife.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.treblereel.j2cl.processors</groupId>
+            <artifactId>annotations</artifactId>
+            <version>${org.treblereel.j2cl.processors.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${maven.compiler.plugin.version}</version>
+                <configuration>
+                    <source>${maven.compiler.source}</source>
+                    <target>${maven.compiler.target}</target>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>io.crysknife</groupId>
+                            <artifactId>crysknife-processor</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-generator</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-rest-generator</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <!-- the library: the class path scan of the processor covers the processor
+                             path, and that is where it finds the library's beans, page and template -->
+                        <path>
+                            <groupId>${project.groupId}</groupId>
+                            <artifactId>j2cl-tests-library-lib</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <!-- the processor finds the built-in providers (ManagedInstance, Navigation,
+                             the default RestConfig) in the runtime jars -->
+                        <path>
+                            <groupId>io.crysknife</groupId>
+                            <artifactId>crysknife-core</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.ui</groupId>
+                            <artifactId>crysknife-ui-core</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-rest-api</artifactId>
+                            <version>${crysknife.version}</version>
+                        </path>
+                        <path>
+                            <groupId>org.treblereel.j2cl.processors</groupId>
+                            <artifactId>processors</artifactId>
+                            <version>${org.treblereel.j2cl.processors.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.treblereel.j2cl.plugin</groupId>
+                <artifactId>j2cl-maven-plugin</artifactId>
+                <version>0.24.3</version>
+                <executions>
+                    <execution>
+                        <id>build-js</id>
+                        <phase>process-classes</phase>
+                        <goals>
+                            <goal>build</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <webappDirectory>${project.build.directory}/j2cl/launcherDir</webappDirectory>
+                    <initialScriptFilename>app.js</initialScriptFilename>
+                    <compilationLevel>ADVANCED</compilationLevel>
+                    <annotationProcessorMode>IGNORE_MAVEN</annotationProcessorMode>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.1.0</version>
+                <configuration>
+                    <skipTests>true</skipTests>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
