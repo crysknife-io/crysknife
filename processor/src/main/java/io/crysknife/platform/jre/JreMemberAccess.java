@@ -41,6 +41,7 @@ import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
 import io.crysknife.platform.MemberAccess;
+import io.crysknife.util.TypeUtils;
 import jsinterop.base.Js;
 import org.apache.commons.lang3.reflect.MethodUtils;
 import org.treblereel.j2cl.processors.utils.J2CLUtils;
@@ -83,7 +84,8 @@ public class JreMemberAccess extends MemberAccess {
     getDeclaredMethod
         .addArgument(new StringLiteralExpr().setString(method.getSimpleName().toString()));
     method.getParameters()
-        .forEach(param -> getDeclaredMethod.addArgument(param.asType().toString() + ".class"));
+        .forEach(param -> getDeclaredMethod.addArgument(
+            TypeUtils.classLiteral(iocContext.getGenerationContext().getTypes(), param.asType())));
 
     blockStmt.addAndGetStatement(new AssignExpr()
         .setTarget(new VariableDeclarationExpr(
