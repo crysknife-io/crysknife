@@ -84,7 +84,7 @@
         <jakarta4g.websocket.version>0.1</jakarta4g.websocket.version>
         <mapper.json.version>0.12</mapper.json.version>
         <gson.version>2.15.0</gson.version>
-        <validation.impl.version>0.5-SNAPSHOT</validation.impl.version>
+        <validation.impl.version>0.5</validation.impl.version>
     </properties>
 
     <dependencyManagement>

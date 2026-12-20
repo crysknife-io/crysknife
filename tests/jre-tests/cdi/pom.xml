@@ -81,7 +81,6 @@
         <dependency>
             <groupId>org.treblereel.gwt.jakarta.validation</groupId>
             <artifactId>validation-common</artifactId>
-            <version>0.5-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>org.treblereel.gwt.jakarta.websocket</groupId>
