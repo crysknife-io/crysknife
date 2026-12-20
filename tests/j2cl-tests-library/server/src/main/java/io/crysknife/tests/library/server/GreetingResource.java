@@ -18,16 +18,22 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
 
 import io.crysknife.tests.library.shared.Greeting;
 import io.crysknife.tests.library.shared.GreetingApi;
 
+/** JSON only, as {@link GreetingApi} declares: a greeting is never written back as HTML. */
 @Path(GreetingApi.PATH)
+@Produces(MediaType.APPLICATION_JSON)
+@Consumes(MediaType.APPLICATION_JSON)
 public class GreetingResource {
 
   private static final List<Greeting> GREETINGS =
