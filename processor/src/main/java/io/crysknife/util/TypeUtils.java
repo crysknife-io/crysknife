@@ -41,7 +41,6 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
-import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeKind;
@@ -208,21 +207,7 @@ public class TypeUtils {
    * JDK 21 writes type-use annotations into the name ({@code java.lang.@NotBlank String}).
    */
   public static String classLiteral(Types types, TypeMirror type) {
-    return erasedSourceName(types, type) + ".class";
-  }
-
-  private static String erasedSourceName(Types types, TypeMirror type) {
-    TypeMirror erased = types.erasure(type);
-    if (erased.getKind() == TypeKind.ARRAY) {
-      return erasedSourceName(types, ((ArrayType) erased).getComponentType()) + "[]";
-    }
-    if (erased.getKind() == TypeKind.DECLARED) {
-      return ((TypeElement) ((DeclaredType) erased).asElement()).getQualifiedName().toString();
-    }
-    if (erased.getKind().isPrimitive()) {
-      return types.getPrimitiveType(erased.getKind()).toString();
-    }
-    return erased.toString();
+    return TypeSource.erasure(types, type) + ".class";
   }
 
   /**

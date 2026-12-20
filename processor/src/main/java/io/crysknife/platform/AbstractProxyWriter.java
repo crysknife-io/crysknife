@@ -31,7 +31,6 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.TypeKind;
-import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 
@@ -41,6 +40,7 @@ import io.crysknife.definition.BeanDefinition;
 import io.crysknife.generator.api.ClassMetaInfo;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
+import io.crysknife.util.TypeSource;
 import io.crysknife.util.TypeUtils;
 
 
@@ -123,7 +123,7 @@ public abstract class AbstractProxyWriter {
             }
             ExecutableType member = (ExecutableType) types.asMemberOf(beanType, elm);
             String signature = elm.getSimpleName() + member.getParameterTypes().stream()
-                    .map(t -> types.erasure(t).toString()).collect(Collectors.joining(",", "(", ")"));
+                    .map(t -> TypeSource.erasure(types, t)).collect(Collectors.joining(",", "(", ")"));
             // the bean's own methods come first, so an overridden method is kept once
             if (methods.putIfAbsent(signature, addMethod(elm, member)) == null
                     && elm.getModifiers().contains(Modifier.DEFAULT) && !isErasureOf(elm, member)) {
@@ -146,7 +146,7 @@ public abstract class AbstractProxyWriter {
         String name = elm.getSimpleName().toString();
         List<? extends VariableElement> params = elm.getParameters();
         return (name.equals("hashCode") && params.isEmpty()) || (name.equals("equals")
-                && params.size() == 1 && params.get(0).asType().toString().equals("java.lang.Object"));
+                && params.size() == 1 && TypeSource.of(params.get(0).asType()).equals("java.lang.Object"));
     }
 
     private Method addMethod(ExecutableElement elm, ExecutableType member) {
@@ -155,24 +155,24 @@ public abstract class AbstractProxyWriter {
         method.typeParameters = elm.getTypeParameters().isEmpty() ? ""
                 : elm.getTypeParameters().stream().map(this::typeParameter)
                         .collect(Collectors.joining(", ", "<", "> "));
-        method.returnType = member.getReturnType().toString();
+        method.returnType = TypeSource.of(member.getReturnType());
         method.isVoid = member.getReturnType().getKind().equals(TypeKind.VOID);
         List<? extends VariableElement> params = elm.getParameters();
         List<String> parameters = new ArrayList<>();
         for (int i = 0; i < params.size(); i++) {
-            parameters.add(member.getParameterTypes().get(i) + " " + params.get(i).getSimpleName());
+            parameters.add(TypeSource.of(member.getParameterTypes().get(i)) + " " + params.get(i).getSimpleName());
         }
         method.parameters = String.join(", ", parameters);
         method.parametersNames = params.stream().map(p -> p.getSimpleName().toString())
                 .collect(Collectors.joining(", "));
         method.thrownTypes = member.getThrownTypes().isEmpty() ? ""
-                : member.getThrownTypes().stream().map(TypeMirror::toString)
+                : member.getThrownTypes().stream().map(TypeSource::of)
                         .collect(Collectors.joining(", ", " throws ", ""));
         return method;
     }
 
     private String typeParameter(TypeParameterElement parameter) {
-        List<String> bounds = parameter.getBounds().stream().map(TypeMirror::toString)
+        List<String> bounds = parameter.getBounds().stream().map(TypeSource::of)
                 .filter(b -> !b.equals("java.lang.Object")).collect(Collectors.toList());
         return parameter.getSimpleName() + (bounds.isEmpty() ? "" : " extends " + String.join(" & ", bounds));
     }

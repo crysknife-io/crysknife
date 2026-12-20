@@ -81,6 +81,7 @@ import io.crysknife.ui.navigation.client.internal.NavigationGraph;
 import io.crysknife.ui.navigation.client.internal.PageNode;
 import io.crysknife.ui.security.SecurityContext;
 import io.crysknife.util.GenerationUtils;
+import io.crysknife.util.TypeSource;
 
 /**
  * Generates the GeneratedNavigationGraph class based on {@code @Page} annotations.
@@ -391,7 +392,7 @@ public class NavigationGraphGenerator {
                     value = values + ".stream().map(" + parse + ").collect(Collectors.toList())";
                 }
             } else {
-                String typeName = field.asType().toString();
+                String typeName = TypeSource.of(field.asType());
                 String defaultValue = annotation.defaultValue();
                 // without a default, an absent parameter resets the field: a page that is shown
                 // again, or updated, must not keep the value of an earlier address
@@ -543,7 +544,7 @@ public class NavigationGraphGenerator {
                 throw new GenerationException("@PageState field [" + field.getSimpleName()
                         + "] in " + pageClass.getQualifiedName() + " must not be final");
             }
-            String typeName = field.asType().toString();
+            String typeName = TypeSource.of(field.asType());
             if (isListType(field)) {
                 String elementType = getListElementType(field);
                 if (!SUPPORTED_LIST_ELEMENT_TYPES.containsKey(elementType)) {
@@ -596,7 +597,7 @@ public class NavigationGraphGenerator {
 
     private String getListElementType(VariableElement field) {
         DeclaredType dt = (DeclaredType) field.asType();
-        return dt.getTypeArguments().get(0).toString();
+        return TypeSource.of(dt.getTypeArguments().get(0));
     }
 
 
@@ -629,7 +630,7 @@ public class NavigationGraphGenerator {
     }
 
     private static boolean isType(VariableElement parameter, Class<?> type) {
-        return parameter.asType().toString().equals(type.getCanonicalName());
+        return TypeSource.of(parameter.asType()).equals(type.getCanonicalName());
     }
 
     private ExecutableElement checkMethod(TypeElement pageClass,
@@ -658,7 +659,7 @@ public class NavigationGraphGenerator {
             java.util.Set<String> seen = new java.util.HashSet<>();
             for (VariableElement parameter : method.getParameters()) {
                 boolean ok = java.util.Arrays.stream(allowed).anyMatch(type -> isType(parameter, type));
-                if (!ok || !seen.add(parameter.asType().toString())) {
+                if (!ok || !seen.add(TypeSource.of(parameter.asType()))) {
                     String expected = allowed.length == 0 ? "no parameters"
                             : "only parameters of the types " + java.util.Arrays.stream(allowed)
                                     .map(Class::getSimpleName).collect(Collectors.joining(" and "))

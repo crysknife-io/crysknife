@@ -78,8 +78,8 @@ public class GenerationUtils {
       List<? extends TypeParameterElement> params =
           MoreTypes.asTypeElement(fieldPoint.getVariableElement().asType()).getTypeParameters();
 
-      typeQualifiedName = context.getGenerationContext().getTypes()
-          .erasure(fieldPoint.getVariableElement().asType()).toString();
+      typeQualifiedName = TypeSource.erasure(context.getGenerationContext().getTypes(),
+          fieldPoint.getVariableElement().asType());
       if (fieldPoint.getImplementation().isPresent()) {
         if (params.get(0).getKind().equals(ElementKind.TYPE_PARAMETER)) {
           typeQualifiedName = fieldPoint.getImplementation().get().getQualifiedName();
@@ -88,12 +88,12 @@ public class GenerationUtils {
     } else if (context.getGenerationContext().getTypes().isSameType(
         fieldPoint.getVariableElement().asType(),
         fieldPoint.getImplementation().orElse(fieldPoint.getEnclosingBeanDefinition()).getType())) {
-      typeQualifiedName = fieldPoint.getVariableElement().asType().toString();
+      typeQualifiedName = TypeSource.of(fieldPoint.getVariableElement().asType());
     } else {
       if (fieldPoint.getImplementation().isPresent()) {
         typeQualifiedName = fieldPoint.getImplementation().get().getQualifiedName();
       } else {
-        typeQualifiedName = fieldPoint.getVariableElement().asType().toString();
+        typeQualifiedName = TypeSource.of(fieldPoint.getVariableElement().asType());
       }
     }
     return typeQualifiedName;
@@ -138,7 +138,7 @@ public class GenerationUtils {
       memberDeclaration.setModifiers(Modifier.Keyword.PUBLIC);
       memberDeclaration.setName(member.getSimpleName().toString());
       memberDeclaration
-          .setType(new ClassOrInterfaceType().setName(member.getReturnType().toString()));
+          .setType(new ClassOrInterfaceType().setName(TypeSource.of(member.getReturnType())));
       memberDeclaration.getBody().get().addAndGetStatement(
           new ReturnStmt(new NameExpr(annotationValueToSource(member.getReturnType(), value))));
       anonymousClassBody.add(memberDeclaration);
@@ -152,7 +152,7 @@ public class GenerationUtils {
   private String annotationValueToSource(TypeMirror type, AnnotationValue value) {
     if (value.getValue() instanceof VariableElement) {
       // enum constant, qualified because the anonymous class does not import the enum
-      return context.getGenerationContext().getTypes().erasure(type) + "."
+      return TypeSource.erasure(context.getGenerationContext().getTypes(), type) + "."
           + ((VariableElement) value.getValue()).getSimpleName();
     }
     if (type.getKind() != TypeKind.ARRAY) {
@@ -161,7 +161,8 @@ public class GenerationUtils {
     }
     TypeMirror component = ((ArrayType) type).getComponentType();
     List<? extends AnnotationValue> values = (List<? extends AnnotationValue>) value.getValue();
-    return "new " + context.getGenerationContext().getTypes().erasure(component) + "[] {"
+    return "new " + TypeSource.erasure(context.getGenerationContext().getTypes(), component)
+        + "[] {"
         + values.stream().map(v -> annotationValueToSource(component, v))
             .collect(Collectors.joining(", "))
         + "}";

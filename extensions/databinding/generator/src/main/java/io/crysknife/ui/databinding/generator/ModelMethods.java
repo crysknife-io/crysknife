@@ -34,6 +34,7 @@ import javax.lang.model.util.Elements;
 import javax.lang.model.util.Types;
 
 import io.crysknife.exception.GenerationException;
+import io.crysknife.util.TypeSource;
 
 /**
  * Finds the members of a {@code @Bindable} model that the generated proxy must delegate to its
@@ -138,7 +139,7 @@ final class ModelMethods {
     String name = method.getSimpleName().toString();
     int params = method.getParameters().size();
     return (name.equals("equals") && params == 1
-        && method.getParameters().get(0).asType().toString().equals("java.lang.Object"))
+        && TypeSource.of(method.getParameters().get(0).asType()).equals("java.lang.Object"))
         || (name.equals("hashCode") && params == 0) || (name.equals("toString") && params == 0);
   }
 
@@ -168,7 +169,7 @@ final class ModelMethods {
     List<String> names = new ArrayList<>();
     List<String> targetArgs = new ArrayList<>();
     for (int i = 0; i < params.size(); i++) {
-      String paramType = paramTypes.get(i).toString();
+      String paramType = TypeSource.of(paramTypes.get(i));
       if (method.isVarArgs() && i == params.size() - 1 && paramType.endsWith("[]")) {
         paramType = paramType.substring(0, paramType.length() - 2) + "...";
       }
@@ -182,10 +183,10 @@ final class ModelMethods {
     }
 
     String throwsClause = type.getThrownTypes().isEmpty() ? ""
-        : type.getThrownTypes().stream().map(TypeMirror::toString)
+        : type.getThrownTypes().stream().map(TypeSource::of)
             .collect(Collectors.joining(", ", " throws ", ""));
 
-    return new DelegateInfo(modifier + typeParameters + type.getReturnType() + " "
+    return new DelegateInfo(modifier + typeParameters + TypeSource.of(type.getReturnType()) + " "
         + method.getSimpleName() + "(" + String.join(", ", declarations) + ")" + throwsClause,
         method.getSimpleName() + "(" + String.join(", ", names) + ")",
         method.getSimpleName() + "(" + String.join(", ", targetArgs) + ")",
@@ -200,7 +201,7 @@ final class ModelMethods {
   }
 
   private static String typeParameter(TypeParameterElement parameter) {
-    List<String> bounds = parameter.getBounds().stream().map(TypeMirror::toString)
+    List<String> bounds = parameter.getBounds().stream().map(TypeSource::of)
         .filter(bound -> !bound.equals("java.lang.Object")).collect(Collectors.toList());
     return bounds.isEmpty() ? parameter.getSimpleName().toString()
         : parameter.getSimpleName() + " extends " + String.join(" & ", bounds);

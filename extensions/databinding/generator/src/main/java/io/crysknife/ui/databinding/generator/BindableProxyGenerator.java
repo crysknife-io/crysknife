@@ -44,6 +44,7 @@ import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
 import io.crysknife.logger.TreeLogger;
 import io.crysknife.ui.databinding.annotation.Bindable;
 import io.crysknife.ui.databinding.internal.BindableProxyRegistry;
+import io.crysknife.util.TypeSource;
 
 /**
  * Generates {@code *_BindableProxy} subclasses for each {@code @Bindable} model class. The proxy
@@ -231,7 +232,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         accessors.add(getter);
         accessors.add(setter);
         TypeMirror propType = memberType(typeElement, setter).getParameterTypes().get(0);
-        String typeStr = propType.toString();
+        String typeStr = TypeSource.of(propType);
         String getterName = getter.getSimpleName().toString();
         String capitalizedName =
             propName.substring(0, 1).toUpperCase() + propName.substring(1);
@@ -264,10 +265,10 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
           }
         }
 
-        String typeLiteral = erasedType.toString();
+        String typeLiteral = TypeSource.of(erasedType);
         boolean elementBindable = isCollection && isElementBindable(propType);
         String elementType = elementBindable
-            ? types.erasure(MoreTypes.asDeclared(propType).getTypeArguments().get(0)).toString()
+            ? TypeSource.erasure(types, MoreTypes.asDeclared(propType).getTypeArguments().get(0))
             : null;
         String defaultConverter = null;
         if (isEnum) {
@@ -278,7 +279,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
         }
 
         properties
-            .add(new PropertyInfo(propName, typeStr, getterType.toString(), typeLiteral, proxyType,
+            .add(new PropertyInfo(propName, typeStr, TypeSource.of(getterType), typeLiteral, proxyType,
                 getterName,
                 capitalizedName, isBindable, isList, observable, isCollection, isMap,
                 defaultConverter, elementBindable, elementType));
@@ -401,7 +402,7 @@ public class BindableProxyGenerator extends IOCGenerator<BeanDefinition> {
   private boolean isBoolean(TypeElement model, ExecutableElement method) {
     TypeMirror returnType = memberType(model, method).getReturnType();
     return returnType.getKind() == TypeKind.BOOLEAN
-        || returnType.toString().equals("java.lang.Boolean");
+        || TypeSource.of(returnType).equals("java.lang.Boolean");
   }
 
   private String extractPropertyName(String getterName, boolean isBooleanGetter) {

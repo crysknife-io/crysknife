@@ -28,6 +28,7 @@ import org.treblereel.AbstractTest;
 import org.treblereel.validation.method.MethodValidationBeans.CachedOrders;
 import org.treblereel.validation.method.MethodValidationBeans.Order;
 import org.treblereel.validation.method.MethodValidationBeans.OrderService;
+import org.treblereel.validation.method.MethodValidationBeans.StackedOrders;
 import org.treblereel.validation.method.MethodValidationBeans.TrimmedOrders;
 
 import static org.junit.Assert.assertEquals;
@@ -117,6 +118,33 @@ public class MethodValidationTest extends AbstractTest {
     ConstraintViolation<?> violation = only(() -> trimmed.save(new Order("a"), "   "));
     assertEquals("save.comment", violation.getPropertyPath().toString());
     assertEquals("", violation.getInvalidValue());
+  }
+
+  @Test
+  public void stackedConstraintsOnParametersAndReturnValue() {
+    StackedOrders stacked = app.beanManager.lookupBean(StackedOrders.class).getInstance();
+    assertEquals("ab", stacked.rename("ab", 1));
+    assertEquals("rename.name", onlyPath(() -> stacked.rename(null, 1)));
+    assertEquals("rename.name", onlyPath(() -> stacked.rename("", 1)));
+    assertEquals("rename.count", onlyPath(() -> stacked.rename("ab", 6)));
+    assertEquals("rename.<return value>", onlyPath(() -> stacked.rename("ab", 5)));
+  }
+
+  @Test
+  public void validAndNotNullOnAnInterceptedMethod() {
+    StackedOrders stacked = app.beanManager.lookupBean(StackedOrders.class).getInstance();
+    assertNotNull(stacked.submit(new Order("a"), "ok"));
+    assertEquals("submit.order", onlyPath(() -> stacked.submit(null, "ok")));
+    assertEquals("submit.order.name", onlyPath(() -> stacked.submit(new Order(""), "ok")));
+    assertEquals("submit.comment", onlyPath(() -> stacked.submit(new Order("a"), "   ")));
+  }
+
+  @Test
+  public void stackedConstraintsOnANormalScopedBean() {
+    CachedOrders cached = app.beanManager.lookupBean(CachedOrders.class).getInstance();
+    assertEquals("ab", cached.label("ab"));
+    assertEquals("label.name", onlyPath(() -> cached.label("")));
+    assertEquals("label.<return value>", onlyPath(() -> cached.label("a")));
   }
 
   private static Set<ConstraintViolation<?>> violations(Runnable call) {

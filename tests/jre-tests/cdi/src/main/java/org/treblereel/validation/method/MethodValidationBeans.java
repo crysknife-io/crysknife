@@ -35,9 +35,11 @@ import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 import jakarta.validation.Payload;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /** Beans whose method parameters and return values are validated, for {@code MethodValidationTest}. */
 public class MethodValidationBeans {
@@ -134,6 +136,10 @@ public class MethodValidationBeans {
     public Receipt save(@Valid Order order, @NotBlank String comment) {
       return new Receipt();
     }
+
+    public @NotNull @Size(min = 2) String label(@NotNull @Size(min = 1) String name) {
+      return name;
+    }
   }
 
   @Inherited
@@ -162,6 +168,25 @@ public class MethodValidationBeans {
 
     @Trimmed
     public Receipt save(@Valid Order order, @NotBlank String comment) {
+      return new Receipt();
+    }
+  }
+
+  /**
+   * Several constraints on one type: as type-use annotations they are part of the types of the
+   * signatures the generated subclass repeats.
+   */
+  @Dependent
+  public static class StackedOrders {
+
+    /** {@code count} 5 gives a name too short for the return value. */
+    public @NotNull @Size(min = 2) String rename(@NotNull @Size(min = 1) String name,
+        @Min(1) @Max(5) int count) {
+      return count == 5 ? "x" : name;
+    }
+
+    @Trimmed
+    public Receipt submit(@Valid @NotNull Order order, @NotNull @Size(min = 1) String comment) {
       return new Receipt();
     }
   }

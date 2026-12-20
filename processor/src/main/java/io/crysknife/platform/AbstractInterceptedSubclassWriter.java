@@ -46,6 +46,7 @@ import io.crysknife.definition.InterceptorInfo;
 import io.crysknife.generator.api.InvocationHook;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
+import io.crysknife.util.TypeSource;
 
 /**
  * Generates the subclass of a bean that runs the {@code @AroundInvoke} interceptors of its
@@ -133,7 +134,7 @@ public abstract class AbstractInterceptedSubclassWriter {
     Map<String, Object> root = new HashMap<>();
     root.put("name", name);
     root.put("typeParameters", typeParameters(typeParameters));
-    root.put("superclass", types.erasure(beanType).toString() + (typeParameters.isEmpty() ? ""
+    root.put("superclass", TypeSource.erasure(types, beanType) + (typeParameters.isEmpty() ? ""
         : typeParameters.stream().map(p -> p.getSimpleName().toString())
             .collect(Collectors.joining(", ", "<", ">"))));
     root.put("interceptors", interceptors);
@@ -154,25 +155,25 @@ public abstract class AbstractInterceptedSubclassWriter {
         : element.getModifiers().contains(Modifier.PROTECTED) ? "protected " : "";
     // the bounds as members of the bean: type variables of its superclasses are substituted
     method.typeParameters = memberTypeParameters(member.getTypeVariables());
-    method.returnType = member.getReturnType().toString();
+    method.returnType = TypeSource.of(member.getReturnType());
     method.isVoid = member.getReturnType().getKind() == TypeKind.VOID;
 
     List<? extends TypeMirror> parameterTypes = member.getParameterTypes();
     method.parameters = IntStream.range(0, parameterTypes.size())
-        .mapToObj(i -> parameterTypes.get(i) + " p" + i).collect(Collectors.joining(", "));
+        .mapToObj(i -> TypeSource.of(parameterTypes.get(i)) + " p" + i).collect(Collectors.joining(", "));
     method.arguments = IntStream.range(0, parameterTypes.size()).mapToObj(i -> "p" + i)
         .collect(Collectors.joining(", "));
     method.contextArguments = IntStream.range(0, parameterTypes.size())
-        .mapToObj(i -> "(" + parameterTypes.get(i) + ") ctx.getParameters()[" + i + "]")
+        .mapToObj(i -> "(" + TypeSource.of(parameterTypes.get(i)) + ") ctx.getParameters()[" + i + "]")
         .collect(Collectors.joining(", "));
     method.thrownTypes = member.getThrownTypes().isEmpty() ? ""
-        : member.getThrownTypes().stream().map(TypeMirror::toString)
+        : member.getThrownTypes().stream().map(TypeSource::of)
             .collect(Collectors.joining(", ", " throws ", ""));
     method.rethrown = rethrown(member.getThrownTypes());
     // an exception the method declares as a type variable passes as it is; others are wrapped
     method.undeclared = member.getThrownTypes().stream()
         .filter(thrown -> thrown.getKind() == TypeKind.TYPEVAR).findFirst()
-        .map(thrown -> "throw (" + thrown + ") e;")
+        .map(thrown -> "throw (" + TypeSource.of(thrown) + ") e;")
         .orElse("throw new RuntimeException(e);");
 
     method.intercepted = !chain.isEmpty();
@@ -242,7 +243,7 @@ public abstract class AbstractInterceptedSubclassWriter {
         .filter(thrown -> checked.stream()
             .noneMatch(other -> other != thrown && types.isSubtype(thrown, other)
                 && !types.isSameType(thrown, other)))
-        .map(TypeMirror::toString).distinct().collect(Collectors.toList());
+        .map(TypeSource::of).distinct().collect(Collectors.toList());
   }
 
   /** The parameter types of the bean's constructor the factory calls. */
@@ -258,7 +259,7 @@ public abstract class AbstractInterceptedSubclassWriter {
     }
     List<String> result = new ArrayList<>();
     ((ExecutableElement) constructor).getParameters()
-        .forEach(p -> result.add(p.asType().toString()));
+        .forEach(p -> result.add(TypeSource.of(p.asType())));
     return result;
   }
 
@@ -267,7 +268,7 @@ public abstract class AbstractInterceptedSubclassWriter {
       return "";
     }
     return parameters.stream().map(parameter -> {
-      List<String> bounds = parameter.getBounds().stream().map(TypeMirror::toString)
+      List<String> bounds = parameter.getBounds().stream().map(TypeSource::of)
           .filter(b -> !b.equals("java.lang.Object")).collect(Collectors.toList());
       return parameter.getSimpleName()
           + (bounds.isEmpty() ? "" : " extends " + String.join(" & ", bounds));
@@ -282,7 +283,7 @@ public abstract class AbstractInterceptedSubclassWriter {
       TypeMirror upper = variable.getUpperBound();
       List<? extends TypeMirror> bounds = upper.getKind() == TypeKind.INTERSECTION
           ? ((IntersectionType) upper).getBounds() : List.of(upper);
-      List<String> names = bounds.stream().map(TypeMirror::toString)
+      List<String> names = bounds.stream().map(TypeSource::of)
           .filter(b -> !b.equals("java.lang.Object")).collect(Collectors.toList());
       return variable.asElement().getSimpleName()
           + (names.isEmpty() ? "" : " extends " + String.join(" & ", names));

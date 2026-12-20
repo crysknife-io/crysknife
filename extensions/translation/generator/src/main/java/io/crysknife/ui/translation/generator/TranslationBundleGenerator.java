@@ -59,6 +59,7 @@ import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
 import io.crysknife.ui.translation.client.annotation.TranslationBundle;
 import io.crysknife.ui.translation.client.annotation.TranslationKey;
+import io.crysknife.util.TypeSource;
 
 /**
  * Derived from GWT3-processor TranslationBundleGenerator, adapted for Crysknife.
@@ -196,7 +197,7 @@ public class TranslationBundleGenerator extends IOCGenerator<BeanDefinition> {
     }
     String stringType = String.class.getCanonicalName();
     for (javax.lang.model.element.VariableElement param : method.getParameters()) {
-      if (!param.asType().toString().equals(stringType)) {
+      if (!TypeSource.of(param.asType()).equals(stringType)) {
         throw new GenerationException(
             "@TranslationKey method " + method.getSimpleName()
                 + ": all parameters must be String, but found " + param.asType());
