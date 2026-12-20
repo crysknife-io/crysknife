@@ -110,6 +110,11 @@
         </dependency>
 
         <dependency>
+            <groupId>org.treblereel.gwt.jakarta.validation</groupId>
+            <artifactId>validation-common</artifactId>
+        </dependency>
+
+        <dependency>
             <groupId>org.patternfly</groupId>
             <artifactId>patternfly-java-components</artifactId>
         </dependency>

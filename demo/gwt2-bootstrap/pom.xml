@@ -92,6 +92,11 @@
                             <version>${project.version}</version>
                         </path>
                         <path>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-validation-generator</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
                             <!-- the processor finds the DataBinder and ComponentList providers here -->
                             <groupId>io.crysknife.ui</groupId>
                             <artifactId>crysknife-ui-databinding-api</artifactId>

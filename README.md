@@ -3072,7 +3072,22 @@ Put the generator on the `annotationProcessorPaths` next to the processor, and t
 </annotationProcessorPaths>
 ```
 
-The generator brings validation-impl's own processor with it: it writes the validators of the classes that `@Valid` cascades into, so these need nothing else. On GWT 2, the application's module inherits the validation module:
+The generator brings validation-impl's own processor with it: it writes the validators of the classes that `@Valid` cascades into, in the module that declares them. Classes of the application need nothing else. A class declared in another module, such as a jar of models, is compiled with `validation-processor` on that module's `annotationProcessorPaths` (or its classpath), and the jar of a J2CL or GWT 2 library carries the generated `<Class>Validator` sources with its own:
+
+```xml
+<!-- maven-compiler-plugin configuration; the version comes from io.crysknife:bom -->
+<annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
+<annotationProcessorPaths>
+    <path>
+        <groupId>org.treblereel.gwt.jakarta.validation</groupId>
+        <artifactId>validation-processor</artifactId>
+    </path>
+</annotationProcessorPaths>
+```
+
+Without it the build of the application fails with `@Valid type ... has no validator; compile it with validation-processor`.
+
+On GWT 2, the application's module inherits the validation module:
 
 ```xml
 <inherits name="org.treblereel.gwt.jakarta.validation.Validation"/>
