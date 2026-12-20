@@ -13,31 +13,31 @@
 
         <div class="pf-v6-c-form__group">
             <label class="pf-v6-c-form__label">Name:</label>
-            <input class="pf-v6-c-form-control" style="width: 300px;" data-field="nameInput" placeholder="Enter name">
-            <span data-field="nameLabel" style="margin-left: 8px; font-weight: bold;"></span>
+            <input class="pf-v6-c-form-control ck-w-300" data-field="nameInput" placeholder="Enter name">
+            <span class="ck-ml-8 ck-bold" data-field="nameLabel"></span>
         </div>
 
         <div class="pf-v6-c-form__group">
             <label class="pf-v6-c-form__label">Email:</label>
-            <input class="pf-v6-c-form-control" style="width: 300px;" data-field="emailInput" placeholder="Enter email">
+            <input class="pf-v6-c-form-control ck-w-300" data-field="emailInput" placeholder="Enter email">
         </div>
 
         <div class="pf-v6-c-form__group">
-            <label class="pf-v6-c-form__label" style="display: inline;">
+            <label class="pf-v6-c-form__label ck-inline">
                 <input type="checkbox" data-field="active"> Active
             </label>
         </div>
 
         <div class="pf-v6-c-form__group">
             <label class="pf-v6-c-form__label">Notes:</label>
-            <textarea class="pf-v6-c-form-control" style="width: 400px;" rows="2" data-field="notesArea"></textarea>
+            <textarea class="pf-v6-c-form-control ck-w-400" rows="2" data-field="notesArea"></textarea>
         </div>
 
         <div class="pf-v6-c-form__group">
             <label class="pf-v6-c-form__label">Nickname (updates on blur or Enter):</label>
-            <input class="pf-v6-c-form-control" style="width: 200px;" data-field="nicknameInput">
-            <span data-field="nicknameLabel" style="margin-left: 8px; font-weight: bold;"></span>
-            <p style="margin: 4px 0 0;"><code>@Bound(property = "nickname", onKeyUp = false)</code>: the label
+            <input class="pf-v6-c-form-control ck-w-200" data-field="nicknameInput">
+            <span class="ck-ml-8 ck-bold" data-field="nicknameLabel"></span>
+            <p class="ck-m-0 ck-mt-4"><code>@Bound(property = "nickname", onKeyUp = false)</code>: the label
                changes only when you leave the field, not on every keystroke.</p>
         </div>
 
@@ -49,26 +49,26 @@
 
         <div class="pf-v6-c-form__group">
             <label class="pf-v6-c-form__label">Age:</label>
-            <input class="pf-v6-c-form-control" style="width: 100px;" data-field="ageInput">
-            <span data-field="ageLabel" style="margin-left: 8px;"></span>
+            <input class="pf-v6-c-form-control ck-w-100" data-field="ageInput">
+            <span class="ck-ml-8" data-field="ageLabel"></span>
         </div>
 
         <p><code>java.util.Date</code> is converted from and to <code>yyyy-MM-dd</code> (the value of
            <code>&lt;input type="date"&gt;</code>; neither J2CL nor GWT 2 emulates <code>java.time</code>),
            <code>BigDecimal</code> is shown without exponent, and a <code>char</code> takes exactly one character.</p>
 
-        <div style="display: flex; gap: 24px;">
+        <div class="ck-flex ck-gap-24">
             <div class="pf-v6-c-form__group">
                 <label class="pf-v6-c-form__label">Birthday (Date):</label>
-                <input class="pf-v6-c-form-control" style="width: 170px;" type="date" data-field="birthdayInput">
+                <input class="pf-v6-c-form-control ck-w-170" type="date" data-field="birthdayInput">
             </div>
             <div class="pf-v6-c-form__group">
                 <label class="pf-v6-c-form__label">Salary (BigDecimal):</label>
-                <input class="pf-v6-c-form-control" style="width: 140px;" data-field="salaryInput">
+                <input class="pf-v6-c-form-control ck-w-140" data-field="salaryInput">
             </div>
             <div class="pf-v6-c-form__group">
                 <label class="pf-v6-c-form__label">Initial (char):</label>
-                <input class="pf-v6-c-form-control" style="width: 60px;" data-field="initialInput">
+                <input class="pf-v6-c-form-control ck-w-60" data-field="initialInput">
             </div>
         </div>
 
@@ -80,17 +80,17 @@
 
         <div class="pf-v6-c-form__group">
             <label class="pf-v6-c-form__label">Level:</label>
-            <div style="display: flex; gap: 16px;">
+            <div class="ck-flex ck-gap-16">
                 <label><input type="radio" name="level" value="JUNIOR" data-field="levelJunior"> Junior</label>
                 <label><input type="radio" name="level" value="MIDDLE" data-field="levelMiddle"> Middle</label>
                 <label><input type="radio" name="level" value="SENIOR" data-field="levelSenior"> Senior</label>
             </div>
         </div>
 
-        <div style="display: flex; gap: 24px;">
+        <div class="ck-flex ck-gap-24">
             <div class="pf-v6-c-form__group">
                 <label class="pf-v6-c-form__label">Main topic:</label>
-                <select class="pf-v6-c-form-control" style="width: 160px;" data-field="mainTopicSelect">
+                <select class="pf-v6-c-form-control ck-w-160" data-field="mainTopicSelect">
                     <option value="">&mdash;</option>
                     <option value="JAVA">Java</option>
                     <option value="J2CL">J2CL</option>
@@ -101,7 +101,7 @@
 
             <div class="pf-v6-c-form__group">
                 <label class="pf-v6-c-form__label">Topics (Ctrl/Cmd+click):</label>
-                <select class="pf-v6-c-form-control" style="width: 160px;" size="4" multiple data-field="topicsSelect">
+                <select class="pf-v6-c-form-control ck-w-160" size="4" multiple data-field="topicsSelect">
                     <option value="JAVA">Java</option>
                     <option value="J2CL">J2CL</option>
                     <option value="CDI">CDI</option>
@@ -115,9 +115,9 @@
         <p><code>StarRating</code> implements <code>HasValue&lt;Integer&gt;</code>, so it is bound with
            <code>@Bound(property = "rating")</code> like an input. The number input is bound to the same property.</p>
 
-        <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px;">
+        <div class="ck-flex ck-items-center ck-gap-12 ck-mt-8">
             <span data-field="rating"></span>
-            <input class="pf-v6-c-form-control" style="width: 80px;" data-field="ratingInput">
+            <input class="pf-v6-c-form-control ck-w-80" data-field="ratingInput">
         </div>
 
         <!-- Nested Bean -->
@@ -126,12 +126,12 @@
 
         <div class="pf-v6-c-form__group">
             <label class="pf-v6-c-form__label">City:</label>
-            <input class="pf-v6-c-form-control" style="width: 300px;" data-field="cityInput" placeholder="Enter city">
+            <input class="pf-v6-c-form-control ck-w-300" data-field="cityInput" placeholder="Enter city">
         </div>
 
         <div class="pf-v6-c-form__group">
             <label class="pf-v6-c-form__label">Zip:</label>
-            <input class="pf-v6-c-form-control" style="width: 200px;" data-field="zipInput" placeholder="Enter zip">
+            <input class="pf-v6-c-form-control ck-w-200" data-field="zipInput" placeholder="Enter zip">
         </div>
 
         <!-- Collections -->
@@ -139,13 +139,13 @@
         <p>Bound with <code>ListComponent&lt;String&gt;</code> &mdash; mutations through
            <code>getTags()</code> re-render the list and publish a change event.</p>
 
-        <div style="margin-top: 8px;">
+        <div class="ck-mt-8">
             <label class="pf-v6-c-form__label">Tags:</label>
-            <ul class="demo-result" style="padding-left: 20px; min-height: 24px; margin: 0;" data-field="tagsList"></ul>
+            <ul class="demo-result ck-pl-20 ck-min-h-24 ck-m-0" data-field="tagsList"></ul>
         </div>
 
-        <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px;">
-            <input class="pf-v6-c-form-control" style="width: 200px;" data-field="tagInput" placeholder="New tag">
+        <div class="ck-flex ck-items-center ck-gap-8 ck-mt-8">
+            <input class="pf-v6-c-form-control ck-w-200" data-field="tagInput" placeholder="New tag">
             <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="addTagBtn">Add Tag</button>
             <button class="pf-v6-c-button pf-m-warning pf-m-sm" data-field="removeTagBtn">Remove Last</button>
         </div>
@@ -157,13 +157,13 @@
            remove another friend &mdash; the row keeps its text and focus. <strong>Rename first</strong>
            changes the item from code and the row follows.</p>
 
-        <ul style="padding-left: 0; list-style: none; margin: 0;" data-field="friendsList"></ul>
+        <ul class="ck-pl-0 ck-list-none ck-m-0" data-field="friendsList"></ul>
 
-        <p style="margin: 8px 0 0;">The same list rendered by a <code>ListComponent&lt;Friend&gt;</code> with a renderer:
+        <p class="ck-m-0 ck-mt-8">The same list rendered by a <code>ListComponent&lt;Friend&gt;</code> with a renderer:
            a summary row is drawn again as soon as its friend changes in the editable row above.</p>
-        <ol class="demo-result" style="padding-left: 28px; min-height: 24px; margin: 0;" data-field="friendsSummary"></ol>
+        <ol class="demo-result ck-pl-28 ck-min-h-24 ck-m-0" data-field="friendsSummary"></ol>
 
-        <div style="display: flex; gap: 8px; margin-top: 8px;">
+        <div class="ck-flex ck-gap-8 ck-mt-8">
             <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="addFriendBtn">Add Friend</button>
             <button class="pf-v6-c-button pf-m-warning pf-m-sm" data-field="removeFirstFriendBtn">Remove First</button>
             <button class="pf-v6-c-button pf-m-secondary pf-m-sm" data-field="renameFirstFriendBtn">Rename First</button>
@@ -176,7 +176,7 @@
            here, including nested beans: <strong>Move to Boston</strong> replaces the whole address and the card
            (bound to <code>address.city</code>) follows the new bean.</p>
 
-        <div style="display: flex; align-items: center; gap: 12px;">
+        <div class="ck-flex ck-items-center ck-gap-12">
             <div data-field="card"></div>
             <button class="pf-v6-c-button pf-m-secondary pf-m-sm" data-field="moveBtn">Move to Boston</button>
         </div>
@@ -189,13 +189,13 @@
            only: the card above keeps following the model. <strong>New contact, keep form</strong> calls
            <code>setModel(new Contact(), StateSync.FROM_UI)</code>, so what you typed moves into the new model.</p>
 
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+        <div class="ck-flex ck-wrap ck-items-center ck-gap-8">
             <button class="pf-v6-c-button pf-m-secondary pf-m-sm" data-field="pauseBtn">Pause</button>
             <button class="pf-v6-c-button pf-m-secondary pf-m-sm" data-field="batchBtn">Change from code</button>
             <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="resumeBtn">Resume</button>
             <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="resumeFromUiBtn">Resume from form</button>
             <button class="pf-v6-c-button pf-m-tertiary pf-m-sm" data-field="keepFormBtn">New contact, keep form</button>
-            <span>Binder: <span data-field="pausedLabel" style="font-weight: bold;"></span></span>
+            <span>Binder: <span class="ck-bold" data-field="pausedLabel"></span></span>
         </div>
 
         <!-- Controls -->
@@ -204,7 +204,7 @@
            the rating and adds a tag; all its changes reach the form when it returns.
            <strong>Load Sample</strong> and <strong>Clear</strong> call <code>binder.setModel(...)</code>.</p>
 
-        <div style="display: flex; gap: 8px; margin-top: 8px;">
+        <div class="ck-flex ck-gap-8 ck-mt-8">
             <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="promoteBtn">promote()</button>
             <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="loadBtn">Load Sample</button>
             <button class="pf-v6-c-button pf-m-secondary pf-m-sm" data-field="clearBtn">Clear</button>
@@ -215,7 +215,7 @@
         </div>
 
         <h3>Event log</h3>
-        <pre class="demo-result" style="min-height: 48px; margin: 0;" data-field="eventLog"></pre>
+        <pre class="demo-result ck-min-h-48 ck-m-0" data-field="eventLog"></pre>
     </div>
   </div>
 </div>
