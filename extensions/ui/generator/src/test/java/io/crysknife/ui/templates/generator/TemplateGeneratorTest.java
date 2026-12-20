@@ -401,6 +401,50 @@ public class TemplateGeneratorTest {
     assertTrue(generated, generated.contains("StyleInjector"));
   }
 
+  private static final String STYLED =
+      "@Templated(inline = \"<div data-field='root'></div>\", stylesheet = \"Styled.css\")";
+
+  /**
+   * Template CSS goes into a cascade layer, so the page's own (unlayered) rules override component
+   * rules without a more specific selector.
+   */
+  @Test
+  public void stylesheetIsWrappedInTheComponentsLayer() {
+    TemplateTestCompiler.Result result = compile(page(STYLED, ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("@layer crysknife.components {\\n#styled { color: red; }"));
+  }
+
+  @Test
+  public void layerNameIsTakenFromTheProcessorOption() {
+    TemplateTestCompiler.Result result = TemplateTestCompiler.compile(
+        Map.of("App", APP, "Page", page(STYLED, "")), List.of("-Acrysknife.cssLayer=app.widgets"));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("@layer app.widgets {\\n#styled { color: red; }"));
+    assertFalse(result.toString(), result.hasWarning("crysknife.cssLayer"));
+  }
+
+  @Test
+  public void layerNoneLeavesTheStylesheetUnlayered() {
+    TemplateTestCompiler.Result result = TemplateTestCompiler.compile(
+        Map.of("App", APP, "Page", page(STYLED, "")), List.of("-Acrysknife.cssLayer=none"));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("#styled { color: red; }"));
+    assertFalse(generated, generated.contains("@layer"));
+  }
+
+  @Test
+  public void invalidLayerNameIsReported() {
+    TemplateTestCompiler.Result result = TemplateTestCompiler.compile(
+        Map.of("App", APP, "Page", page(STYLED, "")), List.of("-Acrysknife.cssLayer=1bad name"));
+    assertFalse(result.toString(), result.success);
+    assertTrue(result.toString(), result.hasError("crysknife.cssLayer"));
+    assertTrue(result.toString(), result.hasError("1bad name"));
+  }
+
   /**
    * Template CSS is installed as a constructed stylesheet (adoptedStyleSheets), where browsers drop
    * {@code @import} rules: report it instead of losing the import silently.

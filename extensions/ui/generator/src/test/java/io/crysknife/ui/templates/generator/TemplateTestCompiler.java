@@ -59,6 +59,11 @@ final class TemplateTestCompiler {
     return run(sources, false);
   }
 
+  /** Runs the processor and compiles everything, with the given extra compiler options. */
+  static Result compile(Map<String, String> sources, List<String> options) {
+    return run(sources, false, Map.of(), Map.of(), options);
+  }
+
   /**
    * Runs the processor only, with the sources and the given files (such as translation bundles,
    * keyed by path, e.g. {@code test/q/Msgs_ru.properties}) on the source path, where generators
