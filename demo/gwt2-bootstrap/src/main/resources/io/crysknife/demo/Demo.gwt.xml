@@ -13,6 +13,7 @@
   <inherits name="io.crysknife.ui.databinding.CrysknifeDataBinding"/>
   <inherits name="io.crysknife.ui.rest.CrysknifeRest"/>
   <inherits name="io.crysknife.ui.websocket.CrysknifeWebSocket"/>
+  <inherits name="org.treblereel.gwt.jakarta.validation.Validation"/>
   <inherits name="org.patternfly.Components"/>
   <inherits name="org.patternfly.Icons"/>
 

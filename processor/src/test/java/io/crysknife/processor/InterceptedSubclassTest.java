@@ -15,6 +15,7 @@ package io.crysknife.processor;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import io.crysknife.processor.ProcessorTestCompiler.Result;
@@ -121,6 +122,88 @@ public class InterceptedSubclassTest {
     // compile such a subclass
     assertTrue(result.errors.toString(),
         result.errors.stream().allMatch(e -> e.contains("javaemul.internal")));
+  }
+
+  /**
+   * Type-use annotations, such as constraints, are part of the types of the signature. On JDK 21
+   * {@code TypeMirror.toString()} writes two of them with a comma between, which is no Java. The
+   * intercepted subclass of {@code Bean} and the proxy of {@code Scoped}, a
+   * {@code @CircularDependency}, repeat the signatures.
+   */
+  private static final Map<String, String> TYPE_USE = Map.of("A", "package test.q;\n"
+      + "import java.lang.annotation.*;\n"
+      + "@Target(ElementType.TYPE_USE) @Retention(RetentionPolicy.RUNTIME)\n"
+      + "public @interface A {}\n", "B", "package test.q;\n"
+      + "import java.lang.annotation.*;\n"
+      + "@Target(ElementType.TYPE_USE) @Retention(RetentionPolicy.RUNTIME)\n"
+      + "public @interface B { int min() default 0; }\n", "Bean", "package test.q;\n"
+      + "import java.io.IOException;\n"
+      + "import java.util.List;\n"
+      + "import java.util.Map;\n"
+      + "@test.i.Traced @jakarta.enterprise.context.Dependent public class Bean {\n"
+      + "  public static class Inner {}\n"
+      + "  public @A @B(min = 2) String text(@A @B(min = 1) String name) { return name; }\n"
+      + "  public @A @B int count(@A @B int min, @A @B Integer max) { return min; }\n"
+      + "  public Bean.@A @B Inner nested(Bean.@A @B Inner inner) { return inner; }\n"
+      + "  public List<@A @B String> list(Map<@A @B String, ? extends @A @B Number> map) {\n"
+      + "    return null;\n"
+      + "  }\n"
+      + "  public @A @B String @A @B [] array(@A @B int @A [] @B [] matrix) { return null; }\n"
+      + "  public <E extends @A @B Comparable<@A E>> @A E max(List<? super @A @B E> list) {\n"
+      + "    return null;\n"
+      + "  }\n"
+      + "  public void fail() throws @A @B IOException {}\n"
+      + "  @jakarta.inject.Inject public Scoped scoped;\n"
+      + "}\n", "Scoped", "package test.q;\n"
+      + "import java.util.List;\n"
+      + "@io.crysknife.annotation.CircularDependency\n"
+      + "@jakarta.enterprise.context.ApplicationScoped public class Scoped {\n"
+      + "  public @A @B String text(@A @B(min = 1) String name, @A @B int @A [] counts) {\n"
+      + "    return name;\n"
+      + "  }\n"
+      + "  public <E extends @A @B Comparable<@A E>> @A E max(List<? super @A @B E> list) {\n"
+      + "    return null;\n"
+      + "  }\n"
+      + "  public boolean equals(@A @B Object other) { return this == other; }\n"
+      + "  public int hashCode() { return 1; }\n"
+      + "}\n");
+
+  @Test
+  public void typeUseAnnotationsInSignaturesOnJ2cl() throws IOException {
+    assertCompiles(compileOn("j2cl", TYPE_USE));
+  }
+
+  @Test
+  public void typeUseAnnotationsInSignaturesOnJre() throws IOException {
+    assertCompiles(compileOn("jre", TYPE_USE));
+  }
+
+  @Test
+  public void typeUseAnnotationsInSignaturesOnGwt2() throws IOException {
+    assertCompiles(compileOn("gwt2", TYPE_USE));
+  }
+
+  /**
+   * Errors other than unresolved platform classes, which this class path lacks: javaemul (J2CL),
+   * GWT and AspectJ (the JRE platform's aspects).
+   */
+  private static void assertCompiles(Result result) {
+    List<String> errors = result.errors.stream()
+        .filter(e -> !e.contains("javaemul.internal") && !e.contains("com.google.gwt")
+            && !e.contains("io.crysknife.client.internal.gwt2") && !e.contains("org.aspectj")
+            && !e.matches("(?s)cannot find symbol\\s+symbol: +class (Aspect|Before|JoinPoint)\\b.*"))
+        .collect(java.util.stream.Collectors.toList());
+    assertTrue(errors.toString(), errors.isEmpty());
+  }
+
+  private static Result compileOn(String platform, Map<String, String> beans)
+      throws IOException {
+    Map<String, String> sources = new HashMap<>(Map.of("test/i/App", APP.replace(
+        "@Inject public Bean bean;", "@Inject public test.q.Bean bean;"), "test/i/Traced", BINDING,
+        "test/i/TracingInterceptor", INTERCEPTOR));
+    sources.putAll(beans);
+    return ProcessorTestCompiler.compileAllWithOptions(sources,
+        List.of("-Acrysknife.platform=" + platform));
   }
 
   private static Result compile(Map<String, String> beans) throws IOException {

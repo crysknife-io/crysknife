@@ -16,6 +16,7 @@ package io.crysknife.task;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -48,7 +49,9 @@ final class BusinessMethods {
 
   /**
    * The methods of the bean class and of its superclasses, except those of {@code Object}, each
-   * signature once, as declared by the most specific class.
+   * signature once, as declared by the most specific class; then the default methods of its
+   * interfaces that no class overrides, each the most specific one: a default method of a
+   * subinterface overrides the one it redeclares.
    */
   List<ExecutableElement> of(TypeElement bean) {
     Elements elements = iocContext.getGenerationContext().getElements();
@@ -63,6 +66,18 @@ final class BusinessMethods {
         if (!overridden) {
           methods.add(method);
         }
+      }
+    }
+    List<ExecutableElement> defaults = ElementFilter.methodsIn(elements.getAllMembers(bean))
+        .stream().filter(method -> method.getModifiers().contains(Modifier.DEFAULT))
+        .filter(method -> !methods.contains(method)).collect(Collectors.toList());
+    for (ExecutableElement method : defaults) {
+      boolean overridden = methods.stream()
+          .anyMatch(known -> elements.overrides(known, method, bean))
+          || defaults.stream().anyMatch(
+              other -> other != method && elements.overrides(other, method, bean));
+      if (!overridden) {
+        methods.add(method);
       }
     }
     return methods;

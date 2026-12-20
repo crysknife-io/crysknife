@@ -35,9 +35,11 @@ import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 import jakarta.validation.Payload;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /** Beans whose method parameters and return values are validated, for {@code MethodValidationTest}. */
 public class MethodValidationBeans {
@@ -134,6 +136,10 @@ public class MethodValidationBeans {
     public Receipt save(@Valid Order order, @NotBlank String comment) {
       return new Receipt();
     }
+
+    public @NotNull @Size(min = 2) String label(@NotNull @Size(min = 1) String name) {
+      return name;
+    }
   }
 
   @Inherited
@@ -164,5 +170,81 @@ public class MethodValidationBeans {
     public Receipt save(@Valid Order order, @NotBlank String comment) {
       return new Receipt();
     }
+  }
+
+  /**
+   * Several constraints on one type: as type-use annotations they are part of the types of the
+   * signatures the generated subclass repeats.
+   */
+  @Dependent
+  public static class StackedOrders {
+
+    /** {@code count} 5 gives a name too short for the return value. */
+    public @NotNull @Size(min = 2) String rename(@NotNull @Size(min = 1) String name,
+        @Min(1) @Max(5) int count) {
+      return count == 5 ? "x" : name;
+    }
+
+    @Trimmed
+    public Receipt submit(@Valid @NotNull Order order, @NotNull @Size(min = 1) String comment) {
+      return new Receipt();
+    }
+
+    /** {@code ""} breaks both constraints, {@code "ab"} only the size, {@code "   "} only blank. */
+    public String code(@NotBlank @Size(min = 3) String code) {
+      return code;
+    }
+  }
+
+  /** Implemented by a default method only: the bean inherits it. */
+  public interface Notes {
+
+    default String note(@NotBlank String text) {
+      return text;
+    }
+
+    default String label(@NotBlank String text) {
+      return text;
+    }
+  }
+
+  /** Redeclares a default method: its implementation is the more specific one. */
+  public interface UpperNotes extends Notes {
+
+    @Override
+    default String label(String text) {
+      return text.toUpperCase();
+    }
+  }
+
+  @Dependent
+  public static class NoteService implements UpperNotes {
+  }
+
+  /** Counts the calls of every method of the bean, inherited default methods included. */
+  @Inherited
+  @InterceptorBinding
+  @Retention(RetentionPolicy.RUNTIME)
+  @Target({ElementType.METHOD, ElementType.TYPE})
+  public @interface Counted {
+  }
+
+  @Dependent
+  @Interceptor
+  @Counted
+  public static class CountingInterceptor {
+
+    public static int calls;
+
+    @AroundInvoke
+    public Object count(InvocationContext ctx) throws Exception {
+      calls++;
+      return ctx.proceed();
+    }
+  }
+
+  @Counted
+  @Dependent
+  public static class CountedNotes implements Notes {
   }
 }

@@ -42,6 +42,7 @@ import io.crysknife.ui.databinding.annotation.Bindable;
 import io.crysknife.ui.databinding.annotation.Bound;
 import io.crysknife.ui.databinding.api.Converter;
 import io.crysknife.ui.databinding.api.HasValue;
+import io.crysknife.util.TypeSource;
 
 @Generator(priority = 100, platforms = {"j2cl", "jre", "gwt2"})
 public class BoundDecorator extends IOCGenerator<VariableDefinition> {
@@ -199,7 +200,7 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
     List<VariableDefinition> binders = bean.getFields().stream()
         .filter(f -> {
           TypeMirror erasedType = types.erasure(f.getVariableElement().asType());
-          return erasedType.toString().equals(
+          return TypeSource.of(erasedType).equals(
               "io.crysknife.ui.databinding.api.DataBinder");
         })
         .collect(java.util.stream.Collectors.toList());
@@ -351,7 +352,7 @@ public class BoundDecorator extends IOCGenerator<VariableDefinition> {
       if (name.equals("is" + capitalizedName)) {
         TypeMirror returnType = memberReturnType(type, method);
         if (returnType.getKind() == TypeKind.BOOLEAN
-            || returnType.toString().equals("java.lang.Boolean")) {
+            || TypeSource.of(returnType).equals("java.lang.Boolean")) {
           return method;
         }
       }

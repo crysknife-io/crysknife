@@ -22,6 +22,7 @@ import io.crysknife.generator.api.IOCGenerator;
 import io.crysknife.generator.api.WiringElementType;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.logger.TreeLogger;
+import io.crysknife.util.TypeSource;
 
 /**
  * Handles injected databinding fields: unbinds every injected {@code DataBinder} when the bean
@@ -50,8 +51,8 @@ public class DataBinderDestroyDecorator extends IOCGenerator<VariableDefinition>
     if (!field.getVariableElement().getKind().isField()) {
       return;
     }
-    String type = iocContext.getGenerationContext().getTypes()
-        .erasure(field.getVariableElement().asType()).toString();
+    String type = TypeSource.erasure(iocContext.getGenerationContext().getTypes(),
+        field.getVariableElement().asType());
     if (ComponentListRows.COMPONENT_LIST.equals(type)) {
       ComponentListRows.validateRowType(iocContext.getGenerationContext().getTypes(),
           iocContext.getGenerationContext().getElements(), field.getVariableElement(),
