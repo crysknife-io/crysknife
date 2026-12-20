@@ -445,6 +445,38 @@ public class TemplateGeneratorTest {
     assertTrue(result.toString(), result.hasError("1bad name"));
   }
 
+  private static final String NAMESPACED =
+      "@Templated(inline = \"<div data-field='root'></div>\", stylesheet = \"Namespaced.css\")";
+
+  /**
+   * {@code @namespace} is only valid at the top level of a stylesheet, before other rules: inside
+   * the layer the browser drops it, and the rules with its prefix with it. The rules are moved
+   * above the layer, where they still apply to the rules inside it.
+   */
+  @Test
+  public void namespaceRulesStayAboveTheLayer() {
+    TemplateTestCompiler.Result result = compile(page(NAMESPACED, ""));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains(
+        "@namespace svg url(http://www.w3.org/2000/svg);\\n"
+            + "@NAMESPACE url(\\\"http://www.w3.org/1999/xhtml\\\");\\n"
+            + "@layer crysknife.components {\\n"
+            + "/* @namespace html url(http://www.w3.org/1999/xhtml); stays in the comment */\\n"));
+    assertTrue(generated, generated.contains("svg|a { fill: green; }"));
+  }
+
+  @Test
+  public void namespaceRulesAreKeptWithoutALayer() {
+    TemplateTestCompiler.Result result = TemplateTestCompiler.compile(
+        Map.of("App", APP, "Page", page(NAMESPACED, "")), List.of("-Acrysknife.cssLayer=none"));
+    assertTrue(result.toString(), result.success);
+    String generated = result.generatedSources();
+    assertTrue(generated, generated.contains("/* @namespace html url(http://www.w3.org/1999/xhtml);"
+        + " stays in the comment */\\n@namespace svg url(http://www.w3.org/2000/svg);"));
+    assertFalse(generated, generated.contains("@layer"));
+  }
+
   /**
    * Template CSS is installed as a constructed stylesheet (adoptedStyleSheets), where browsers drop
    * {@code @import} rules: report it instead of losing the import silently.

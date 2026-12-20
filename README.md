@@ -1396,7 +1396,7 @@ installed once per bean class, as a constructed stylesheet in `document.adoptedS
 consequences:
 
 * a strict `style-src` Content Security Policy does not block it, no `'unsafe-inline'` or nonce is needed;
-* the stylesheet is wrapped in the cascade layer `@layer crysknife.components { ... }`, so the page's own CSS outside layers (a theme, application styles) overrides component rules whatever their specificity, with no need for a more specific selector;
+* the stylesheet is wrapped in the cascade layer `@layer crysknife.components { ... }`, so the page's own CSS outside layers (a theme, application styles) overrides component rules whatever their specificity, with no need for a more specific selector; `@namespace` rules, which are only valid at the top level, are moved above the layer, where they still apply to the rules inside it;
 * `@import` is not allowed in template stylesheets (browsers ignore it in adopted stylesheets), and the build fails if one is found. Inline the imported CSS or load it with a `<link>` element.
 
 Cascade layers are supported by Chrome 99+, Firefox 97+ and Safari 15.4+, all older than the adopted

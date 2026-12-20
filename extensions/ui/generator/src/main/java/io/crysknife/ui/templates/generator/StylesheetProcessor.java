@@ -49,6 +49,14 @@ public class StylesheetProcessor {
     private static final java.util.regex.Pattern COMMENT =
             java.util.regex.Pattern.compile("/\\*.*?\\*/", java.util.regex.Pattern.DOTALL);
 
+    /**
+     * A comment, or an {@code @namespace} rule outside comments: a rule only valid at the top level
+     * of a stylesheet, before any other rule but {@code @charset} and {@code @import}.
+     */
+    private static final java.util.regex.Pattern COMMENT_OR_NAMESPACE = java.util.regex.Pattern
+            .compile("/\\*.*?\\*/|@namespace\\b[^;]*;",
+                    java.util.regex.Pattern.DOTALL | java.util.regex.Pattern.CASE_INSENSITIVE);
+
     private static final String IMPORT_UNSUPPORTED = "@import is not supported in template "
             + "stylesheets (found in %s): template CSS is installed as an adopted stylesheet, where "
             + "browsers ignore @import; inline the imported CSS or load it with a <link> element";
@@ -132,9 +140,31 @@ public class StylesheetProcessor {
 
         String layer = layer(type);
         if (layer != null) {
-            content = "@layer " + layer + " {\n" + content + "\n}\n";
+            content = inLayer(layer, content);
         }
         templateDefinition.setCss(TemplatedGeneratorUtils.javaStringExpression(content));
+    }
+
+    /**
+     * The stylesheet inside the layer, but for its {@code @namespace} rules: in a layer block the
+     * browser drops them, and every rule that uses their prefixes. Above the layer, as the first
+     * rules of the stylesheet, they apply to the rules inside it.
+     */
+    static String inLayer(String layer, String content) {
+        StringBuilder namespaces = new StringBuilder();
+        StringBuilder rest = new StringBuilder();
+        java.util.regex.Matcher matcher = COMMENT_OR_NAMESPACE.matcher(content);
+        int last = 0;
+        while (matcher.find()) {
+            if (matcher.group().startsWith("/*")) {
+                continue;
+            }
+            rest.append(content, last, matcher.start());
+            namespaces.append(matcher.group()).append('\n');
+            last = matcher.end();
+        }
+        rest.append(content.substring(last));
+        return namespaces + "@layer " + layer + " {\n" + rest + "\n}\n";
     }
 
     /**
