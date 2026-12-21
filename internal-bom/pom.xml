@@ -80,7 +80,7 @@
         <javaparser.core.version>3.28.2</javaparser.core.version>
         <auto.common.version>1.2.2</auto.common.version>
         <mockito.core.version>5.25.0</mockito.core.version>
-        <jakarta4g.rest.version>0.2</jakarta4g.rest.version>
+        <jakarta4g.rest.version>0.3</jakarta4g.rest.version>
         <jakarta4g.websocket.version>0.1</jakarta4g.websocket.version>
         <mapper.json.version>0.12</mapper.json.version>
         <gson.version>2.15.0</gson.version>
