@@ -62,6 +62,18 @@ public class TemplatedComponentTest {
   }
 
   /**
+   * The {@code @namespace} rule of the template CSS still applies to the rules in the layer: inside
+   * the layer block the browser would drop it, and the {@code svg|a} rule with it.
+   */
+  @Test
+  public void testNamespacedRuleApplies() {
+    Element rect = DomGlobal.document.querySelector(".namespaced-link");
+    assertNotNull(rect);
+    Window window = Js.uncheckedCast(DomGlobal.window);
+    assertEquals("rgb(0, 128, 0)", window.getComputedStyle(rect).getPropertyValue("fill"));
+  }
+
+  /**
    * A page rule outside layers overrides the component's rule of the same specificity, although
    * adopted stylesheets come after the page's own in the cascade.
    */

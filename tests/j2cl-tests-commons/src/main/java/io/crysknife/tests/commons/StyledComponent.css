@@ -1,3 +1,6 @@
+/* a rule only valid at the top level: the generator keeps it above the layer */
+@namespace svg url(http://www.w3.org/2000/svg);
+
 .styled-component {
     padding: 16px;
     border: 1px solid #ccc;
@@ -8,4 +11,8 @@
 .styled-component p {
     color: #333;
     font-family: sans-serif;
+}
+
+svg|a {
+    fill: green;
 }
