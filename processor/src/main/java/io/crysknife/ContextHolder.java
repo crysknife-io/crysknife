@@ -44,4 +44,18 @@ public class ContextHolder {
     this.context = context;
   }
 
+  /**
+   * Drops the context at the end of a compilation. It holds the class path scan and, through the
+   * processing environment, all of javac's symbols, and this holder is static: when something keeps
+   * the processors' class loader (JavaParser's configuration is a thread local, and Maven compiles
+   * every module on one thread), the context of each compiled module would stay in memory.
+   */
+  void release() {
+    IOCContext released = context;
+    context = null;
+    if (released != null) {
+      released.getGenerationContext().getScanResult().close();
+    }
+  }
+
 }
