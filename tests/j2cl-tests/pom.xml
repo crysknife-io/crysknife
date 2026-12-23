@@ -152,7 +152,7 @@
             <plugin>
                 <groupId>org.treblereel.j2cl.plugin</groupId>
                 <artifactId>j2cl-maven-plugin</artifactId>
-                <version>0.24.3</version>
+                <version>0.24.5</version>
                 <executions>
                     <execution>
                         <id>build-js</id>
