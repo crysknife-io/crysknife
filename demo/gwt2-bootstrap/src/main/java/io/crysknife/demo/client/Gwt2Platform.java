@@ -32,7 +32,7 @@ public class Gwt2Platform implements DemoPlatform {
 
   @Override
   public String otherHref() {
-    return "../../j2cl/demo-j2cl/index.html";
+    return "https://crysknife.io";
   }
 
   @Override
