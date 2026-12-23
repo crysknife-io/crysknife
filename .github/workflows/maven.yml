@@ -7,7 +7,7 @@ on:
   push:
     branches: [ master ]
   pull_request:
-    branches: [ master ]
+    branches: [ master, development ]
 
 # Maven Central answers 429 when too many runners download at once. Retry longer than the
 # resolver's default of 3 attempts 5 s apart.
