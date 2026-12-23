@@ -26,7 +26,7 @@ public interface DemoPlatform {
   /** The platform of the other version. */
   String otherName();
 
-  /** The other version's host page, relative to this version's host page. */
+  /** The address of the other version's site. */
   String otherHref();
 
   /** A sentence shown above the Get Started steps; empty for none. */

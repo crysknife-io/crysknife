@@ -120,7 +120,7 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <!-- next to the GWT 2 version, so the two link to each other -->
+                    <!-- next to the GWT 2 version -->
                     <webappDirectory>${project.basedir}/../target/site/j2cl/</webappDirectory>
                     <compilationLevel>ADVANCED</compilationLevel>
                     <annotationProcessorMode>IGNORE_MAVEN</annotationProcessorMode>
