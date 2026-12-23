@@ -89,6 +89,11 @@ public class ApplicationProcessor extends AbstractProcessor {
     @Override
     public boolean process(Set<? extends TypeElement> annotations,
                            RoundEnvironment roundEnvironment) {
+        if (roundEnvironment.processingOver()) {
+            // the other processors read the context only in the rounds before this one
+            ContextHolder.getInstance().release();
+            return false;
+        }
         if (annotations.isEmpty()) {
             return false;
         }
