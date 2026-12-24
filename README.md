@@ -14,6 +14,7 @@
            - [1.3.1.3 J2CL Maven Plugin](#1313-j2cl-maven-plugin)
            - [1.3.1.4 Jakarta CDI](#1314-jakarta-cdi)
         - [1.3.2. Creating your first project](#132-creating-your-first-project)
+    - [1.4. Artifacts](#14-artifacts)
 - [2. A Gentle Introduction to CDI](#2-a-gentle-introduction-to-cdi)
     - [2.1. What is CDI?](#21-what-is-cdi)
     - [2.2. What is a Bean?](#22-what-is-a-bean)
@@ -101,6 +102,12 @@
   - [3.8.5. Dual @OnMessage — Text and Binary](#385-dual-onmessage--text-and-binary)
   - [3.8.6. Lifecycle Callbacks](#386-lifecycle-callbacks)
   - [3.8.7. Limitations](#387-limitations)
+- [3.9. Bean Validation](#39-bean-validation)
+  - [3.9.1. Dependencies](#391-dependencies)
+  - [3.9.2. Constraints on Bean Methods](#392-constraints-on-bean-methods)
+  - [3.9.3. Handling Violations](#393-handling-violations)
+  - [3.9.4. Which Methods Are Validated](#394-which-methods-are-validated)
+  - [3.9.5. Limitations](#395-limitations)
 - [4. Contributing to Crysknife](#4-contributing-to-crysknife)
 - [5. Crysknife License](#5-crysknife-license)
 
@@ -321,13 +328,13 @@ Data binding is written as on J2CL (see [Data Binding](#36-data-binding)):
 
 REST callers are written as on J2CL (see [REST Client](#37-rest-client)):
 
-* depend on `io.crysknife.ui:crysknife-ui-rest-api`, and inherit its module (it brings the REST client and the JSON mapper):
+* depend on `io.crysknife.extensions:crysknife-rest-api`, and inherit its module (it brings the REST client and the JSON mapper):
 
 ```xml
 <inherits name="io.crysknife.ui.rest.CrysknifeRest"/>
 ```
 
-* add `io.crysknife.ui:crysknife-ui-rest-generator` **and** `crysknife-ui-rest-api` to the `annotationProcessorPaths`: the processor finds the default `RestConfig` there. Without the api the build passes but the application fails at startup with `No beans matched org.treblereel.gwt.rest.client.RestConfig`.
+* add `io.crysknife.extensions:crysknife-rest-generator` **and** `crysknife-rest-api` to the `annotationProcessorPaths`: the processor finds the default `RestConfig` there. Without the api the build passes but the application fails at startup with `No beans matched org.treblereel.gwt.rest.client.RestConfig`.
 * the models and `@Path` interfaces are GWT sources: a shared module ships its `.java` files and a module descriptor with `<source path=""/>`.
 * JSON numbers are JavaScript numbers: a `long` above 2^53 loses precision, as on J2CL.
 
@@ -335,28 +342,28 @@ REST callers are written as on J2CL (see [REST Client](#37-rest-client)):
 
 Endpoints are written as on J2CL (see [WebSocket Client](#38-websocket-client)):
 
-* depend on `io.crysknife.ui:crysknife-ui-websocket-api`, and inherit its module:
+* depend on `io.crysknife.extensions:crysknife-websocket-api`, and inherit its module:
 
 ```xml
 <inherits name="io.crysknife.ui.websocket.CrysknifeWebSocket"/>
 ```
 
-* add `io.crysknife.ui:crysknife-ui-websocket-generator` to the `annotationProcessorPaths`.
+* add `io.crysknife.extensions:crysknife-websocket-generator` to the `annotationProcessorPaths`.
 
 ### Translations on GWT 2
 
 `@TranslationBundle` interfaces and their `.properties`/`.json` files are written as on J2CL (see [Internationalization](#35-internationalization-i18n)), and the bundles return the same strings. On GWT 2 they are built on GWT's own i18n: each bundle gets a generated `com.google.gwt.i18n.client.Messages` interface, and GWT compiles one permutation per language.
 
-* Depend on `crysknife-ui-translation-api` (the annotations and their GWT module), or on `crysknife-ui-core`, which includes it:
+* Depend on `crysknife-translation-api` (the annotations and their GWT module), or on `crysknife-ui-core`, which includes it:
 
 ```xml
 <dependency>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-translation-api</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-translation-api</artifactId>
 </dependency>
 ```
 
-* Add `crysknife-ui-translation-generator` to the `annotationProcessorPaths`, next to `crysknife-processor`; `crysknife-ui-generator` brings it too.
+* Add `crysknife-translation-generator` to the `annotationProcessorPaths`, next to `crysknife-processor`; `crysknife-ui-generator` brings it too.
 * Inherit the translations and declare each language with its own `extend-property`:
 
 ```xml
@@ -369,6 +376,20 @@ A language that has a `Msgs_de.properties` file but no `extend-property` is neve
 
 * The language is picked when the page loads: `?locale=ru` in the URL, or `<meta name="gwt:property" content="locale=ru">` in the host page. `ru_RU` falls back to `ru`, then to the default messages.
 * A file without a language suffix (`Msgs.properties`) is not used, as on J2CL: the default messages are the `defaultValue`s of `@TranslationKey`.
+
+## 1.4. Artifacts
+
+Each extension of the DI core is an API for the application and a generator for the `annotationProcessorPaths`:
+
+| Group | Artifacts |
+|---|---|
+| `io.crysknife` | `crysknife-annotations`, `crysknife-core`, `crysknife-processor` |
+| `io.crysknife.ui` | `crysknife-ui-core`, `crysknife-ui-generator`, `crysknife-ui-databinding-api`, `crysknife-ui-databinding-generator` |
+| `io.crysknife.extensions` | `crysknife-translation-api`, `crysknife-translation-generator`, `crysknife-rest-api`, `crysknife-rest-generator`, `crysknife-websocket-api`, `crysknife-websocket-generator`, `crysknife-security-api`, `crysknife-validation-generator` |
+
+The `bom` (`io.crysknife:bom`) manages the versions of all of them.
+
+Translations, REST, WebSocket and security used to be published as `io.crysknife.ui:crysknife-ui-*`: switch to the new coordinates when you upgrade. Only the coordinates changed; the packages and the GWT module names (`io.crysknife.ui.rest.CrysknifeRest`, ...) are the same.
 
 # 2. A Gentle Introduction to CDI
 
@@ -1375,8 +1396,21 @@ installed once per bean class, as a constructed stylesheet in `document.adoptedS
 consequences:
 
 * a strict `style-src` Content Security Policy does not block it, no `'unsafe-inline'` or nonce is needed;
-* adopted stylesheets come after the page's own `<style>` and `<link>` stylesheets in the cascade, so with equal specificity the component's rules win; override them with a more specific selector;
+* the stylesheet is wrapped in the cascade layer `@layer crysknife.components { ... }`, so the page's own CSS outside layers (a theme, application styles) overrides component rules whatever their specificity, with no need for a more specific selector; `@namespace` rules, which are only valid at the top level, are moved above the layer, where they still apply to the rules inside it;
 * `@import` is not allowed in template stylesheets (browsers ignore it in adopted stylesheets), and the build fails if one is found. Inline the imported CSS or load it with a `<link>` element.
+
+Cascade layers are supported by Chrome 99+, Firefox 97+ and Safari 15.4+, all older than the adopted
+stylesheet requirement above. Things to know about the layer:
+
+* `!important` works the other way round in layers: an `!important` declaration of a component beats
+  an `!important` declaration of the page outside layers;
+* if the page uses layers of its own, it can place the component layer among them with a layer
+  statement before its other CSS, e.g. `@layer reset, crysknife.components, theme;`. Without one,
+  `crysknife.components` comes after every layer the page declares, so it overrides them;
+* the processor option `-Acrysknife.cssLayer=<name>` (in the `compilerArgs` of `maven-compiler-plugin`)
+  picks another layer name, such as `app.widgets`; `-Acrysknife.cssLayer=none` installs template
+  stylesheets without a layer, as before 0.14, where component rules win over page rules of the same
+  specificity.
 
 Template stylesheets are plain CSS. LESS (`.less`) and Closure Stylesheets (`.gss`) files are not
 supported: the build fails if one is named in `@Templated` or found next to the bean. Rename the file
@@ -1931,8 +1965,8 @@ Add the security dependency:
 
 ```xml
 <dependency>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-security-api</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-security-api</artifactId>
     <version>${crysknife.version}</version>
 </dependency>
 ```
@@ -2635,8 +2669,8 @@ Add the following dependencies to your `pom.xml`:
 ```xml
 <!-- REST client runtime (transitively includes jakarta4g-rest API and JSON Mapper) -->
 <dependency>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-rest-api</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-rest-api</artifactId>
     <version>${crysknife.version}</version>
 </dependency>
 
@@ -2654,8 +2688,8 @@ Add the generator to your annotation processor paths in `maven-compiler-plugin`.
 <annotationProcessorPaths>
     <!-- ... other crysknife processors ... -->
     <path>
-        <groupId>io.crysknife.ui</groupId>
-        <artifactId>crysknife-ui-rest-generator</artifactId>
+        <groupId>io.crysknife.extensions</groupId>
+        <artifactId>crysknife-rest-generator</artifactId>
         <version>${crysknife.version}</version>
     </path>
 </annotationProcessorPaths>
@@ -2790,6 +2824,42 @@ public RestConfig externalApiConfig() {
 Caller<PostService> externalPostCaller;
 ```
 
+### REST callers in a library module
+
+A library module has no `@Application`, so nothing is generated when it is compiled: `PostService_RestCaller`
+and the JSON mappers are written by the application's pass, like the factories of the library's beans. The
+library therefore does not refer to generated classes. Its beans inject `Caller<T>`, and a producer gives them
+the library's own `RestConfig`:
+
+```java
+@ApplicationScoped
+public class LibraryRest {
+
+    @Produces
+    @Named("library")
+    public RestConfig config() {
+        return RestConfig.builder().header("X-Requested-With", "my-app").build();
+    }
+}
+
+@ApplicationScoped
+public class PostStore {
+
+    @Inject
+    @Named("library")
+    Caller<PostService> posts;
+}
+```
+
+* the application wires the library's beans, `@Page` and `@Templated` classes and their `Caller<T>` points
+  when its `@Application(packages = ...)` covers their package;
+* a caller and a mapper are written once, also when the application injects `Caller<PostService>` itself;
+* the processor finds the library's classes with its class path scan, which covers the processor path: put the
+  library on the application's `annotationProcessorPaths`, next to `crysknife-processor`.
+
+`tests/j2cl-tests-library` is such a project: a library with a bean, a `@Page` and an injected caller, an
+application module with `@Application` only, and browser tests.
+
 ## 3.8. WebSocket Client
 
 Crysknife provides a CDI-managed WebSocket client built on top of Jakarta WebSocket annotations. You define a `@ClientEndpoint` bean with `@OnOpen`, `@OnMessage`, `@OnClose`, and `@OnError` lifecycle methods, and Crysknife generates the WebSocket proxy at compile time. Connection is managed via a type-safe `WebSocketConnector<T>` injectable.
@@ -2801,8 +2871,8 @@ Add the following dependencies to your `pom.xml`:
 ```xml
 <!-- WebSocket CDI API (WebSocketConnector) -->
 <dependency>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-websocket-api</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-websocket-api</artifactId>
     <version>${crysknife.version}</version>
 </dependency>
 
@@ -2815,8 +2885,8 @@ Add the following dependencies to your `pom.xml`:
 
 <!-- WebSocket code generator (compile-time only) -->
 <dependency>
-    <groupId>io.crysknife.ui</groupId>
-    <artifactId>crysknife-ui-websocket-generator</artifactId>
+    <groupId>io.crysknife.extensions</groupId>
+    <artifactId>crysknife-websocket-generator</artifactId>
     <version>${crysknife.version}</version>
     <scope>provided</scope>
 </dependency>
@@ -2969,6 +3039,138 @@ public void onError(Throwable error) { }       // error only — valid
 * At most one text `@OnMessage` and one binary `@OnMessage` per endpoint
 * `@OnOpen`, `@OnMessage`, `@OnClose` and `@OnError` methods must not be private, also when they are declared in a superclass of the endpoint: a private one fails the build
 * `@ClientEndpoint` subprotocols attribute is not processed (use `WebSocketConnector.subprotocol()` instead)
+
+## 3.9. Bean Validation
+
+Crysknife validates the parameters and return values of bean methods with [Jakarta Validation](https://jakarta.ee/specifications/bean-validation/) constraints, as CDI method validation does on the server. The constraints are checked by generated code, without reflection, on J2CL, GWT 2 and the JRE: the validators come from [validation-impl](https://github.com/treblereel/validation-impl), and Crysknife calls them around the bean's methods.
+
+### 3.9.1. Dependencies
+
+Put the generator on the `annotationProcessorPaths` next to the processor, and the validation runtime on the classpath:
+
+```xml
+<!-- Jakarta Validation runtime (J2CL and GWT 2 compatible); the version comes from io.crysknife:bom -->
+<dependency>
+    <groupId>org.treblereel.gwt.jakarta.validation</groupId>
+    <artifactId>validation-common</artifactId>
+</dependency>
+```
+
+```xml
+<annotationProcessorPaths>
+    <path>
+        <groupId>io.crysknife</groupId>
+        <artifactId>crysknife-processor</artifactId>
+        <version>${crysknife.version}</version>
+    </path>
+    <!-- method validation (compile-time only) -->
+    <path>
+        <groupId>io.crysknife.extensions</groupId>
+        <artifactId>crysknife-validation-generator</artifactId>
+        <version>${crysknife.version}</version>
+    </path>
+</annotationProcessorPaths>
+```
+
+The generator brings validation-impl's own processor with it: it writes the validators of the classes that `@Valid` cascades into, in the module that declares them. Classes of the application need nothing else. A class declared in another module, such as a jar of models, is compiled with `validation-processor` on that module's `annotationProcessorPaths` (or its classpath), and the jar of a J2CL or GWT 2 library carries the generated `<Class>Validator` sources with its own:
+
+```xml
+<!-- maven-compiler-plugin configuration; the version comes from io.crysknife:bom -->
+<annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
+<annotationProcessorPaths>
+    <path>
+        <groupId>org.treblereel.gwt.jakarta.validation</groupId>
+        <artifactId>validation-processor</artifactId>
+    </path>
+</annotationProcessorPaths>
+```
+
+Without it the build of the application fails with `@Valid type ... has no validator; compile it with validation-processor`.
+
+On GWT 2, the application's module inherits the validation module:
+
+```xml
+<inherits name="org.treblereel.gwt.jakarta.validation.Validation"/>
+```
+
+### 3.9.2. Constraints on Bean Methods
+
+Annotate the parameters and the return value with constraints, and with `@Valid` to validate the constraints of the object itself:
+
+```java
+public class Order {
+
+    @NotBlank
+    private final String name;
+
+    // ...
+}
+
+@Dependent
+public class OrderService {
+
+    @NotNull
+    public Receipt save(@Valid @NotNull Order order, @NotNull @Size(min = 1) String comment) {
+        return new Receipt();
+    }
+
+    public String find(@Min(1) @Max(1000) int id) {
+        return "order " + id;
+    }
+}
+```
+
+Every constraint of a parameter is checked, also when there are several on one: `comment` above must be neither `null` nor empty, and an argument that breaks both is reported twice. Custom constraints, with their own `ConstraintValidator`, work as well.
+
+Constraints declared on an interface method apply to its implementations:
+
+```java
+public interface OrderApi {
+
+    Receipt place(@Valid Order order);
+}
+
+@Dependent
+public class OrderService implements OrderApi {
+
+    @Override
+    public Receipt place(Order order) {  // order is validated
+        return new Receipt();
+    }
+}
+```
+
+### 3.9.3. Handling Violations
+
+An invalid call throws `jakarta.validation.ConstraintViolationException`: the parameters are checked before the method runs, which then does not run, and the return value after it returns. All the violations of the call are in the exception:
+
+```java
+try {
+    orderService.save(new Order(""), "");
+} catch (ConstraintViolationException e) {
+    for (ConstraintViolation<?> violation : e.getConstraintViolations()) {
+        // "save.order.name: must not be blank", "save.comment: must not be blank"
+        DomGlobal.console.log(violation.getPropertyPath() + ": " + violation.getMessage());
+    }
+}
+```
+
+### 3.9.4. Which Methods Are Validated
+
+The bean is created as a generated subclass, the one interceptors use (see [2.9 Interceptors](#29-interceptors)), which overrides each validated method. So the call is validated wherever it comes from: another bean, the bean itself, or a client proxy of a normal-scoped bean.
+
+* A method is validated if it, or the method it overrides or implements, has a constraint or `@Valid` on a parameter or on its result.
+* The methods a bean inherits are validated too: those of its superclasses and the default methods of its interfaces.
+* Interceptors run first: the parameters are validated as the last interceptor passes them on, and the return value before the interceptors see it.
+* Constraints are validated in the `Default` group.
+
+### 3.9.5. Limitations
+
+* Only beans Crysknife creates are validated. A produced bean (from a `@Produces` method) is not subclassed: its methods are not validated, and the build warns about it.
+* A validated method must not be `private`, `static` or `final`, and a bean with validated methods must not be `final` and needs a non-private constructor: the build fails otherwise.
+* Only the `Default` group is validated: a constraint that names other groups is not checked on method calls.
+* Parameter constraints are declared on the method that is overridden, not added by the overriding one, as Jakarta Validation requires: the build fails on a constraint added there.
+* Cross-parameter constraints, constraints on constructor parameters and `@ValidateOnExecution` are not supported: the build fails on them.
 
 # 4. Contributing to Crysknife
 

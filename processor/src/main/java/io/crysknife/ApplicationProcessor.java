@@ -54,6 +54,7 @@ import io.crysknife.task.FireBeforeTask;
 import io.crysknife.task.HiddenPrivateMethodCheckTask;
 import io.crysknife.task.IOCProviderTask;
 import io.crysknife.task.InterceptorBindingProcessorTask;
+import io.crysknife.task.InvocationHookTask;
 import io.crysknife.task.MethodParamDecoratorTask;
 import io.crysknife.task.ProcessGraphTask;
 import io.crysknife.task.ProcessSubClassesTask;
@@ -64,6 +65,12 @@ import io.github.classgraph.ScanResult;
 
 public class ApplicationProcessor extends AbstractProcessor {
 
+    /**
+     * The cascade layer that {@code @Templated} stylesheets are wrapped in; {@code none} installs
+     * them unlayered. Read by the template generator, declared here so javac accepts it.
+     */
+    public static final String CSS_LAYER_OPTION = "crysknife.cssLayer";
+
     @Override
     public SourceVersion getSupportedSourceVersion() {
         return SourceVersion.latestSupported();
@@ -71,7 +78,7 @@ public class ApplicationProcessor extends AbstractProcessor {
 
     @Override
     public Set<String> getSupportedOptions() {
-        return Set.of(PlatformSelector.OPTION);
+        return Set.of(PlatformSelector.OPTION, CSS_LAYER_OPTION);
     }
 
     @Override
@@ -82,6 +89,11 @@ public class ApplicationProcessor extends AbstractProcessor {
     @Override
     public boolean process(Set<? extends TypeElement> annotations,
                            RoundEnvironment roundEnvironment) {
+        if (roundEnvironment.processingOver()) {
+            // the other processors read the context only in the rounds before this one
+            ContextHolder.getInstance().release();
+            return false;
+        }
         if (annotations.isEmpty()) {
             return false;
         }
@@ -130,6 +142,7 @@ public class ApplicationProcessor extends AbstractProcessor {
         taskGroup.addTask(new ProcessGraphTask(iocContext, logger, application));
         taskGroup.addTask(new HiddenPrivateMethodCheckTask(iocContext, logger));
         taskGroup.addTask(new InterceptorBindingProcessorTask(iocContext, logger));
+        taskGroup.addTask(new InvocationHookTask(iocContext, logger));
         taskGroup.addTask(new DecoratorProcessorTask(iocContext, logger));
         taskGroup.addTask(new MethodParamDecoratorTask(iocContext, logger));
         taskGroup.addTask(new FactoryGeneratorTask(iocContext, logger));

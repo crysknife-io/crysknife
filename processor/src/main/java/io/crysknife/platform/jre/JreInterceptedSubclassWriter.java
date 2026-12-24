@@ -20,6 +20,7 @@ import javax.lang.model.element.ExecutableElement;
 
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.platform.AbstractInterceptedSubclassWriter;
+import io.crysknife.util.TypeUtils;
 
 /**
  * On the JRE, {@code getMethod()} of the invocation context is the intercepted method of the bean:
@@ -34,10 +35,10 @@ public class JreInterceptedSubclassWriter extends AbstractInterceptedSubclassWri
   @Override
   protected void platformData(ExecutableElement element, Method method) {
     List<String> lookup = new ArrayList<>();
-    lookup.add(types.erasure(element.getEnclosingElement().asType()) + ".class");
+    lookup.add(TypeUtils.classLiteral(types, element.getEnclosingElement().asType()));
     lookup.add("\"" + method.getName() + "\"");
     element.getParameters()
-        .forEach(p -> lookup.add(types.erasure(p.asType()).toString() + ".class"));
+        .forEach(p -> lookup.add(TypeUtils.classLiteral(types, p.asType())));
     method.setReflectiveLookup(String.join(", ", lookup));
   }
 }

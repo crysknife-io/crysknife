@@ -50,8 +50,8 @@
             <artifactId>crysknife-ui-core</artifactId>
         </dependency>
         <dependency>
-            <groupId>io.crysknife.ui</groupId>
-            <artifactId>crysknife-ui-security-api</artifactId>
+            <groupId>io.crysknife.extensions</groupId>
+            <artifactId>crysknife-security-api</artifactId>
             <version>${crysknife.version}</version>
         </dependency>
         <dependency>
@@ -122,7 +122,7 @@
             <plugin>
                 <groupId>org.treblereel.j2cl.plugin</groupId>
                 <artifactId>j2cl-maven-plugin</artifactId>
-                <version>0.24.3</version>
+                <version>0.24.5</version>
                 <executions>
                     <execution>
                         <id>build-js</id>

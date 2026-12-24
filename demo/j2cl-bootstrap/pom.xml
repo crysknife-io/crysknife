@@ -54,18 +54,23 @@
                             <version>${project.version}</version>
                         </path>
                         <path>
-                            <groupId>io.crysknife.ui</groupId>
-                            <artifactId>crysknife-ui-rest-generator</artifactId>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-rest-generator</artifactId>
                             <version>${project.version}</version>
                         </path>
                         <path>
-                            <groupId>io.crysknife.ui</groupId>
-                            <artifactId>crysknife-ui-websocket-generator</artifactId>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-websocket-generator</artifactId>
                             <version>${project.version}</version>
                         </path>
                         <path>
                             <groupId>io.crysknife.ui</groupId>
                             <artifactId>crysknife-ui-databinding-generator</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-validation-generator</artifactId>
                             <version>${project.version}</version>
                         </path>
                         <path>
@@ -79,13 +84,13 @@
                             <version>${project.version}</version>
                         </path>
                         <path>
-                            <groupId>io.crysknife.ui</groupId>
-                            <artifactId>crysknife-ui-rest-api</artifactId>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-rest-api</artifactId>
                             <version>${project.version}</version>
                         </path>
                         <path>
-                            <groupId>io.crysknife.ui</groupId>
-                            <artifactId>crysknife-ui-websocket-api</artifactId>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-websocket-api</artifactId>
                             <version>${project.version}</version>
                         </path>
                         <path>
@@ -104,7 +109,7 @@
             <plugin>
                 <groupId>org.treblereel.j2cl.plugin</groupId>
                 <artifactId>j2cl-maven-plugin</artifactId>
-                <version>0.24.3</version>
+                <version>0.24.5</version>
                 <executions>
                     <execution>
                         <id>build-js</id>
@@ -115,7 +120,7 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <!-- next to the GWT 2 version, so the two link to each other -->
+                    <!-- next to the GWT 2 version -->
                     <webappDirectory>${project.basedir}/../target/site/j2cl/</webappDirectory>
                     <compilationLevel>ADVANCED</compilationLevel>
                     <annotationProcessorMode>IGNORE_MAVEN</annotationProcessorMode>

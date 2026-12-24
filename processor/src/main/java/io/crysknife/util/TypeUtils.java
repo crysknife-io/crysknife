@@ -202,6 +202,15 @@ public class TypeUtils {
   }
 
   /**
+   * The class literal of the erasure of {@code type}, as source: {@code p.Outer.Inner.class},
+   * {@code int[].class}. Built from the elements, not from {@code TypeMirror.toString()}, which on
+   * JDK 21 writes type-use annotations into the name ({@code java.lang.@NotBlank String}).
+   */
+  public static String classLiteral(Types types, TypeMirror type) {
+    return TypeSource.erasure(types, type) + ".class";
+  }
+
+  /**
    * The name of a type within its package, nested types joined by '_': {@code Outer_Inner} for
    * {@code pkg.Outer.Inner}. Generated top-level classes use it so that nested types of the same
    * simple name do not clash.

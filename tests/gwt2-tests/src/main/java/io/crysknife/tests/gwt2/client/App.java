@@ -20,6 +20,7 @@ import jakarta.inject.Inject;
 import com.google.gwt.core.client.EntryPoint;
 import elemental2.core.Function;
 import elemental2.dom.DomGlobal;
+import elemental2.dom.Element;
 import elemental2.dom.HTMLButtonElement;
 import elemental2.dom.HTMLDivElement;
 import elemental2.dom.HTMLElement;
@@ -43,6 +44,8 @@ import io.crysknife.tests.gwt2.client.Beans.SingletonBean;
 import io.crysknife.tests.gwt2.client.Beans.Trace;
 import io.crysknife.tests.gwt2.client.Beans.TracedBean;
 import io.crysknife.tests.gwt2.client.Beans.UnreadField;
+import io.crysknife.tests.gwt2.client.Beans.ValidatedOrder;
+import io.crysknife.tests.gwt2.client.Beans.ValidatedOrders;
 import io.crysknife.tests.gwt2.client.BindingBeans.Smoke;
 import io.crysknife.tests.gwt2.client.TemplateBeans.FromFile;
 import io.crysknife.tests.gwt2.client.binding.BindingScenarios;
@@ -137,6 +140,18 @@ public class App implements EntryPoint {
       check("[hello gwt]".equals(result), "returned " + result);
       check("gwt".equals(lookup(Trace.class).seen), "interceptor saw " + lookup(Trace.class).seen);
     });
+    scenario("methodValidation", () -> {
+      ValidatedOrders orders = lookup(ValidatedOrders.class);
+      check("saved a".equals(orders.save(new ValidatedOrder("a"), "ok")), "valid call failed");
+      check("save.order.name".equals(violationPath(() -> orders.save(new ValidatedOrder(""), "ok"))),
+          "cascaded argument: " + violationPath(() -> orders.save(new ValidatedOrder(""), "ok")));
+      check("find.<return value>".equals(violationPath(() -> orders.find(2))),
+          "return value: " + violationPath(() -> orders.find(2)));
+      check("tag.label".equals(violationPath(() -> orders.tag("a b c"))),
+          "custom constraint: " + violationPath(() -> orders.tag("a b c")));
+      check("must have at most 2 words".equals(violationMessage(() -> orders.tag("a b c"))),
+          "custom message: " + violationMessage(() -> orders.tag("a b c")));
+    });
     scenario("circularDependencyGenericDefault", () -> {
       HasDefault<String> bean = lookup(CircularBean.class);
       Integer five = bean.echo(5);
@@ -219,6 +234,22 @@ public class App implements EntryPoint {
           .getAsAny("color").asString();
       root.remove();
       check("rgb(1, 2, 3)".equals(color), "stylesheet not applied, color " + color);
+    });
+    scenario("templatePageCssOverridesComponent", () -> {
+      // template CSS is in a cascade layer: a page rule of the same specificity wins
+      FromFile bean = lookup(FromFile.class);
+      HTMLElement root = bean.getElement();
+      DomGlobal.document.body.appendChild(root);
+      Element style = DomGlobal.document.createElement("style");
+      style.textContent = ".gwt2-file-template p { color: rgb(4, 5, 6); }";
+      DomGlobal.document.head.appendChild(style);
+      Function computedStyle =
+          Js.uncheckedCast(Js.asPropertyMap(DomGlobal.window).get("getComputedStyle"));
+      String color = Js.asPropertyMap(computedStyle.call(DomGlobal.window, bean.text))
+          .getAsAny("color").asString();
+      style.remove();
+      root.remove();
+      check("rgb(4, 5, 6)".equals(color), "component rule won over the page, color " + color);
     });
     scenario("templatePrivateDataField", () -> {
       PrivateFields bean = lookup(PrivateFields.class);
@@ -326,6 +357,29 @@ public class App implements EntryPoint {
   private static void check(boolean condition, String message) {
     if (!condition) {
       throw new IllegalStateException(message);
+    }
+  }
+
+  /** The path of the only violation the call throws, or what happened instead. */
+  private static String violationPath(Runnable call) {
+    try {
+      call.run();
+      return "no violation";
+    } catch (jakarta.validation.ConstraintViolationException e) {
+      if (e.getConstraintViolations().size() != 1) {
+        return e.getConstraintViolations().size() + " violations";
+      }
+      return e.getConstraintViolations().iterator().next().getPropertyPath().toString();
+    }
+  }
+
+  /** The message of the first violation the call throws, or what happened instead. */
+  private static String violationMessage(Runnable call) {
+    try {
+      call.run();
+      return "no violation";
+    } catch (jakarta.validation.ConstraintViolationException e) {
+      return e.getConstraintViolations().iterator().next().getMessage();
     }
   }
 

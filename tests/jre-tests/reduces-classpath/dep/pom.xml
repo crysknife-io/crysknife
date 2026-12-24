@@ -16,7 +16,7 @@
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.deploy.skip>true</maven.deploy.skip>
-        <gwt.jakarta.version>0.7</gwt.jakarta.version>
+        <gwt.jakarta.version>0.9</gwt.jakarta.version>
     </properties>
 
     <dependencyManagement>

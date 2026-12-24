@@ -71,24 +71,29 @@
                             <version>${project.version}</version>
                         </path>
                         <path>
-                            <groupId>io.crysknife.ui</groupId>
-                            <artifactId>crysknife-ui-rest-generator</artifactId>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-rest-generator</artifactId>
                             <version>${project.version}</version>
                         </path>
                         <path>
                             <!-- the processor finds the default RestConfig here -->
-                            <groupId>io.crysknife.ui</groupId>
-                            <artifactId>crysknife-ui-rest-api</artifactId>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-rest-api</artifactId>
                             <version>${project.version}</version>
                         </path>
                         <path>
-                            <groupId>io.crysknife.ui</groupId>
-                            <artifactId>crysknife-ui-websocket-generator</artifactId>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-websocket-generator</artifactId>
                             <version>${project.version}</version>
                         </path>
                         <path>
                             <groupId>io.crysknife.ui</groupId>
                             <artifactId>crysknife-ui-databinding-generator</artifactId>
+                            <version>${project.version}</version>
+                        </path>
+                        <path>
+                            <groupId>io.crysknife.extensions</groupId>
+                            <artifactId>crysknife-validation-generator</artifactId>
                             <version>${project.version}</version>
                         </path>
                         <path>
@@ -119,7 +124,7 @@
                     <style>OBFUSCATED</style>
                     <sourceLevel>17</sourceLevel>
                     <failOnError>true</failOnError>
-                    <!-- next to the J2CL version, so the two link to each other -->
+                    <!-- next to the J2CL version -->
                     <webappDirectory>${project.basedir}/../target/site/gwt2</webappDirectory>
                 </configuration>
             </plugin>

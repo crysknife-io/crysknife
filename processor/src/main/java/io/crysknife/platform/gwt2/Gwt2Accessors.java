@@ -35,6 +35,7 @@ import javax.lang.model.util.Types;
 import javax.tools.JavaFileObject;
 
 import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
+import io.crysknife.util.TypeSource;
 
 /**
  * The JSNI accessors of the members generated GWT2 code cannot reach from Java: private members
@@ -107,7 +108,7 @@ public final class Gwt2Accessors {
       String ref = JsniNames.fieldRef(field);
       // a primitive is read and written as itself: as Object, GWT would see a raw JS number
       TypeKind kind = field.asType().getKind();
-      String type = kind.isPrimitive() ? field.asType().toString() : "Object";
+      String type = kind.isPrimitive() ? TypeSource.of(field.asType()) : "Object";
       boolean unsafeLong = kind == TypeKind.LONG;
       access.accessors.add(new Accessor(unsafeLong, type, "get_" + field.getSimpleName(),
           "Object instance", "return instance." + ref + ";"));

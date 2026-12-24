@@ -36,6 +36,7 @@ import com.google.auto.common.MoreElements;
 import com.google.auto.common.MoreTypes;
 import io.crysknife.annotation.CircularDependency;
 import io.crysknife.generator.api.IOCGenerator;
+import io.crysknife.generator.api.InvocationHook;
 import io.crysknife.util.TypeUtils;
 
 
@@ -59,6 +60,8 @@ public class BeanDefinition implements Definition {
   private final Map<ExecutableElement, List<InterceptorInfo>> interceptedMethods =
       new LinkedHashMap<>();
   private final List<DecoratorInfo> decoratorChain = new ArrayList<>();
+  private final Map<ExecutableElement, List<InvocationHook>> invocationHooks =
+      new LinkedHashMap<>();
   private final Set<TypeMirror> additionalAssignableTypes = new LinkedHashSet<>();
   private final Set<TypeMirror> excludedAssignableTypes = new LinkedHashSet<>();
 
@@ -132,6 +135,11 @@ public class BeanDefinition implements Definition {
 
   public Map<ExecutableElement, List<InterceptorInfo>> getInterceptedMethods() {
     return interceptedMethods;
+  }
+
+  /** The business methods the generated subclass of the bean runs invocation hooks around. */
+  public Map<ExecutableElement, List<InvocationHook>> getInvocationHooks() {
+    return invocationHooks;
   }
 
   public Set<IOCGenerator<BeanDefinition>> getDecorators() {

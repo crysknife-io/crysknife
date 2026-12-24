@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,8 +43,10 @@ import com.google.auto.common.MoreTypes;
 import io.crysknife.definition.BeanDefinition;
 import io.crysknife.definition.InjectionParameterDefinition;
 import io.crysknife.definition.InterceptorInfo;
+import io.crysknife.generator.api.InvocationHook;
 import io.crysknife.generator.context.IOCContext;
 import io.crysknife.generator.helpers.FreemarkerTemplateGenerator;
+import io.crysknife.util.TypeSource;
 
 /**
  * Generates the subclass of a bean that runs the {@code @AroundInvoke} interceptors of its
@@ -114,17 +117,24 @@ public abstract class AbstractInterceptedSubclassWriter {
         .map(info -> qualifiedName(info.getInterceptorType()))
         .forEach(fqdn -> interceptors.putIfAbsent(fqdn, "aroundInvoke" + interceptors.size()));
 
+    Set<ExecutableElement> overridden = new LinkedHashSet<>(
+        beanDefinition.getInterceptedMethods().keySet());
+    overridden.addAll(beanDefinition.getInvocationHooks().keySet());
     List<Method> methods = new ArrayList<>();
-    for (Map.Entry<ExecutableElement, List<InterceptorInfo>> entry : beanDefinition
-        .getInterceptedMethods().entrySet()) {
-      methods.add(method(beanType, entry.getKey(), entry.getValue(), interceptors, methods.size()));
+    for (ExecutableElement element : overridden) {
+      Method method = method(beanType, element,
+          beanDefinition.getInterceptedMethods().getOrDefault(element, List.of()), interceptors,
+          methods.size());
+      hooks(beanElement, element,
+          beanDefinition.getInvocationHooks().getOrDefault(element, List.of()), method);
+      methods.add(method);
     }
 
     List<? extends TypeParameterElement> typeParameters = beanElement.getTypeParameters();
     Map<String, Object> root = new HashMap<>();
     root.put("name", name);
     root.put("typeParameters", typeParameters(typeParameters));
-    root.put("superclass", types.erasure(beanType).toString() + (typeParameters.isEmpty() ? ""
+    root.put("superclass", TypeSource.erasure(types, beanType) + (typeParameters.isEmpty() ? ""
         : typeParameters.stream().map(p -> p.getSimpleName().toString())
             .collect(Collectors.joining(", ", "<", ">"))));
     root.put("interceptors", interceptors);
@@ -145,28 +155,30 @@ public abstract class AbstractInterceptedSubclassWriter {
         : element.getModifiers().contains(Modifier.PROTECTED) ? "protected " : "";
     // the bounds as members of the bean: type variables of its superclasses are substituted
     method.typeParameters = memberTypeParameters(member.getTypeVariables());
-    method.returnType = member.getReturnType().toString();
+    method.returnType = TypeSource.of(member.getReturnType());
     method.isVoid = member.getReturnType().getKind() == TypeKind.VOID;
 
     List<? extends TypeMirror> parameterTypes = member.getParameterTypes();
     method.parameters = IntStream.range(0, parameterTypes.size())
-        .mapToObj(i -> parameterTypes.get(i) + " p" + i).collect(Collectors.joining(", "));
+        .mapToObj(i -> TypeSource.of(parameterTypes.get(i)) + " p" + i).collect(Collectors.joining(", "));
     method.arguments = IntStream.range(0, parameterTypes.size()).mapToObj(i -> "p" + i)
         .collect(Collectors.joining(", "));
     method.contextArguments = IntStream.range(0, parameterTypes.size())
-        .mapToObj(i -> "(" + parameterTypes.get(i) + ") ctx.getParameters()[" + i + "]")
+        .mapToObj(i -> "(" + TypeSource.of(parameterTypes.get(i)) + ") ctx.getParameters()[" + i + "]")
         .collect(Collectors.joining(", "));
     method.thrownTypes = member.getThrownTypes().isEmpty() ? ""
-        : member.getThrownTypes().stream().map(TypeMirror::toString)
+        : member.getThrownTypes().stream().map(TypeSource::of)
             .collect(Collectors.joining(", ", " throws ", ""));
     method.rethrown = rethrown(member.getThrownTypes());
     // an exception the method declares as a type variable passes as it is; others are wrapped
     method.undeclared = member.getThrownTypes().stream()
         .filter(thrown -> thrown.getKind() == TypeKind.TYPEVAR).findFirst()
-        .map(thrown -> "throw (" + thrown + ") e;")
+        .map(thrown -> "throw (" + TypeSource.of(thrown) + ") e;")
         .orElse("throw new RuntimeException(e);");
 
-    method.firstInterceptor = interceptors.get(qualifiedName(chain.get(0).getInterceptorType()));
+    method.intercepted = !chain.isEmpty();
+    method.firstInterceptor = chain.isEmpty() ? null
+        : interceptors.get(qualifiedName(chain.get(0).getInterceptorType()));
     method.chain = chain.stream()
         .map(info -> String.format("ctx -> %s.%s(ctx)",
             interceptors.get(qualifiedName(info.getInterceptorType())),
@@ -175,6 +187,28 @@ public abstract class AbstractInterceptedSubclassWriter {
 
     platformData(element, method);
     return method;
+  }
+
+  /**
+   * The code of the invocation hooks of the method: they run in a helper method around the call
+   * of the bean's method, which the override calls, or the last step of the interceptor chain.
+   */
+  private void hooks(TypeElement bean, ExecutableElement element, List<InvocationHook> hooks,
+      Method method) {
+    method.target = "super." + method.name;
+    if (hooks.isEmpty()) {
+      return;
+    }
+    List<String> arguments = IntStream.range(0, element.getParameters().size())
+        .mapToObj(i -> "p" + i).collect(Collectors.toList());
+    String result = method.isVoid ? null : "result";
+    method.hooked = true;
+    method.invokeName = method.name + "$invoke" + method.index;
+    method.target = method.invokeName;
+    method.before = hooks.stream().map(hook -> hook.before(bean, element, arguments))
+        .filter(code -> !code.isEmpty()).collect(Collectors.joining("\n            "));
+    method.after = hooks.stream().map(hook -> hook.after(bean, element, arguments, result))
+        .filter(code -> !code.isEmpty()).collect(Collectors.joining("\n            "));
   }
 
   /** Adds to {@code method} what only this platform's template needs. */
@@ -209,7 +243,7 @@ public abstract class AbstractInterceptedSubclassWriter {
         .filter(thrown -> checked.stream()
             .noneMatch(other -> other != thrown && types.isSubtype(thrown, other)
                 && !types.isSameType(thrown, other)))
-        .map(TypeMirror::toString).distinct().collect(Collectors.toList());
+        .map(TypeSource::of).distinct().collect(Collectors.toList());
   }
 
   /** The parameter types of the bean's constructor the factory calls. */
@@ -225,7 +259,7 @@ public abstract class AbstractInterceptedSubclassWriter {
     }
     List<String> result = new ArrayList<>();
     ((ExecutableElement) constructor).getParameters()
-        .forEach(p -> result.add(p.asType().toString()));
+        .forEach(p -> result.add(TypeSource.of(p.asType())));
     return result;
   }
 
@@ -234,7 +268,7 @@ public abstract class AbstractInterceptedSubclassWriter {
       return "";
     }
     return parameters.stream().map(parameter -> {
-      List<String> bounds = parameter.getBounds().stream().map(TypeMirror::toString)
+      List<String> bounds = parameter.getBounds().stream().map(TypeSource::of)
           .filter(b -> !b.equals("java.lang.Object")).collect(Collectors.toList());
       return parameter.getSimpleName()
           + (bounds.isEmpty() ? "" : " extends " + String.join(" & ", bounds));
@@ -249,7 +283,7 @@ public abstract class AbstractInterceptedSubclassWriter {
       TypeMirror upper = variable.getUpperBound();
       List<? extends TypeMirror> bounds = upper.getKind() == TypeKind.INTERSECTION
           ? ((IntersectionType) upper).getBounds() : List.of(upper);
-      List<String> names = bounds.stream().map(TypeMirror::toString)
+      List<String> names = bounds.stream().map(TypeSource::of)
           .filter(b -> !b.equals("java.lang.Object")).collect(Collectors.toList());
       return variable.asElement().getSimpleName()
           + (names.isEmpty() ? "" : " extends " + String.join(" & ", names));
@@ -274,6 +308,12 @@ public abstract class AbstractInterceptedSubclassWriter {
     private String thrownTypes;
     private List<String> rethrown;
     private String firstInterceptor;
+    private boolean intercepted;
+    private boolean hooked;
+    private String invokeName;
+    private String target;
+    private String before = "";
+    private String after = "";
     private String chain;
     private String reflectiveLookup;
 
@@ -332,6 +372,34 @@ public abstract class AbstractInterceptedSubclassWriter {
 
     public String getFirstInterceptor() {
       return firstInterceptor;
+    }
+
+    /** Whether interceptors run around the method. */
+    public boolean isIntercepted() {
+      return intercepted;
+    }
+
+    /** Whether invocation hooks run around the method, in the method {@link #getInvokeName()}. */
+    public boolean isHooked() {
+      return hooked;
+    }
+
+    /** The helper that runs the hooks around the call of the bean's method. */
+    public String getInvokeName() {
+      return invokeName;
+    }
+
+    /** What the override calls with the arguments: the helper, or the bean's method. */
+    public String getTarget() {
+      return target;
+    }
+
+    public String getBefore() {
+      return before;
+    }
+
+    public String getAfter() {
+      return after;
     }
 
     public String getChain() {

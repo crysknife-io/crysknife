@@ -4,10 +4,12 @@
 name: Java CI with Maven
 
 on:
+  # development too: a pull request can only read the dependency cache of its own runs, its base
+  # branch and the default branch
   push:
-    branches: [ master ]
+    branches: [ master, development ]
   pull_request:
-    branches: [ master ]
+    branches: [ master, development ]
 
 # Maven Central answers 429 when too many runners download at once. Retry longer than the
 # resolver's default of 3 attempts 5 s apart.

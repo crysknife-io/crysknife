@@ -1,0 +1,131 @@
+<div data-field="root" class="pf-v6-c-page__main-section">
+  <div class="pf-v6-c-content">
+    <h2>Bean Validation</h2>
+
+    <p>Annotate the parameters and the return value of a bean method with Jakarta Validation
+       constraints, and Crysknife checks them on every call, without reflection: the bean is created
+       as a generated subclass that runs the generated validators before and after the method.
+       An invalid call throws a <code>ConstraintViolationException</code> with all its violations;
+       when the parameters are invalid, the method does not run.</p>
+
+    <h4>Dependencies:</h4>
+    <pre class="prettyprint lang-xml">
+    &lt;dependency&gt;\n
+        &lt;groupId&gt;org.treblereel.gwt.jakarta.validation&lt;/groupId&gt;\n
+        &lt;artifactId&gt;validation-common&lt;/artifactId&gt;\n
+    &lt;/dependency&gt;\n
+    \n
+    &lt;!-- annotationProcessorPaths, next to crysknife-processor --&gt;\n
+    &lt;path&gt;\n
+        &lt;groupId&gt;io.crysknife.extensions&lt;/groupId&gt;\n
+        &lt;artifactId&gt;crysknife-validation-generator&lt;/artifactId&gt;\n
+        &lt;version&gt;&#36;{crysknife.version}&lt;/version&gt;\n
+    &lt;/path&gt;\n
+    </pre>
+    <p>On GWT 2 the module also inherits <code>org.treblereel.gwt.jakarta.validation.Validation</code>.
+       The validator of a class <code>@Valid</code> cascades into is written by
+       <code>validation-processor</code> in the module that declares the class: a module of models
+       compiled without processors puts <code>validation-processor</code> on its own
+       <code>annotationProcessorPaths</code>, as this showcase's common module does.</p>
+
+    <h4>1. Constraints on parameters</h4>
+    <p>Every constraint of a parameter is checked, also when there are several on one: an argument
+       that breaks two of them is reported twice. <code>SignupService</code> is
+       <code>@ApplicationScoped</code>: calls through its client proxy are validated too.</p>
+    <pre class="prettyprint lang-java">
+    @ApplicationScoped\n
+    public class SignupService {\n
+    \n
+        public String register(@NotBlank @Size(min = 3, max = 16) String username,\n
+                               @Min(18) @Max(130) int age) {\n
+            return "Welcome, " + username + " (" + age + ")";\n
+        }\n
+    }\n
+    </pre>
+
+    <div class="demo-playground">
+        <div class="pf-v6-c-form__group">
+            <label class="pf-v6-c-form__label">Username:</label>
+            <input class="pf-v6-c-form-control ck-w-300" data-field="usernameInput" value="ab">
+        </div>
+        <div class="pf-v6-c-form__group">
+            <label class="pf-v6-c-form__label">Age:</label>
+            <input class="pf-v6-c-form-control ck-w-100" data-field="ageInput" value="16">
+        </div>
+        <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="registerBtn">register(username, age)</button>
+        <div class="demo-result ck-pre-line" data-field="registerOutput"></div>
+    </div>
+
+    <h4>2. @Valid: the constraints of an argument's own fields</h4>
+    <p><code>@Valid</code> validates the object passed in, with the constraints of its class;
+       <code>@NotNull</code> next to it rejects <code>null</code>, which <code>@Valid</code> alone
+       lets through.</p>
+    <pre class="prettyprint lang-java">
+    public class Order {\n
+        @NotBlank\n
+        private final String product;\n
+    \n
+        @Min(1) @Max(10)\n
+        private final int quantity;\n
+        ...\n
+    }\n
+    \n
+    @Dependent\n
+    public class OrderService {\n
+    \n
+        public String place(@Valid @NotNull Order order) {\n
+            return order.getQuantity() + " x " + order.getProduct() + " ordered";\n
+        }\n
+    }\n
+    </pre>
+
+    <div class="demo-playground">
+        <div class="pf-v6-c-form__group">
+            <label class="pf-v6-c-form__label">Product:</label>
+            <input class="pf-v6-c-form-control ck-w-300" data-field="productInput" value="">
+        </div>
+        <div class="pf-v6-c-form__group">
+            <label class="pf-v6-c-form__label">Quantity:</label>
+            <input class="pf-v6-c-form-control ck-w-100" data-field="quantityInput" value="12">
+        </div>
+        <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="placeBtn">place(new Order(product, quantity))</button>
+        <button class="pf-v6-c-button pf-m-secondary pf-m-sm" data-field="placeNullBtn">place(null)</button>
+        <div class="demo-result ck-pre-line" data-field="orderOutput"></div>
+    </div>
+
+    <h4>3. Constraints on the return value</h4>
+    <p>Constraints on the method are checked after it returns: the method has run, and its result
+       does not reach the caller.</p>
+    <pre class="prettyprint lang-java">
+    @Dependent\n
+    public class CouponService {\n
+    \n
+        public @NotNull @Size(min = 6) String coupon(String code) {\n
+            switch (code) {\n
+                case "spring": return "SPRING-10";\n
+                case "short":  return "S-5";\n
+                default:       return null;\n
+            }\n
+        }\n
+    }\n
+    </pre>
+
+    <div class="demo-playground">
+        <div class="pf-v6-c-form__group">
+            <label class="pf-v6-c-form__label">Code (spring, short, or anything else):</label>
+            <input class="pf-v6-c-form-control ck-w-300" data-field="codeInput" value="spring">
+        </div>
+        <button class="pf-v6-c-button pf-m-primary pf-m-sm" data-field="couponBtn">coupon(code)</button>
+        <div class="demo-result ck-pre-line" data-field="couponOutput"></div>
+    </div>
+
+    <h4>What is validated</h4>
+    <ul>
+        <li>Methods with a constraint or <code>@Valid</code> on a parameter or on the result, here or
+            on the method they override or implement, interface methods included.</li>
+        <li>Inherited methods too: those of superclasses and the default methods of interfaces.</li>
+        <li>Interceptors run first, so the arguments are validated as the last interceptor passes them on.</li>
+        <li>The <code>Default</code> group. Produced beans are not validated: they are not subclassed.</li>
+    </ul>
+  </div>
+</div>
